@@ -101,6 +101,7 @@
   const DB = 'https://math-ninja-team-default-rtdb.firebaseio.com';
   const ABC = 'BCDFGHJKLMNPRSTVWXZ2345679';
   const LS = 'mathninja-parent';
+  const GRADE_CHIPS = [['K', 'K'], ['1', '1st'], ['2', '2nd'], ['3', '3rd'], ['4', '4th'], ['5', '5th +']], GRADE_NAME = { K: 'Kindergarten', 1: '1st grade', 2: '2nd grade', 3: '3rd grade', 4: '4th grade', 5: '5th grade +' };
   const focusName = n => ({ '': 'Off', 'Times': 'Times (in order)', 'Times low': 'Times 2, 3, 4, 5, 10', 'Times high': 'Times 6×6 to 9×9' }[n] || n);   // Extra practice chips
   let st = {}; try { st = JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { st = {}; }
   st.names = st.names || {};
@@ -268,11 +269,14 @@
       <div>${m.grade ? `<b>${esc(m.grade)}</b> · ` : ''}${esc(m.belt || '')} belt · ${+m.levels || 0} levels won · ${+m.gold || 0} facts known by heart</div>
       ${m.skill ? `<div class="muted">Playing with: ${esc(m.skill)} (${+m.skillP || 0}% learned)</div>` : ''}
       ${tracks}
+      <h3>Math level</h3>
+      <div class="chips">${GRADE_CHIPS.map(([g, n]) => `<button class="chip ${m.gid === g && m.auto !== false ? 'on' : ''}" data-act="grade" data-n="${g}">${n}</button>`).join('')}</div>
+      <p class="muted">${lm && lm.math && GRADE_NAME[lm.math.g] && !(m.gid === lm.math.g && m.auto !== false) ? `Set to ${GRADE_NAME[lm.math.g]}: the game picks it up within a minute and uses it from the next level.` : m.auto === false ? 'The math was picked by hand in the game. Tap a grade to put it back on that grade (the game then moves up by itself).' : 'Tap a grade to change it. The game moves up by itself; facts already learned are kept.'}</p>
       <h3>Extra practice</h3>
       <div class="chips">${['', ...new Set(['Times', 'Times low', 'Times high', ...(m.tracks || []).map(t => t.n)])].map(n => `<button class="chip ${(lm && lm.focus || '') === n ? 'on' : ''}" data-act="focus" data-n="${esc(n)}">${esc(focusName(n))}</button>`).join('')}</div>
       <p class="muted">${lm && lm.focus ? `Every level leans on ${esc(focusName(lm.focus))} (the first level of each world is all of it), starting with the next level, until you tap Off.` : 'Pick one kind of math to get more of it in every level.'}</p>
       ${lm && lm.focus && m.focus && m.focus.name === lm.focus ? (m.focus.done ? `<p class="left" style="margin:6px 0"><b>Finished ${esc(focusName(lm.focus))}!</b>${m.focus.now ? ` Still practising: ${esc(m.focus.now)}.` : ''} Tap Off, or pick something else.</p>` : (m.focus.now ? `<p class="muted">Now on: ${esc(m.focus.now)}</p>` : '')) : ''}
-      ${m.auto === false || !m.grade ? `<p class="muted"><b>Not working for this player yet:</b> ${!m.grade ? 'no grade is set (in the game: tap the player, then the pencil).' : 'the math level was picked by hand. In the game: Settings, Grown-ups, Math level, and tap Auto so it says on.'}</p>` : ''}
+      ${m.auto === false || !m.grade ? `<p class="muted"><b>Not working for this player yet:</b> ${!m.grade ? 'no grade is set (in the game: tap the player, then the pencil).' : 'the math level was picked by hand. Tap a grade under Math level above.'}</p>` : ''}
       ${!m.tracks || !m.tracks.length ? (d && d.tracks ? d.tracks.map((t, i) => dt(id, 'trk' + i, `<div><b>${esc(t.n)}</b></div>`, trackBody(id, t, facts))).join('') : '') : ''}
       ${(m.weak || []).length ? `<h3>Still tricky</h3>${chips(m.weak, 'weak', 'weak')}` : ''}
       ${(m.slow || []).length ? `<h3>Right, but slow</h3>${chips(m.slow, 'slow', 'slow')}` : ''}
@@ -320,6 +324,7 @@
         if (act === 'stop') put({ ...lm, stop: dayStr() });
         if (act === 'go') { const v = { ...lm }; delete v.stop; put(v); }
         if (act === 'more') put({ ...lm, more: { day: dayStr(), n: Date.now() } });
+        if (act === 'grade' && confirm(`Put ${st.names[id] || 'this player'} on ${GRADE_NAME[b.dataset.n]} math? Facts already learned are kept.`)) put({ ...lm, math: { g: b.dataset.n, n: Date.now() } });   // math level from here (Nov 30 2026)
         if (act === 'focus') { const v = { ...lm }; if (b.dataset.n) v.focus = b.dataset.n; else delete v.focus; put(v); }   // extra practice of one kind of math (Nov 24 2026)
         if (act === 'mins') put({ ...lm, on: true, mins: +b.dataset.n });
         if (act === 'extra' || act === 'extra1') { const ex = lm.extra && lm.extra.day === dayStr() ? lm.extra.mins || 0 : 0; put({ ...lm, extra: { day: dayStr(), mins: ex + (act === 'extra1' ? 1 : 15) } }); }   // (+1 min: owner, Nov 24 2026)

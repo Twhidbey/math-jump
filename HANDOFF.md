@@ -4,7 +4,7 @@ Everything is in `index.html`. `CLAUDE.md` is the short index of the code notes 
 
 ## Newest (Nov 28 2026): kids can't set the math down themselves
 
-Owner: a kid ended up on adding to 5. Easier math now stops after two steps and near the kid's grade (old saves are capped too), and Math level / Reset progress / Unlock all levels ask for the parent PIN on a linked game. See "Easier math" in `docs/math.md`. Offered, not chosen: a Math level control on the parent page.
+Owner: a kid ended up on adding to 5. Easier math now stops after two steps and near the kid's grade (old saves are capped too), and Math level / Reset progress / Unlock all levels ask for the parent PIN on a linked game. See "Easier math" in `docs/math.md`. **Nov 30: the parent page now has Math level chips** (grade, puts the game back on Auto; `famMathSet`, see `docs/parent.md`). Not tested against the real database, only the game side and the page's syntax.
 
 ## Newest (Nov 26 2026): The Feast is three short levels
 

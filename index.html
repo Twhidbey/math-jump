@@ -699,7 +699,7 @@
   </div>
   <div id="special"></div>
   <div class="worlds" id="worlds"></div>
-  <div class="build">Updated Nov 28, 2026 · Math level needs the parent PIN; Easier math has a floor</div>
+  <div class="build">Updated Nov 30, 2026 · Parent page can set the math level</div>
 </div>
 
 <div id="settings" class="overlay hidden">
@@ -16738,7 +16738,7 @@ function famMath() {   // what the parent page shows: grade, belt, each kind of 
   const slow = facts.filter(f => !f.weak && f.practice).sort((a, b) => b.last - a.last).slice(0, 8).map(said);
   const sk = SKILL[prog.skill], kp = sk ? skillProgress(sk) : null;
   return { grade: plan ? GRADES[plan.gi].name : GRADE[pl.grade] ? GRADE[pl.grade].name : '', skill: sk ? sk.name : '', skillP: kp ? Math.round(kp.learned / Math.max(1, kp.n) * 100) : 0,
-    belt: currentBelt().name, focus: typeof focusReport === 'function' ? focusReport() : null, tracks, weak, slow, gold: facts.filter(f => f.days && f.days.length >= 2 && !f.weak).length, levels: Object.keys(prog.best || {}).length, auto: !!prog.auto };
+    belt: currentBelt().name, focus: typeof focusReport === 'function' ? focusReport() : null, tracks, weak, slow, gold: facts.filter(f => f.days && f.days.length >= 2 && !f.weak).length, levels: Object.keys(prog.best || {}).length, auto: !!prog.auto, gid: GRADE[pl.grade] ? pl.grade : '' };
 }
 function famSuggest(m) {   // a few plain sentences for the parent
   const out = [];
@@ -16816,10 +16816,20 @@ async function famAsk(what) {
   if (!ok) alert('Wrong PIN.');
   return ok;
 }
+// The parent page's Math level (owner, Nov 30 2026): a grade picked there puts this player on that grade's math with
+// Auto on, once per pick (`math.n`). Learned facts are kept; any Easier-math steps are cleared. From the next level.
+function famMathSet(lm) {
+  const m = lm && lm.math, g = m && GRADE[m.g]; if (!m || !m.n || m.n === prog.mathN) return;
+  prog.mathN = m.n; if (!g) return;
+  const pl = curPlayer();
+  if (pl.grade !== g.id) { pl.grade = g.id; savePlayers(); prog.skill = g.skill; prog.gtrack = null; prog.trackNow = null; if (g.easy !== null) setEasy(g.easy); }
+  else if (prog.gtrack && prog.gtrack.down) prog.gtrack.down = {};
+  prog.auto = true; prog.pickOnce = false; prog.downN = 0;
+}
 async function famPull() {   // the time limit for this player (and the parent PIN's hash)
   if (!famCode) return;
   fetch(famUrl('/pin')).then(r => r.json()).then(h => { try { if (typeof h === 'string') localStorage.setItem(FAM_PIN_KEY, h); } catch (e) { /* no storage */ } }).catch(() => {});
-  try { const lm = await fetch(famUrl(`/limits/${famKid()}`)).then(r => r.json()); prog.limit = lm && typeof lm.mins === 'number' ? lm : null; save(); } catch (e) { /* offline: keep the last one */ }
+  try { const lm = await fetch(famUrl(`/limits/${famKid()}`)).then(r => r.json()); prog.limit = lm && typeof lm.mins === 'number' ? lm : null; famMathSet(prog.limit); save(); } catch (e) { /* offline: keep the last one */ }
   try {   // the other devices' play time today (and this fortnight), so the limit counts all of them
     const kid = famKid(), all = (await fetch(famUrl(`/time/${kid}`)).then(r => r.json())) || {}, days = {};
     for (const [dev, t] of Object.entries(all)) if (dev !== famDev && t && typeof t === 'object') for (const [d, v] of Object.entries(t)) if (typeof v === 'number') days[d] = (days[d] || 0) + v;
