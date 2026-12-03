@@ -305,7 +305,7 @@
   .z-sea .node:not(.boss) { background: #ff7aa8; color: #fff; }
   .z-desert .node:not(.boss) { background: #ff9f43; color: #3a1a0a; }
   .node.won { border-color: #ffd23f; }
-  .node .xmk { position: absolute; top: -9px; right: -11px; width: 26px; height: auto; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(0 1px 0 rgba(0,0,0,.45)); }
+  .node .xmk { position: absolute; top: -12px; right: -10px; width: 24px; height: auto; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(0 1px 0 rgba(0,0,0,.45)); }
 
   .node:hover:not(:disabled) { transform: translate(-50%, -50%) scale(1.08); }
   .node:active:not(:disabled) { transform: translate(-50%, -45%) scale(.94); box-shadow: 0 2px 0 rgba(0,0,0,.35); }
@@ -702,7 +702,7 @@
   </div>
   <div id="special"></div>
   <div class="worlds" id="worlds"></div>
-  <div class="build">Updated Dec 2, 2026 · Christmas lights hang on the world cards</div>
+  <div class="build">Updated Dec 3, 2026 · A little tree marks the Christmas levels</div>
 </div>
 
 <div id="settings" class="overlay hidden">
@@ -15184,7 +15184,7 @@ function buildMenu() {
       el.className = 'node' + (st.boss ? ' boss' : '') + (i === here ? ' here' : '') + (best ? ' won' : '');
       el.disabled = locked; el.style.left = xs[k] + '%'; el.style.top = ys[k] + '%';
       el.innerHTML = `<b>${st.boss ? bossImg(W.boss.kind) + (locked ? pixImg('lock', 'pix lk boss-lock') : '') : locked ? pixImg('lock', 'pix lk') : st.label}</b>${locked ? '' : `<em>${'●'.repeat(d) + '○'.repeat(3 - d)}</em>`}
-${!locked && XMAS_AT[i] && xmasOpen() ? pixImg('holly', 'pix xmk') : ''}
+${!locked && XMAS_AT[i] && xmasOpen() ? pixImg('xtree', 'pix xmk') : ''}
         <span class="nl">${!st.boss && prog.golden[i] ? '★ ' : ''}${st.boss ? (reached ? W.boss.name : '???') : st.name}</span>`;
       if (i === here) { const cv = document.createElement('canvas'); cv.width = 40; cv.height = 40; cv.className = 'kai'; drawNinjaPreview(cv, { ...prog.equip, pet: null }, 2); el.appendChild(cv); }
       el.onclick = () => { audio(); confirmStage(i); };
@@ -15725,7 +15725,7 @@ const PIX = {
   fist: ['', '...ssssssss', '..ssSssSssSs', '..ssSssSssSs', '..ssssssssss', 'sssSSSSsssss', 'sssssssSssss', '.ssssssssss', '..ssssssss', '...rrrrrr', '...rrrrrr'],
   cap: ['', '', '.....dd', '...dddddd', '.dddddddddd', 'dddddddddddd', '.dddddddddyd', '...dddddd.y', '...dddddd.y', '..........y'],
   door: ['.dddddddddd', '.dqqqqqqqqd', '.dqqGGGGqqd', '.dqGGqqGGqd', '.dqGqqqqGqd', '.dqGGqqGGqd', '.dqqGrrGqqd', '.dqqqrrqqqd', '.dqqqqqqyqd', '.dqqqqqqqqd', '.dqqqqqqqqd', '.dddddddddd'],   // Christmas: a calendar door with a wreath
-  holly: ['.GG.....GG.', 'GLLG...GLLG', 'GLLGG.GGLLG', '.GLLGGGLLG.', '..GGrrrGG..', '...rWrrr...', '...rrrrr...', '....rrr....'],   // December: marks the levels dressed for Christmas (XMAS_AT)
+  xtree: ['.....y.....', '....yyy....', '.....G.....', '....GLG....', '....GrG....', '...GLLLG...', '...GLyLG...', '..GLLLLLG..', '..GrLLLyG..', '.GLLLLLLLG.', '....ddd....', '....ddd....'],   // December: a little tree marks the levels dressed for Christmas (XMAS_AT); the holly it replaced looked like a fly (owner, Dec 3 2026)
   gift: ['', '..yy..yy', '.y..yy..y', '..yyyyyy', 'rrrryyrrrr', 'rrrryyrrrr', '.rrryyrrr', '.rrryyrrr', '.rrryyrrr', '.rrryyrrr', '.rrryyrrr'],   // a wrapped present
   qmark: ['', '...gggggg', '..gg....gg', '........gg', '.......gg', '......gg', '.....gg', '.....gg', '', '.....gg', '.....gg'],
 };
