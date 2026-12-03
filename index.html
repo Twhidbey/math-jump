@@ -699,7 +699,7 @@
   </div>
   <div id="special"></div>
   <div class="worlds" id="worlds"></div>
-  <div class="build">Updated Nov 30, 2026 · Parent page can set the math level</div>
+  <div class="build">Updated Dec 2, 2026 · Christmas: Advent calendar, snow, a present in every level</div>
 </div>
 
 <div id="settings" class="overlay hidden">
@@ -783,6 +783,47 @@
     <div class="row" id="msgBtns"></div>
   </div>
 </div>
+
+<!-- Christmas: the Advent calendar (openAdvent). Its styles are here, below the build stamp, so the stamp stays near the top of the file. -->
+<div id="advent" class="overlay hidden">
+  <div class="card advcard">
+    <canvas id="advCv" width="420" height="252"></canvas>
+    <div class="advbar"><span id="advGifts"></span></div>
+    <div class="advdoors" id="advDoors"></div>
+    <div class="row"><button class="btn alt" id="advBack" type="button">Back</button></div>
+  </div>
+</div>
+<style>
+  #menu.xmas::before { content: ''; position: fixed; left: 0; right: 0; top: -420px; bottom: 0; z-index: -1; pointer-events: none; will-change: transform;
+    background-image: radial-gradient(circle, rgba(255,255,255,.9) 1.6px, transparent 2.4px), radial-gradient(circle, rgba(255,255,255,.7) 1.2px, transparent 2px), radial-gradient(circle, rgba(255,255,255,.55) 1px, transparent 1.6px);
+    background-size: 150px 140px, 110px 105px, 70px 84px; background-position: 20px 10px, 75px 60px, 35px 30px; animation: menusnow 16s linear infinite; }
+  @keyframes menusnow { from { transform: translateY(0); } to { transform: translateY(420px); } }
+  .xmastile { background: linear-gradient(#24603f, #143f29); border-color: #e8c35a; box-shadow: 0 4px 0 #0b2717; }
+  .xmastile.wait i img { animation: advpulse 1.4s ease-in-out infinite; }
+  @keyframes advpulse { 0%, 100% { filter: drop-shadow(0 0 0 rgba(255,214,110,0)); } 50% { filter: drop-shadow(0 0 6px rgba(255,214,110,.95)); } }
+  #advent .advcard > .row:last-child { background: #17213f; }
+  .advcard { padding: 10px; width: min(460px, 100%); box-sizing: border-box; border-color: #e8c35a; background: #17213f; }
+  #advCv { width: 100%; max-width: calc(40vh * 420 / 252); display: block; margin: 0 auto; border-radius: 8px; border: 3px solid #0b1228; box-sizing: border-box; }
+  .advbar { display: flex; justify-content: flex-end; font: 700 15px Nunito, sans-serif; margin: 4px 2px 6px; min-height: 22px; }
+  .advbar span { display: inline-flex; align-items: center; gap: 4px; opacity: .9; }
+  .advdoors { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; margin-bottom: 8px; }
+  @media (min-width: 560px) { .advdoors { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+  .door { position: relative; height: 44px; padding: 0; border: 2px solid #0b1228; border-radius: 6px; cursor: default; overflow: visible;
+    background: radial-gradient(circle at 50% 60%, #fff3c4, #ffc85a 55%, #c9822a); font: 16px/1 "Lilita One", "Trebuchet MS", sans-serif; }
+  .door b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 4px; color: #fff;
+    text-shadow: 0 2px 0 rgba(0,0,0,.35); transform-origin: 0 50%; background: #a8262f; box-shadow: inset 0 0 0 3px rgba(0,0,0,.18); }
+  .door.g b { background: #1f6a3f; } .door.n b { background: #27407a; }
+  .door small { position: absolute; right: 4px; bottom: 3px; font: 11px/1 "Lilita One", sans-serif; color: #7a4a14; }
+  .door.soon b { filter: brightness(.55) saturate(.6); }
+  .door.open b { transform: perspective(120px) rotateY(-72deg); filter: brightness(.8); }
+  .door.opening b { animation: advswing .9s ease-in-out; }
+  @keyframes advswing { from { transform: perspective(120px) rotateY(0); filter: none; } to { transform: perspective(120px) rotateY(-72deg); filter: brightness(.8); } }
+  .door.wait { cursor: pointer; border-color: #ffd23f; animation: advglow 1.4s ease-in-out infinite; }
+  @keyframes advglow { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,210,63,0); } 50% { box-shadow: 0 0 10px 3px rgba(255,210,63,.85); } }
+  .door.open { cursor: pointer; }
+  .door.nudge b { animation: advnudge .3s; } @keyframes advnudge { 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+  .advwon { display: flex; align-items: center; justify-content: center; gap: 6px; font: 30px "Lilita One", sans-serif; color: #ffd23f; margin-bottom: 4px; }
+</style>
 
 <div id="shop" class="overlay hidden">
   <div class="card shopcard">
@@ -2001,6 +2042,74 @@ function feastProg() {   // this year's road (a new year starts it again)
 function feastNext() { const f = feastProg(), k = f.done.indexOf(false); return k < 0 ? 0 : k; }   // the first part not finished yet
 function feastOpenPart(p) { return p === 0 || !!feastProg().done[p - 1]; }
 function startFeast(part) { const p = part == null ? feastNext() : part; SPECIAL = 'feast' + (p + 1); startStage(0); if (L && !L.feast) SPECIAL = null; }
+// Christmas, phase 1 (Dec 3 2026): only in December (xmasOpen). An Advent calendar on the home screen (#special tile,
+// openAdvent): 24 doors, door n from Dec n on. Today's door opens when the Daily Dojo is finished (finishDojo → xmasEarn);
+// one more round the same day opens the earliest door missed, so two doors a day at most (after the 24th: two missed
+// doors a day through the 31st). Doors 1-12 decorate the dojo in the picture, 13-24 add carved wooden figures to a little
+// stable on the bench beside it, the last one the baby with a warm glow (adventScene). Snow and lights on the home
+// backdrop (drawMenuBackdrop), one wrapped present in each normal level (placePresent, an object: the map is not touched),
+// badge `advent` (prize trail-goldstar). prog.xmas = { y, open: [24], day, n, gifts: { stage: 1 }, reveal: [doors not shown yet] }.
+function xmasOpen(now = new Date()) { return now.getMonth() === 11; }
+function xmasProg() {   // this year's calendar (a new year starts it again)
+  const y = new Date().getFullYear(); let x = prog.xmas;
+  if (!x || x.y !== y || !Array.isArray(x.open) || x.open.length !== 24) x = prog.xmas = { y, open: Array(24).fill(false), day: 0, n: 0, gifts: {}, reveal: [] };
+  if (!x.gifts || typeof x.gifts !== 'object') x.gifts = {};
+  if (!Array.isArray(x.reveal)) x.reveal = [];
+  return x;
+}
+function xmasNextDoor() {   // the door the next Daily Dojo round opens (0 = none today)
+  if (!xmasOpen()) return 0;
+  const x = xmasProg(), d = new Date().getDate();
+  if ((x.day === today() ? x.n : 0) >= 2) return 0;   // two doors a day at most
+  if (d <= 24 && !x.open[d - 1]) return d;   // today's door first
+  for (let k = 1; k <= Math.min(d, 24); k++) if (!x.open[k - 1]) return k;   // then the earliest one missed
+  return 0;
+}
+function xmasEarn() {   // (finishDojo) a Daily Dojo round is done: open the next door, shown when the calendar opens
+  const n = xmasNextDoor(); if (!n) return 0;
+  const x = xmasProg(), t = today();
+  if (x.day !== t) { x.day = t; x.n = 0; }
+  x.n++; x.open[n - 1] = true; x.reveal.push(n); save();
+  if (x.open.every(Boolean)) award('advent');
+  return n;
+}
+const GIFT_N = () => STAGES.filter(s => !s.boss).length;
+function placePresent(L, i) {   // (startStage) one small present a little off the path: on top of a raised block (2-3 tiles up), never near a gate, crossing, door, the golden gem or a lost friend
+  L.gift = null;
+  if (!xmasOpen() || STAGES[i].boss || L.fe || xmasProg().gifts[i]) return;
+  const map = L.map, gold = L.coins.find(c => c.gold), end = (L.flagC || L.w) - 8;
+  const busy = c => (L.swings || []).some(w => c >= w.s - 3 && c <= w.e + 3) || (L.steps || []).some(z => c >= z.c0 - 6 && c <= z.c0 + z.w + 3) || (L.squads || []).some(q => c >= q.s - 2 && c <= q.s + 12)
+    || L.stations.some(st => c >= st.s - 3 && c <= st.gate[1] + 2) || (L.walls || []).some(w => c >= w.s - 3 && c <= w.gate[1] + 2) || L.bridges.some(b => c >= b.signC - 2 && c <= b.altarC + 2)
+    || L.doors.some(d => Math.abs(c - d.c) <= 3) || (gold && Math.abs((c + 0.5) * T - gold.x) < 4 * T) || (L.friend && Math.abs(c - L.friend.c) <= 5);
+  const top = c => { for (let r = GR - 7; r <= GR; r++) if (map[r] && map[r][c] !== '.') return r; return GR + 9; };
+  const cands = [];
+  for (let c = 10; c < end; c++) {
+    if (busy(c)) continue;
+    const r = top(c), h = GR - r;
+    if (h < 2 || h > 5 || !'#BSO'.includes(map[r][c]) || map[r - 1][c] !== '.' || map[r - 2][c] !== '.') continue;
+    let reach = h <= 3;   // or a step up from a block next to it
+    for (let d = -3; d <= 3 && !reach; d++) { const hn = GR - top(c + d); if (d && hn >= 1 && hn < h && h - hn <= 3) reach = true; }
+    if (!reach) continue;
+    cands.push({ c, r, s: (map[r + 1][c] === '.' ? 2 : 0) + (h === 3 ? 1 : 0) });
+  }
+  const best = Math.max(-1, ...cands.map(z => z.s)), pool = cands.filter(z => z.s === best);
+  if (pool.length) { const z = pool[Math.floor(hash(i * 13 + 7) * pool.length)]; L.gift = { x: (z.c + 0.5) * T, y: z.r * T, got: false, t: 0 }; return; }
+  for (let c = Math.floor(end * 0.6); c > 10; c--) if (!busy(c) && top(c) === GR) { L.gift = { x: (c + 0.5) * T, y: (GR - 1.6) * T, got: false, t: 0 }; return; }   // (no raised block: floating a hop up)
+}
+function presentTick(p) {   // (updatePlayer) touching the present: a soft chime and 10 gems, once per level each year
+  const g = L.gift; if (!g || g.got) return;
+  if (!overlap(p, { x: g.x - 15, y: g.y - 26, w: 30, h: 26 })) return;
+  g.got = true; g.t = 0; xmasProg().gifts[G.idx] = 1; save();
+  payGems(g.x, g.y - 34, 10);
+  [784, 1047, 1319, 1568].forEach((f, k) => tone(f, 0.2, 'triangle', 0.035, null, k * 0.07));
+  for (let k = 0; k < 14; k++) G.parts.push({ k: 'bit', x: g.x, y: g.y - 14, vx: Math.cos(k * 0.45) * 2.4, vy: Math.sin(k * 0.45) * 2.4 - 1, life: 32, col: ['#ffd23f', '#ffffff', '#e63946'][k % 3], s: 4, up: true });
+}
+function drawPresent() {
+  const g = L.gift; if (!g || g.x < cam - 40 || g.x > cam + VW + 40) return;
+  if (g.got) { if (g.t > 30) return; g.t++; ctx.globalAlpha = 1 - g.t / 30; drawPix('gift', g.x - 14, g.y - 24 - g.t * 1.2, 2); ctx.globalAlpha = 1; return; }
+  drawPix('gift', g.x - 14, g.y - 24, 2);
+  const tw = tick % 150; if (tw < 16) { const a = 1 - Math.abs(tw - 8) / 8; ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.fillRect(g.x + 7, g.y - 27, 2, 8); ctx.fillRect(g.x + 4, g.y - 24, 8, 2); }   // a little glint now and then
+}
 // The Road to the Feast (owner, Nov 26 2026): three short levels, one evening walk at sunset. Part 1 Cherry
 // Path (the harvest: pumpkin stepping stones), part 2 the Koi Pond's lake (three tired travellers by a little boat join
 // Kai when he opens the gate there), part 3 the dojo road (lanterns on posts light as he passes; the friends he found
@@ -3062,6 +3171,7 @@ const SHOP = [
   { id: 'trail-star', slot: 'trail', name: 'Star trail', story: 'Sensei says: small steps make stars.', price: 0, badge: 'as-add5' },
   { id: 'trail-heart', slot: 'trail', name: 'Heart trail', story: 'For making 10. Two parts that belong together.', price: 0, badge: 'as-make10' },
   { id: 'trail-autumn', slot: 'trail', name: 'Autumn leaves', story: 'Leaves from the day of the feast.', price: 0, badge: 'thankful' },
+  { id: 'trail-goldstar', slot: 'trail', name: 'Little stars', story: 'Small stars, like the one that showed the way.', price: 0, badge: 'advent' },
   { id: 'trail-leaf', slot: 'trail', name: 'Leaf trail', story: 'Leaves from the dojo garden follow Kai.', price: 0, badge: 'as-add20' },
   { id: 'trail-rainbow', slot: 'trail', name: 'Rainbow trail', story: 'Sensei says: after the hard work, the colours.', price: 0, badge: 'as-all' },
   { id: 'trail-petal', slot: 'trail', name: 'Petal trail', story: 'Petals from the tree the brothers climbed.', price: 0, badge: 't2' },
@@ -3103,6 +3213,7 @@ const TRAIL_LOOK = {
   'trail-heart': { cols: ['#ff5a8a', '#ff9cbf', '#ffffff'], vy: -0.8, life: 40, s: 5, up: true },
   'trail-leaf': { cols: ['#3fbf6a', '#7bd36a', '#2a8a4a'], vy: 0.5, vx: 1, life: 50, up: true },
   'trail-autumn': { cols: ['#f08a2c', '#ffb627', '#d9482b'], vy: 0.5, vx: 1, life: 50, up: true },
+  'trail-goldstar': { cols: ['#ffd23f', '#ffe98a', '#f0b020'], vy: -0.35, vx: 0.3, life: 42, s: 2, up: true, star: true },   // (star: drawn as a small plus)
   'trail-rainbow': { cols: ['#ff4d6d', '#ff8c1a', '#ffd23f', '#3ae374', '#3a86ff', '#9b59d6'], vy: -0.4, life: 36, s: 5, up: true },
   'trail-bubble': { cols: ['#bfefff', '#e8fbff', '#7fd6ff'], vy: -1.5, life: 40, s: 5, up: true },
   'trail-snow': { cols: ['#ffffff', '#e8f4ff', '#cfe6ff'], vy: 0.55, vx: 0.4, life: 54, up: true },
@@ -4188,6 +4299,7 @@ const BADGES = [
   { id: 'made-new', pix: 'ring', sec: 'adv', name: 'Made New', text: 'Polish three pieces of gear until they are gold.', prog: () => [Object.values(prog.gearShine || {}).filter(v => v >= 2).length, 3], gems: 50 },
   { id: 'walk-home', pix: 'sandals', sec: 'adv', name: 'Welcome Home', text: 'Walk home with your brother.', prog: () => [prog.walked ? 1 : 0, 1] },
   { id: 'thankful', season: true, pix: 'feather', sec: 'adv', name: 'Thankful', text: 'Share the Thanksgiving feast.', prize: 'trail-autumn' },   // (season: only shown once earned; given by The Feast)
+  { id: 'advent', season: true, pix: 'door', sec: 'adv', name: 'Every Door', text: 'Open all 24 doors in December.', prize: 'trail-goldstar' },   // (given by xmasEarn)
   { id: 'friends', pix: 'house', sec: 'adv', name: 'Every One Matters', text: 'Find all the lost friends and bring them home.', prog: () => [FRIENDS.filter(f => (prog.friends || {})[f.id]).length, FRIENDS.length] },
 ];
 for (const b of BADGES) if (b.sk && !b.prog) b.prog = () => factGoal(b);   // fact-set tiles count gold facts
@@ -7693,7 +7805,7 @@ function updatePlayer() {
   if (hasPower('fire') && tick % 2 === 0) G.parts.push({ k: 'bit', x: p.x + Math.random() * p.w, y: p.y + p.h - Math.random() * p.h, vx: 0, vy: -1.5, life: 22, col: ['#ff6a00', '#ffd23f', '#ff3b1f'][R(0, 2)], s: 5 });
   const trail = TRAIL_LOOK[prog.equip.trail], van = vanished();
   if (trail && !van && p.onGround && Math.abs(p.vx) > 2 && tick % 3 === 0) {
-    G.parts.push({ k: 'bit', x: p.x + p.w / 2 - p.face * 10, y: p.y + p.h - 6 - (trail.up ? Math.random() * 20 : 0), vx: -p.face * (trail.vx ?? 0.5), vy: trail.vy ?? -1 - Math.random(), life: trail.life || 26, col: trail.cols[R(0, trail.cols.length - 1)], s: trail.s || 4, up: trail.up });
+    G.parts.push({ k: 'bit', x: p.x + p.w / 2 - p.face * 10, y: p.y + p.h - 6 - (trail.up ? Math.random() * 20 : 0), vx: -p.face * (trail.vx ?? 0.5), vy: trail.vy ?? -1 - Math.random(), life: trail.life || 26, col: trail.cols[R(0, trail.cols.length - 1)], s: trail.s || 4, up: trail.up, st: trail.star });
   }
   const suitFx = (ITEM[prog.equip.suit] || {}).fx;   // badge suits: the Diamond suit sparkles, the Lava suit sends up embers
   const sfxLook = SUIT_FX[suitFx];
@@ -7728,6 +7840,7 @@ function updatePlayer() {
       } else if (c.v > 1) floatText(c.x, c.y - 24, '+' + c.v, GEM_COL[c.v][0], 22);
     }
   }
+  if (L.gift) presentTick(p);
   if (L.prize && overlap(p, L.prize)) {
     L.prize = null; mode = 'win'; G.winT = 0; stopMusic(); sfx.win(); hide('pauseBtn'); showTouch(false); petSay('dance');
     G.score += G.hearts * 300; confetti(p.x + p.w / 2, p.y);
@@ -9299,6 +9412,202 @@ function feastPicture(cv, n) {   // the end card: the long table by the dojo; Se
   c.fillStyle = '#f4f1e8'; c.fillRect(kx - 8, g - 30, 16, 8); c.fillStyle = '#c9d2de'; c.fillRect(kx - 5, g - 23, 10, 2); c.fillStyle = '#6e4627'; c.fillRect(kx + 10, g - 26, 10, 2);   // his bowl and chopsticks, always
   const m = Math.min(n, FEAST_GATES), step = (kx - 30 - x0 - 8) / Math.max(1, m);
   for (let k = 0; k < m; k++) feastDish(c, k % 4, Math.round(x0 + 8 + k * step), g - 22);
+}
+// ---------------------------------------------------------------- Christmas: the Advent calendar (openAdvent)
+// The picture (adventScene, 140 × 84 picture pixels at 3 px): the dojo at night in the snow with the tree beside it, and
+// a wooden bench on the right with a little carved stable set. Doors 1-12 decorate (ADV_DECOR), 13-24 add one carved
+// figure each (ADV_FIGS); it always draws exactly the pieces whose doors are open (a piece being revealed fades in).
+// Doors: 6 a row on a phone, 8 on a wide screen. A door waiting today glows; tapping it starts the Daily Dojo. Tapping
+// an open door makes its piece shine. No words beyond the numbers.
+// 1 snow on the roofs · 2 wreath · 3 lights on the eaves · 4 tree · 5 red baubles · 6 candles in the windows · 7 snowman ·
+// 8 gold baubles · 9 footprints to the bench · 10 presents · 11 the door open, warm light on the snow · 12 star on the tree ·
+// 13 the stable and the manger with hay · 14 ox · 15 donkey · 16 sheep · 17 shepherd · 18 shepherd with a lamb ·
+// 19-21 three travellers, one at a time · 22 the star above · 23 the mother and father · 24 the baby, with a warm glow.
+const ADV_U = 3, WOOD = ['#efcf9c', '#cf9c62', '#93623a', '#5c3b1c'];
+const ADV_SPOT = [[45, 40], [45, 60], [45, 56], [9, 58], [9, 57], [45, 62], [76, 66], [9, 56], [66, 75], [9, 70], [45, 68], [9, 42],
+  [111, 52], [106, 54], [118, 53], [86, 58], [91, 55], [96, 55], [126, 55], [131, 55], [135, 55], [111, 37], [110, 55], [111, 55]];
+const DOOR_COL = Array.from({ length: 24 }, (_, k) => Math.floor(hash(k + 77) * 3));
+let adv = null;   // the calendar while it is open: { t, rev: { n, t, k }, hl: { n, t } }
+function adventScene(cv, a) {
+  if (!cv) return;
+  const c = cv.getContext('2d'), u = ADV_U, t = a ? a.t : 0, rev = a && a.rev, x = xmasProg(), wait = new Set(x.reveal);
+  const r = (X, Y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(X * u), Math.round(Y * u), Math.round(w * u), Math.round(h * u)); };
+  const poly = (pts, col) => { c.fillStyle = col; c.beginPath(); pts.forEach(([X, Y], k) => (k ? c.lineTo(X * u, Y * u) : c.moveTo(X * u, Y * u))); c.fill(); };
+  const glow = (X, Y, rad, col) => { const g = c.createRadialGradient(X * u, Y * u, 1, X * u, Y * u, rad * u); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect((X - rad) * u, (Y - rad) * u, rad * 2 * u, rad * 2 * u); };
+  const shown = n => (x.open[n - 1] && !wait.has(n)) || (rev && rev.n === n);
+  const piece = (n, fn) => { if (!shown(n)) return; c.globalAlpha = rev && rev.n === n ? Math.min(1, rev.k) : 1; if (c.globalAlpha > 0) fn(); c.globalAlpha = 1; };
+  const star = (X, Y, col) => { r(X + 2, Y, 1, 1, col); r(X + 1, Y + 1, 3, 1, col); r(X, Y + 2, 5, 1, col); r(X + 1, Y + 3, 3, 1, col); r(X + 1, Y + 4, 1, 1, col); r(X + 3, Y + 4, 1, 1, col); };
+  c.imageSmoothingEnabled = false;
+  // the night sky, far snowy hills, the snow on the ground
+  const sky = c.createLinearGradient(0, 0, 0, 72 * u); sky.addColorStop(0, '#0a1130'); sky.addColorStop(0.6, '#1b2a57'); sky.addColorStop(1, '#344a80'); c.fillStyle = sky; c.fillRect(0, 0, cv.width, cv.height);
+  for (let i = 0; i < 24; i++) { const X = hash(i + 300) * 140, Y = hash(i + 340) * 34; if (Math.abs(X - 111) < 6 && Y > 30) continue; c.globalAlpha = 0.35 + 0.5 * Math.abs(Math.sin(t * 0.02 + i * 1.7)); r(X, Y, 0.7, 0.7, '#ffffff'); }
+  c.globalAlpha = 1;
+  poly([[0, 63], [18, 55], [40, 59], [70, 51], [100, 57], [124, 52], [140, 55], [140, 72], [0, 72]], '#25365f');
+  poly([[0, 63], [18, 55], [40, 59], [70, 51], [100, 57], [124, 52], [140, 55], [140, 56.2], [124, 53.2], [100, 58.2], [70, 52.2], [40, 60.2], [18, 56.2], [0, 64.2]], '#5d72a4');
+  r(0, 72, 140, 12, '#e6edf8'); r(0, 72, 140, 0.8, '#ffffff'); r(0, 79, 140, 5, '#d3ddee');
+  // the dojo (always there)
+  const wall = '#e6d9bf', red = '#a8322a', roofc = '#2a2a37', trim = '#c9a23a';
+  r(23, 56, 44, 16, wall);
+  for (const px of [23, 40.6, 48.6, 65.6]) r(px, 56, 1.4, 16, red);
+  const lit = shown(6);
+  for (const wx of [27, 33.6, 52.2, 58.8]) { r(wx - 0.6, 59.4, 5.2, 5.6, '#5a3a22'); r(wx, 60, 4, 4.4, lit ? '#ffcf7a' : '#3f3747'); r(wx + 1.7, 60, 0.6, 4.4, '#5a3a22'); r(wx, 61.9, 4, 0.5, '#5a3a22'); }
+  if (shown(11)) {   // the door stands open: warm light inside and on the snow
+    c.globalAlpha = rev && rev.n === 11 ? Math.min(1, rev.k) : 1;
+    poly([[42, 72], [48.6, 72], [53, 84], [37.6, 84]], 'rgba(255,214,130,.32)');
+    r(42, 63, 6.6, 9, '#ffe2a0'); glow(45.3, 68, 7, 'rgba(255,220,140,.45)'); r(42, 63, 1.6, 9, '#3a2414');
+    c.globalAlpha = 1;
+  }
+  if (!x.open[10] || wait.has(11) || (rev && rev.n === 11 && rev.k < 1)) { c.globalAlpha = rev && rev.n === 11 ? 1 - Math.min(1, rev.k) : 1; r(42, 63, 6.6, 9, '#3a2414'); r(45.1, 63, 0.4, 9, '#2a180c'); r(46.4, 67.4, 0.8, 0.8, trim); c.globalAlpha = 1; }
+  poly([[18, 53], [21, 56.2], [69, 56.2], [72, 53], [62, 50.6], [58, 49], [32, 49], [28, 50.6]], roofc); r(21, 55.6, 48, 0.7, trim);
+  r(35, 42, 20, 7, wall); r(35, 42, 1.2, 7, red); r(53.8, 42, 1.2, 7, red); r(41.5, 43.6, 7, 3, lit ? '#ffcf7a' : '#3f3747'); r(44.7, 43.6, 0.6, 3, '#5a3a22');
+  poly([[31, 40], [33, 42.2], [57, 42.2], [59, 40], [52, 37], [38, 37]], roofc); r(33, 41.6, 24, 0.7, trim);
+  r(44.6, 33.4, 0.9, 3.6, trim); r(44.2, 32.6, 1.7, 1.4, trim);
+  piece(1, () => {   // snow on the roofs
+    c.strokeStyle = '#ffffff'; c.lineWidth = 1.4 * u; c.lineJoin = 'round';
+    for (const pts of [[[18.6, 52.6], [28, 50.2], [32, 48.7], [58, 48.7], [62, 50.2], [71.4, 52.6]], [[31.6, 39.6], [38, 36.7], [52, 36.7], [58.4, 39.6]]]) { c.beginPath(); pts.forEach(([X, Y], k) => (k ? c.lineTo(X * u, Y * u) : c.moveTo(X * u, Y * u))); c.stroke(); }
+    r(36, 49.6, 2, 0.8, '#ffffff'); r(50, 49.6, 1.4, 1, '#ffffff'); r(43, 37.6, 1.6, 0.8, '#ffffff');
+  });
+  piece(3, () => {   // a string of small lights along both eaves
+    const cols = ['#ff4d6d', '#ffd23f', '#3ae374', '#4cc9f0'];
+    for (const [x0, x1, Y] of [[21.6, 68.6, 56.4], [33.6, 56.6, 42.6]]) {
+      r(x0, Y, x1 - x0, 0.35, '#1a1a22');
+      for (let X = x0 + 0.6, k = 0; X < x1; X += 2.6, k++) { const base = c.globalAlpha, on = 0.65 + 0.35 * Math.sin(t * 0.05 + k * 1.3); glow(X + 0.5, Y + 1.1, 1.8, cols[k % 4] + '55'); c.globalAlpha = base * on; r(X, Y + 0.4, 1, 1.3, cols[k % 4]); c.globalAlpha = base; }
+    }
+  });
+  piece(6, () => { for (const wx of [27, 33.6, 52.2, 58.8]) { glow(wx + 1, 62.4, 3, 'rgba(255,200,90,.5)'); r(wx + 0.5, 62.6, 0.8, 1.8, '#f6f0e2'); r(wx + 0.5, 61.6, 0.8, 0.9, Math.sin(t * 0.2 + wx) > -0.6 ? '#ffd23f' : '#ffb020'); } });
+  piece(2, () => {   // a wreath above the door
+    c.strokeStyle = '#2f8a4a'; c.lineWidth = 1.3 * u; c.beginPath(); c.arc(45.3 * u, 59.4 * u, 1.9 * u, 0, 7); c.stroke();
+    c.strokeStyle = '#1f6a3f'; c.lineWidth = 0.5 * u; c.beginPath(); c.arc(45.3 * u, 59.4 * u, 2.4 * u, 3.6, 5.6); c.stroke();
+    r(44.6, 60.9, 1.4, 0.9, '#e63946'); r(44.1, 61.6, 0.6, 0.8, '#e63946'); r(45.9, 61.6, 0.6, 0.8, '#e63946'); r(43.2, 58.4, 0.6, 0.6, '#e63946'); r(47, 58.8, 0.6, 0.6, '#e63946');
+  });
+  piece(9, () => { for (let k = 0; k < 11; k++) r(49 + k * 3.6, 73.4 + (k % 2) * 1.1 + k * 0.12, 1.2, 0.6, '#a9b8d2'); });   // footprints from the door to the bench
+  // the tree
+  piece(4, () => {
+    r(8, 67, 2, 5, '#5c3b1c');
+    poly([[9, 52], [16.5, 68], [1.5, 68]], '#1f6a3f'); poly([[9, 52], [16.5, 68], [9, 68]], '#17552f');
+    poly([[9, 47], [15, 57.5], [3, 57.5]], '#2a7d4a'); poly([[9, 47], [15, 57.5], [9, 57.5]], '#1f6a3f');
+    poly([[9, 43.4], [13, 50.5], [5, 50.5]], '#349456'); poly([[9, 43.4], [13, 50.5], [9, 50.5]], '#2a7d4a');
+    if (shown(1)) { r(5.4, 50, 2, 0.6, '#ffffff'); r(3.6, 57, 2.4, 0.6, '#ffffff'); r(2.2, 67.4, 3, 0.6, '#ffffff'); r(12.2, 57, 1.6, 0.6, '#ffffff'); }
+  });
+  piece(5, () => { for (const [X, Y] of [[7.6, 48.6], [11, 54], [5.6, 55.6], [10, 60.4], [4.6, 65], [13.2, 65.4]]) { r(X, Y, 1.1, 1.1, '#e63946'); r(X, Y, 0.5, 0.5, '#ffb3bd'); } });
+  piece(8, () => { for (const [X, Y] of [[10.2, 50.4], [7, 53.2], [12.6, 57.6], [7.6, 62], [11.4, 66], [3.6, 61.6]]) { r(X, Y, 1.1, 1.1, '#ffd23f'); r(X, Y, 0.5, 0.5, '#fff6c8'); } });
+  piece(10, () => {   // presents under the tree
+    r(1.6, 68.6, 4.4, 3.4, '#e63946'); r(3.5, 68.6, 0.7, 3.4, '#ffd23f'); r(1.6, 69.9, 4.4, 0.6, '#ffd23f');
+    r(11.6, 69.2, 4.6, 2.8, '#2f6fd0'); r(13.6, 69.2, 0.7, 2.8, '#f4f4f4');
+    r(6.4, 70, 3.4, 2, '#ffd23f'); r(7.8, 70, 0.6, 2, '#e63946'); r(7.2, 69.3, 2, 0.7, '#e63946');
+  });
+  piece(12, () => { glow(9, 42, 5, `rgba(255,220,100,${0.45 + 0.15 * Math.sin(t * 0.06)})`); star(6.5, 39.6, '#ffd23f'); r(9, 40.4, 0.5, 0.5, '#fff6c8'); });
+  piece(7, () => {   // a snowman
+    c.fillStyle = '#ffffff'; c.beginPath(); c.arc(76 * u, 69 * u, 3.1 * u, 0, 7); c.arc(76 * u, 64.3 * u, 2.1 * u, 0, 7); c.fill();
+    r(73.4, 69.6, 5.2, 0.7, '#dce5f2'); r(75, 63.6, 0.7, 0.7, '#26262e'); r(76.6, 63.6, 0.7, 0.7, '#26262e'); r(76.1, 64.6, 1.6, 0.6, '#ff8a3c');
+    r(73.8, 66, 4.4, 0.9, '#e63946'); r(76.8, 66.6, 0.9, 2, '#e63946'); r(74.2, 61.6, 3.6, 1.4, '#26262e'); r(73.4, 62.8, 5.2, 0.5, '#26262e');
+    c.strokeStyle = '#5c3b1c'; c.lineWidth = 0.5 * u; c.beginPath(); c.moveTo(73.2 * u, 67.4 * u); c.lineTo(70.6 * u, 65.4 * u); c.moveTo(78.8 * u, 67.4 * u); c.lineTo(81.2 * u, 65.6 * u); c.stroke();
+    r(75.7, 68.4, 0.6, 0.6, '#26262e'); r(75.7, 70.2, 0.6, 0.6, '#26262e');
+  });
+  // the bench (always) and the carved stable set on it
+  r(83.6, 62, 1.6, 10, '#4a2f17'); r(110.2, 62, 1.6, 10, '#4a2f17'); r(136.4, 62, 1.6, 10, '#4a2f17');
+  r(82, 60, 57, 2, '#7a5230'); r(82, 60, 57, 0.6, '#a0703f'); r(82, 59.5, 3.4, 0.6, '#ffffff'); r(135.8, 59.5, 3.2, 0.6, '#ffffff');
+  piece(24, () => glow(111, 54.6, 13, `rgba(255,214,130,${0.42 + 0.1 * Math.sin(t * 0.04)})`));   // (the warm glow first, so it lights the stable)
+  piece(22, () => { glow(111.5, 37.2, 7, `rgba(255,226,120,${0.5 + 0.15 * Math.sin(t * 0.05)})`); star(109, 34.8, '#ffd23f'); r(111, 35.6, 0.5, 0.5, '#fff6c8'); });
+  piece(13, () => {   // the stable: plank walls, a roof, hay on the floor, the manger with hay
+    poly([[100, 48.4], [111, 42.8], [122, 48.4]], WOOD[2]); r(100, 48, 22, 12, WOOD[2]);
+    for (let X = 102.6; X < 122; X += 2.8) r(X, 44, 0.4, 16, WOOD[3]);
+    if (shown(24)) glow(111, 54.6, 10, 'rgba(255,214,130,.35)');
+    r(99.4, 46.4, 1.3, 13.6, WOOD[3]); r(121.3, 46.4, 1.3, 13.6, WOOD[3]);
+    poly([[96.6, 48.2], [111, 41.2], [125.4, 48.2], [124, 49], [111, 42.6], [98, 49]], WOOD[1]);
+    c.strokeStyle = '#ffffff'; c.lineWidth = 0.6 * u; c.beginPath(); c.moveTo(97 * u, 47.8 * u); c.lineTo(111 * u, 40.9 * u); c.lineTo(125 * u, 47.8 * u); c.stroke();
+    r(100.6, 59, 20.8, 1, '#d9b85a'); r(101.2, 58.4, 1, 0.6, '#e8cc6a'); r(104.6, 58.5, 0.8, 0.5, '#e8cc6a'); r(117.6, 58.4, 1, 0.6, '#e8cc6a'); r(120, 58.5, 0.8, 0.5, '#e8cc6a');
+  });
+  piece(14, () => {   // the ox, at the back, facing the manger
+    r(101.4, 52.4, 5.2, 3.4, WOOD[1]); r(102, 55.8, 0.9, 2.6, WOOD[2]); r(105.4, 55.8, 0.9, 2.6, WOOD[2]); r(101, 52.8, 0.5, 2.4, WOOD[2]);
+    r(106.2, 51.2, 2.4, 2.4, WOOD[1]); r(108.2, 52.4, 0.8, 1.2, WOOD[0]); r(106.2, 50.4, 0.6, 0.9, WOOD[0]); r(108, 50.4, 0.6, 0.9, WOOD[0]); r(107.3, 51.8, 0.5, 0.5, WOOD[3]);
+  });
+  piece(15, () => {   // the donkey, at the back, facing the manger
+    r(116.6, 52.4, 4.6, 3, '#c4a27a'); r(117.2, 55.4, 0.8, 3, '#9a7a55'); r(120.2, 55.4, 0.8, 3, '#9a7a55'); r(121.2, 52.8, 0.5, 2.2, '#9a7a55');
+    r(114.6, 51, 2.4, 2.2, '#c4a27a'); r(114.2, 52.2, 0.8, 1, '#e3c9a2'); r(115.2, 48.8, 0.6, 2.2, '#c4a27a'); r(116.1, 49.2, 0.6, 1.8, '#9a7a55'); r(115.3, 51.6, 0.5, 0.5, WOOD[3]);
+  });
+  piece(13, () => {   // the manger, filled with hay
+    c.strokeStyle = WOOD[3]; c.lineWidth = 0.6 * u; c.beginPath(); c.moveTo(108.8 * u, 57.4 * u); c.lineTo(113.2 * u, 60 * u); c.moveTo(113.2 * u, 57.4 * u); c.lineTo(108.8 * u, 60 * u); c.stroke();
+    r(108.6, 56.2, 4.8, 1.4, WOOD[2]); r(108.6, 56.2, 4.8, 0.4, WOOD[1]); r(108.8, 55.6, 4.4, 0.7, '#e0c060'); r(108.4, 55.4, 0.6, 0.5, '#e8cc6a'); r(113, 55.4, 0.6, 0.5, '#e8cc6a');
+  });
+  piece(24, () => {   // the baby in the manger
+    r(109.4, 54.7, 3.4, 1.2, '#f4ead2'); r(109.4, 55.5, 3.4, 0.4, '#e1d4b8'); r(112.2, 54.5, 1.3, 1.3, WOOD[0]); r(112.4, 54.3, 1, 0.4, WOOD[2]);
+  });
+  piece(23, () => {   // the mother, kneeling, and the father with his staff
+    r(102.2, 53.4, 3.2, 5.6, '#9db2cc'); r(102.2, 52.6, 3, 1, '#9db2cc'); r(103.8, 53.4, 1.3, 1.4, WOOD[0]); r(101.8, 58, 4, 1, '#8aa0bc'); r(104.6, 55.6, 1, 1, WOOD[0]);
+    r(117.2, 51.4, 2.9, 7.6, '#b07d4c'); r(117.4, 49.8, 2.1, 1.8, WOOD[0]); r(117.3, 49.4, 2.4, 0.7, WOOD[2]); r(117.4, 51.1, 1.4, 0.8, WOOD[3]); r(116.6, 54, 0.9, 0.9, WOOD[0]);
+    r(116.4, 48.8, 0.5, 10.2, WOOD[3]);
+  });
+  piece(16, () => {   // a sheep
+    r(84.2, 56.6, 4.4, 2.6, '#f1e4cc'); r(84.6, 56.1, 1.2, 0.6, '#f1e4cc'); r(86.6, 56.1, 1.2, 0.6, '#f1e4cc'); r(88.2, 56.2, 1.6, 1.8, WOOD[3]); r(85, 59.2, 0.7, 0.8, WOOD[3]); r(87.4, 59.2, 0.7, 0.8, WOOD[3]);
+  });
+  piece(17, () => {   // a shepherd with his crook
+    r(90, 52.6, 2.8, 7.4, WOOD[1]); r(90.4, 50.8, 2, 1.9, WOOD[0]); r(90.1, 50.3, 2.6, 0.8, WOOD[2]); r(89.8, 51, 0.6, 1.6, WOOD[2]); r(91.6, 51.4, 0.5, 0.5, WOOD[3]); r(92.6, 54.6, 0.8, 0.8, WOOD[0]);
+    r(93.4, 48.6, 0.55, 11.4, WOOD[3]); r(93.4, 48.2, 1.6, 0.55, WOOD[3]); r(94.5, 48.2, 0.55, 1.4, WOOD[3]);
+  });
+  piece(18, () => {   // another shepherd, a lamb over his shoulders
+    r(95.6, 53.2, 2.8, 6.8, WOOD[2]); r(96, 51.4, 2, 1.9, WOOD[0]); r(95.7, 50.9, 2.6, 0.8, WOOD[1]); r(97.2, 52, 0.5, 0.5, WOOD[3]);
+    r(94.8, 53.3, 4.2, 1.4, '#f1e4cc'); r(98.8, 52.8, 1, 1, WOOD[3]); r(94.6, 54.5, 0.6, 0.8, WOOD[3]); r(98.2, 54.5, 0.6, 0.8, WOOD[3]);
+  });
+  const trav = (X, H, robe, hat, gift) => {   // a traveller facing the stable, holding out a gift
+    const Y = 60 - H;
+    r(X, Y + 1.8, 2.8, H - 1.8, robe); r(X - 0.2, 60 - 1, 3.2, 1, robe); r(X + 0.4, Y, 2, 1.9, WOOD[0]); r(X + 0.6, Y + 0.6, 0.5, 0.5, WOOD[3]);
+    if (hat === 'crown') { r(X + 0.3, Y - 0.8, 2.2, 0.9, '#e0b040'); r(X + 0.3, Y - 1.3, 0.5, 0.5, '#e0b040'); r(X + 1.2, Y - 1.4, 0.5, 0.6, '#e0b040'); r(X + 2, Y - 1.3, 0.5, 0.5, '#e0b040'); }
+    else { r(X + 0.1, Y - 0.9, 2.6, 1.2, '#e8d6b0'); r(X + 1, Y - 1.5, 0.9, 0.7, '#e8d6b0'); }
+    r(X - 0.9, Y + 3.6, 1.6, 0.8, WOOD[0]); r(X - 1.4, Y + 2.6, 1.4, 1.2, gift);
+  };
+  piece(19, () => trav(124.6, 9.4, '#b98a5a', 'crown', '#e0b040'));
+  piece(20, () => trav(129.4, 8.6, WOOD[2], 'wrap', '#c9c2b2'));
+  piece(21, () => trav(134.2, 9, '#a87850', 'crown', '#8a5a9a'));
+  // light snow falling over everything
+  for (let i = 0; i < 26; i++) { const X = (hash(i + 500) * 140 + Math.sin(t * 0.012 + i) * 2.5 + 140) % 140, Y = (hash(i + 520) * 84 + t * (0.05 + hash(i + 540) * 0.05)) % 84; c.globalAlpha = 0.8; r(X, Y, 0.7, 0.7, '#ffffff'); }
+  c.globalAlpha = 1;
+  const sparkle = (n, k, big) => {   // a piece shining: a soft glow and little stars turning round it
+    const [X, Y] = ADV_SPOT[n - 1];
+    glow(X, Y, big ? 14 : 8, `rgba(255,236,170,${0.5 * (1 - k)})`);
+    for (let j = 0; j < 6; j++) { const ang = j * 1.047 + t * 0.05, rad = (big ? 9 : 6) * (0.6 + 0.6 * k); c.globalAlpha = 1 - k; const sx = X + Math.cos(ang) * rad, sy = Y + Math.sin(ang) * rad * 0.8; r(sx - 0.7, sy, 2, 0.6, '#fff6c8'); r(sx, sy - 0.7, 0.6, 2, '#fff6c8'); }
+    c.globalAlpha = 1;
+  };
+  if (rev && rev.t > 30) sparkle(rev.n, Math.min(1, Math.max(0, (rev.t - 30) / 80)), rev.n === 24);
+  if (a && a.hl) sparkle(a.hl.n, a.hl.t / 60, false);
+}
+function openAdvent() {
+  if (!xmasOpen()) { toMenu(); return; }
+  show('advent'); const me = adv = { t: 0, rev: null, hl: null }; renderAdvent();
+  const loop = () => { if (adv !== me || $('advent').classList.contains('hidden')) { if (adv === me) adv = null; return; } me.t++; advStep(me); adventScene($('advCv'), me); requestAnimationFrame(loop); };
+  adventScene($('advCv'), me); requestAnimationFrame(loop);
+  if (xmasProg().reveal.length) setTimeout(() => advReveal(me), 550);
+}
+function renderAdvent() {
+  const x = xmasProg(), d = new Date().getDate(), next = x.reveal.length ? 0 : xmasNextDoor(), wait = new Set(x.reveal);
+  $('advGifts').innerHTML = `${pixImg('gift', 'pix sm')} ${Object.keys(x.gifts).length} / ${GIFT_N()}`;
+  $('advDoors').innerHTML = Array.from({ length: 24 }, (_, k) => {
+    const n = k + 1, open = x.open[k] && !wait.has(n), cls = open ? ' open' : n === next ? ' wait' : n > d ? ' soon' : '';
+    return `<button type="button" class="door${cls}${['', ' g', ' n'][DOOR_COL[k]]}" data-n="${n}" aria-label="${n}"><small>${n}</small><b>${n}</b></button>`;
+  }).join('');
+  $('advDoors').querySelectorAll('.door').forEach(b => { b.onclick = () => advTap(+b.dataset.n, b); });
+}
+function advTap(n, b) {
+  if (!adv || adv.rev) return;
+  audio();
+  if (b.classList.contains('wait')) { hide('advent'); adv = null; startDojo(); return; }   // the door is opened by a Daily Dojo round
+  if (b.classList.contains('open')) { adv.hl = { n, t: 0 }; tone(1319, 0.18, 'triangle', 0.03); return; }
+  b.classList.remove('nudge'); void b.offsetWidth; b.classList.add('nudge');
+}
+function advReveal(me) {   // the next door still to show swings open and its piece fades into the picture
+  if (adv !== me || me.rev) return;
+  const x = xmasProg(), n = x.reveal.shift(); save();
+  if (!n) { renderAdvent(); return; }
+  const b = $('advDoors').querySelector(`[data-n="${n}"]`);
+  if (b) { b.classList.remove('wait', 'soon'); b.classList.add('open', 'opening'); }
+  me.rev = { n, t: 0, k: 0 };
+  [523, 659, 784].forEach((f, k) => tone(f, 0.3, 'triangle', 0.025, null, k * 0.1));   // the door
+  (n === 24 ? [784, 988, 1175, 1568] : [1047, 1319]).forEach((f, k) => tone(f, 0.45, 'triangle', 0.03, null, 0.75 + k * 0.16));   // the piece (the last one: a fuller chord)
+}
+function advStep(me) {
+  const v = me.rev;
+  if (v) { v.t++; v.k = Math.max(0, (v.t - 40) / 50); if (v.t > (v.n === 24 ? 170 : 120)) { me.rev = null; if (xmasProg().reveal.length) setTimeout(() => advReveal(me), 300); else renderAdvent(); } }
+  if (me.hl && ++me.hl.t > 60) me.hl = null;
 }
 function drawStory() {   // world space, before Kai
   drawHelp(); drawMemory();
@@ -13583,7 +13892,7 @@ function drawTrain(room) {
 function drawParticles() {
   for (const p of G.parts) {
     const a = Math.min(1, p.life / 20);
-    if (p.k === 'bit') { ctx.globalAlpha = a; ctx.fillStyle = p.col; ctx.fillRect(p.x, p.y, p.s, p.s); }
+    if (p.k === 'bit') { ctx.globalAlpha = a; ctx.fillStyle = p.col; if (p.st) { ctx.fillRect(p.x - 2, p.y, 6, 2); ctx.fillRect(p.x, p.y - 2, 2, 6); } else ctx.fillRect(p.x, p.y, p.s, p.s); }
     else if (p.k === 'coin') { ctx.globalAlpha = a; drawGem(p.x, p.y, p.v || 5, p.life * 0.4); }
     else if (p.k === 'prize') { glowAt(p.x, p.y - 14, 26, 'rgba(255,255,200,.6)'); drawPix(p.pix, p.x - 14, p.y - 30, 2); }
     else if (p.k === 'text') {
@@ -13892,6 +14201,7 @@ function render() {
     if (tick % 2 === 0) G.parts.push({ k: 'bit', x: c.x + (Math.random() - 0.5) * 26, y: c.y + 10, vx: (Math.random() - 0.5) * 0.6, vy: -1.6 - Math.random() * 1.2, life: 30, col: ['#ff6a00', '#ffb300', '#ffd23f', '#ff3d00'][R(0, 3)], s: 7 });
   }
   for (const c of L.coins) if ((!c.taken || (c.fly && c.fly.t > 0)) && c.x > cam - 20 && c.x < cam + VW + 20) drawGem(c.x, c.y + Math.sin(tick * 0.08 + c.x) * 3, c.v, tick * 0.08 + c.x);
+  if (L.gift) drawPresent();
   drawPage(); drawStory();
   for (const e of L.enemies) { if (e.forgiven) { ctx.globalAlpha = Math.min(1, e.forgiven / 40); drawEnemy(e); ctx.globalAlpha = 1; heart(e.x + e.w / 2, e.y - 14 - (100 - e.forgiven) * 0.2, 8, '#ff5a8a'); } else drawEnemy(e); }
   drawPits(c0, c1);   // after enemies, so lava blobs rise out of the lava
@@ -14004,6 +14314,7 @@ function startStage(i) {
   placePage(i);   // Kuro's journal page, in each world's middle level
   G.demoSpots = demoSpots();   // the level's features a ghost Kai shows the first time
   placeStory(i);   // what Kuro spoiled in this world, his note, a glimpse of him, a boss friend who helps
+  placePresent(L, i);   // December: a small present somewhere in the level (an object, the map stays the same)
   KAI_STRIPES = stripesNow(); SPR = bakeNinja(heroPal());   // equipped headband and suit, plus the belt you've earned (and its stripes)
   const bandIt = ITEM[prog.equip.band], suitIt = ITEM[prog.equip.suit];   // an animated suit (Rainbow) wins over an animated headband
   SPR_ANIM = suitIt && suitIt.anim ? suitIt.anim.map(c => bakeNinja({ ...heroPal(), n: c[0], N: c[1] })) : bandIt && bandIt.anim ? bandIt.anim.map(c => bakeNinja({ ...heroPal(), r: c[0], R: c[1] })) : null;
@@ -14080,6 +14391,16 @@ function drawMenuBackdrop() {
   roof(dx - 110, dy - 70, 220, 44, '#0e0c1e', '#3a2a5a'); roof(dx - 60, dy - 118, 120, 34, '#0e0c1e', '#3a2a5a');
   ctx.fillStyle = `rgba(255,200,90,${0.75 + 0.15 * Math.sin(tick * 0.05)})`; for (let k = 0; k < 4; k++) ctx.fillRect(dx - 70 + k * 40, dy - 52, 18, 22);
   for (const lx of [dx - 130, dx + 130]) paperLantern(lx, dy - 30 + Math.sin(tick * 0.04 + lx) * 2, 1);
+  if (xmasOpen()) {   // December: snow on the roofs, a string of small lights along both eaves, light snow falling
+    ctx.fillStyle = '#e8eef8'; ctx.fillRect(dx - 22, dy - 154, 44, 3); ctx.fillRect(dx - 40, dy - 116, 80, 3);
+    const cols = ['#ff4d6d', '#ffd23f', '#3ae374', '#4cc9f0'];
+    for (const [x0, x1, y] of [[dx - 102, dx + 102, dy - 67], [dx - 52, dx + 52, dy - 116]]) {
+      ctx.fillStyle = '#05040c'; ctx.fillRect(x0, y - 1, x1 - x0, 1);
+      for (let x = x0 + 4, k = 0; x < x1; x += 13, k++) { const a = 0.55 + 0.45 * Math.sin(tick * 0.04 + k * 1.7); ctx.globalAlpha = a; ctx.fillStyle = cols[k % 4]; ctx.fillRect(x - 2, y, 4, 5); ctx.globalAlpha = a * 0.25; ctx.fillRect(x - 5, y - 3, 10, 11); }
+      ctx.globalAlpha = 1;
+    }
+    return;   // (the falling snow is #menu.xmas::before, over the whole screen)
+  }
   for (let i = 0; i < 14; i++) { const x = (hash(i + 5) * VW + tick * (0.3 + hash(i) * 0.5)) % VW, y = (hash(i + 9) * VH + tick * (0.4 + hash(i + 2) * 0.4)) % VH; ctx.fillStyle = '#ffb7d5'; ctx.beginPath(); ctx.ellipse(x, y, 4, 2.5, tick * 0.02 + i, 0, 7); ctx.fill(); }
 }
 // Numbers that tick up to their new value instead of jumping.
@@ -14126,6 +14447,12 @@ function buildMenu() {
   $('special').innerHTML = feastOpen() ? `<div class="feastrow">${FEAST_NAMES.map((nm, p) => { const open = feastOpenPart(p), done = feastProg().done[p];   // The Road to the Feast: three parts, each opens when the one before is finished
     return `<button type="button" class="feasttile${open ? '' : ' locked'}" id="feastBtn${p + 1}"${open ? '' : ' disabled'}><small>${p + 1}</small><b>${nm}</b><i>${done ? pixImg('check', 'pix sm') : open ? '' : pixImg('lock', 'pix sm')}</i></button>`; }).join('')}</div>` : '';
   FEAST_NAMES.forEach((_, p) => { const b = $('feastBtn' + (p + 1)); if (b && feastOpenPart(p)) b.onclick = () => { audio(); startFeast(p); }; });
+  $('menu').classList.toggle('xmas', xmasOpen());   // December: light snow falls over the home screen (CSS, behind the buttons)
+  if (xmasOpen()) {   // December: the Advent calendar tile (the row has room for more tiles later)
+    const x = xmasProg(), got = x.open.filter(Boolean).length, wait = xmasNextDoor() || x.reveal.length;
+    $('special').innerHTML = `<div class="feastrow"><button type="button" class="feasttile xmastile${wait ? ' wait' : ''}" id="adventBtn"><small>${got} / 24</small><b>Advent</b><i>${wait ? pixImg('door', 'pix sm') : got === 24 ? pixImg('star', 'pix sm') : pixImg('check', 'pix sm')}</i></button></div>`;
+    $('adventBtn').onclick = () => { audio(); hide('menu'); openAdvent(); };
+  }
   const box = $('worlds'); box.innerHTML = '';
   const open = unlockedCount(), here = Math.min(open - 1, STAGES.length - 1);
   const DECOR = [['blossom', 'torii', 'blossom'], ['volcano', 'flame', 'volcano'], ['gear', 'bolt', 'gear'], ['flake', 'pine', 'flake'], ['fish', 'gem', 'fish'], ['cactus', 'arch', 'cactus'], ['moon', 'pagoda', 'star']];
@@ -14246,8 +14573,8 @@ function drawItemPreview(cv, it) {
   } else if (it.slot === 'gift') { const im = new Image(); im.onload = () => { c.imageSmoothingEnabled = false; c.drawImage(im, (cv.width - 44) / 2, (cv.height - 44) / 2, 44, 44); }; im.src = pixURL(it.pix);
   } else if (it.slot === 'pet') { const im = PET_SPR[it.id].a[0], k = Math.min(1, (cv.width - 6) / im.width, (cv.height - 6) / im.height); c.drawImage(im, (cv.width - im.width * k) / 2, cv.height - 4 - im.height * k, im.width * k, im.height * k); }
   else {
-    const cols = (TRAIL_LOOK[it.id] || TRAIL_LOOK['trail-spark']).cols;
-    for (let i = 0; i < 18; i++) { c.fillStyle = cols[i % cols.length]; c.fillRect(8 + i * 4, cv.height - 10 - Math.abs(Math.sin(i * 1.3)) * 30, 5, 5); }
+    const look = TRAIL_LOOK[it.id] || TRAIL_LOOK['trail-spark'], cols = look.cols;
+    for (let i = 0; i < 18; i++) { const x = 8 + i * 4, y = cv.height - 10 - Math.abs(Math.sin(i * 1.3)) * 30; c.fillStyle = cols[i % cols.length]; if (look.star) { if (i % 2) continue; c.fillRect(x - 3, y, 9, 3); c.fillRect(x, y - 3, 3, 9); } else c.fillRect(x, y, 5, 5); }
   }
 }
 // The shop's ▶ (owner, Nov 23 2026: no "Power: ..." sentences; "a play button in the shop is fine"): a few seconds of Kai
@@ -14685,6 +15012,8 @@ const PIX = {
   vanish: ['...w.w.w....', '..........w.', '.w..........', '..rrrrrrrr.w', 'w.r.w..w.r..', '..........w.', '.w..........', '..........w.', '...w.w.w....'],   // Ninja vanish button: a dotted ninja head (owner liked this one best)
   fist: ['', '...ssssssss', '..ssSssSssSs', '..ssSssSssSs', '..ssssssssss', 'sssSSSSsssss', 'sssssssSssss', '.ssssssssss', '..ssssssss', '...rrrrrr', '...rrrrrr'],
   cap: ['', '', '.....dd', '...dddddd', '.dddddddddd', 'dddddddddddd', '.dddddddddyd', '...dddddd.y', '...dddddd.y', '..........y'],
+  door: ['.dddddddddd', '.dqqqqqqqqd', '.dqqGGGGqqd', '.dqGGqqGGqd', '.dqGqqqqGqd', '.dqGGqqGGqd', '.dqqGrrGqqd', '.dqqqrrqqqd', '.dqqqqqqyqd', '.dqqqqqqqqd', '.dqqqqqqqqd', '.dddddddddd'],   // Christmas: a calendar door with a wreath
+  gift: ['', '..yy..yy', '.y..yy..y', '..yyyyyy', 'rrrryyrrrr', 'rrrryyrrrr', '.rrryyrrr', '.rrryyrrr', '.rrryyrrr', '.rrryyrrr', '.rrryyrrr'],   // a wrapped present
   qmark: ['', '...gggggg', '..gg....gg', '........gg', '.......gg', '......gg', '.....gg', '.....gg', '', '.....gg', '.....gg'],
 };
 const pixCache = {};
@@ -15609,15 +15938,18 @@ function finishDojo() {
     if (dl.streak >= 7) award('dojo7');
   }
   const letter = first ? dojoGifts() : -1;
+  const door = xmasEarn();   // December: this round opens a door of the Advent calendar (today's, or one missed: two a day)
   const golds = Object.keys(prog.facts).filter(k => factStatus(k) === 'gold' && dojo.before.get(k) !== 'gold').length;
   save(); checkTrophies();
   const right = dojo.right, n = dojo.qs.length; dojo = null; hide('dojo');
   let body = `<div class="bigicon">${pixImg('flame', 'pix big')}<small>${dl.streak}</small></div><div class="statrow"><span>✔ ${right}/${n}</span>${gems ? `<span>${pixImg('gem', 'pix sm')} +${gems}</span>` : ''}${golds ? `<span>${medalImg(3, 'pix sm')} +${golds}</span>` : ''}</div>`;
   body += chestHTML() + gearHTML();
   body += first ? lanternRowHTML() + (letter >= 0 ? letterHTML(letter) : '') : '';   // (owner: show, don't tell)
-  showMsg(first ? 'Dojo done!' : 'Nice practice!', body, [{ label: 'Play ▶', fn: toMenu, primary: true }, { label: '🔁 One more round', fn: () => { hide('msg'); startDojo(); }, alt: true }, { label: '📒 Facts', fn: () => { hide('msg'); openFacts(); }, alt: true }]);
+  if (door) body = `<div class="advwon">${pixImg('door', 'pix big')}<b>${door}</b></div>` + body;
+  showMsg(first ? 'Dojo done!' : 'Nice practice!', body, [...(door ? [{ label: `Door ${door} ▶`, fn: () => { hide('msg'); openAdvent(); }, primary: true }] : []), { label: 'Play ▶', fn: toMenu, primary: !door, alt: !!door }, { label: '🔁 One more round', fn: () => { hide('msg'); startDojo(); }, alt: true }, { label: '📒 Facts', fn: () => { hide('msg'); openFacts(); }, alt: true }]);
 }
 $('dojoBtn').onclick = () => { audio(); startDojo(); };
+$('advBack').onclick = () => { audio(); hide('advent'); adv = null; toMenu(); };
 
 // ---------------------------------------------------------------- Play together (owner, Nov 14 2026): Team Boss on two devices
 // Two kids, two devices, one boss with a shared health bar. One taps "Start a game" and gets a 4-letter code; the other
