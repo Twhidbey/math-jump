@@ -2053,8 +2053,8 @@ function startFeast(part) { const p = part == null ? feastNext() : part; SPECIAL
 // (only Kai's lantern, the star and the lamps he lights), 5 a snowy village road to the stable, where everyone takes a
 // place and the night turns to first light. Part p opens on Dec STAR_DAY[p] (and once part p-1 is finished), all stay
 // open through Dec 31. SPECIAL = 'star1'..'star5'; L.xs = { part }; prog.xmas.road = { done: [5], lamb } (starProg).
-const STAR_NAMES = ['The Star', 'The Shepherd', 'The Travellers', 'The Dark Road', 'The Stable'];
-const STAR_SHORT = ['Star', 'Shepherd', 'Travellers', 'Dark Road', 'Stable'];   // (the home tiles)
+const STAR_NAMES = ['The Star', 'The Shepherds', 'The Travellers', 'The Dark Road', 'The Stable'];
+const STAR_SHORT = ['Star', 'Shepherds', 'Travellers', 'Dark Road', 'Stable'];   // (the home tiles)
 const STAR_STAGE = [0, 12, 20, 25, 1];   // Cherry Path, Frosty Slopes, Arch Canyon, Moon Tower, Bamboo Grove
 const STAR_DAY = [1, 9, 14, 19, 24];
 function starPartOf(s) { const m = /^star([1-5])$/.exec(s || ''); return m ? +m[1] - 1 : -1; }
@@ -2554,22 +2554,24 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
   if (feast || star) L.special = true;   // (not a stage: no stars, golden gem, story marks or Animal Friend for the stage underneath)
   if (star) L.xs = { part: spart, snow: spart === 0 || spart === 4 };
   flat(10);
-  if (star) {   // The Star Road: the ones who came before walk behind Kai; this part's own people wait by the road
+  if (star) {   // The Star Road: each part has its own people, waiting by the road; they walk behind Kai to the part's end
     const rp = starProg(), x0 = 1.5 * T + 12;
-    const came = [...(spart >= 2 ? [{ kind: 'shep' }] : []), ...(spart >= 2 && rp.lamb ? [{ kind: 'lamb' }] : []), ...(spart >= 3 ? [0, 1, 2].map(n => ({ kind: 'gift', n })) : [])];
-    fe.lamb = spart >= 2 && rp.lamb; fe.travOn = spart >= 3 || spart === 0;
+    fe.lamb = spart === 4 && rp.lamb; fe.travOn = true;   // (the lamb is at the stable only if it was fed in part 2; nobody joins at a gate)
     for (let x = -10 * T; x <= x0; x += 4) fe.trail.push({ x, y: GR * T, s: x + 1000 });
-    came.forEach((o, k) => { const s = x0 + 1000 - FEAST_GAP * (k + 1) - (k ? 4 : 8), g = { ...o, x: s - 1000, y: GR * T, state: 'follow', s, face: 1, a: 1, t: k * 31 }; fe.guests.push(g); fe.line.push(g); });
+    if (spart === 2) {   // the three travellers at the very start, by their tent, looking up at the star (the gold one points)
+      fe.tent = 2.6 * T; fe.look = 1;
+      [0, 1, 2].forEach(k => fe.guests.push({ kind: 'gift', n: k, x: (6 + k * 1.15) * T, y: GR * T, state: 'wait', face: 1, a: 1, t: k * 40, look: k === 0, group: 1 }));
+    }
     const s0 = flat(14);
-    if (spart === 1) {   // a shepherd child with a lamb by a little fire, sheep about; their gate comes straight after
-      fe.fire = (s0 + 9) * T; fe.travGate = 0; fe.travOn = false;
-      fe.guests.push({ kind: 'shep', x: (s0 + 10.6) * T, y: GR * T, state: 'wait', face: -1, a: 1, t: 0 });
-      fe.sheep = [[s0 + 2.5, 1], [s0 + 5, -1], [s0 + 6.6, 1], [s0 + 12.6, -1]].map(([c, f]) => ({ x: c * T, face: f }));
-    } else if (spart === 2) {   // three travellers with gifts at a little camp; their gate comes straight after
-      fe.fire = (s0 + 6) * T; fe.tent = (s0 + 3) * T; fe.travGate = 0; fe.travOn = false;
-      [0, 1, 2].forEach(k => fe.guests.push({ kind: 'gift', n: k, x: (s0 + 8.2 + k * 1.3) * T, y: GR * T, state: 'wait', face: k === 2 ? 1 : -1, a: 1, t: k * 40 }));
-    } else if (spart === 3) {   // the dark road: lanterns on posts, lit as Kai passes
+    if (spart === 1) {   // three shepherds on a low hill by a little fire, sheep about; as Kai comes, a flash of light and angels
+      const h0 = s0 + 5, h1 = s0 + 12; for (let c = h0; c <= h1; c++) map[GR - 1][c] = '#'; L.decor = L.decor.filter(d => d < s0 - 1);
+      fe.hill = { x0: h0 * T, x1: (h1 + 1) * T }; fe.fire = (s0 + 9.4) * T; fe.angel = { at: (s0 + 4.5) * T, t: -1 };
+      [[6.6, 1, 1], [8.2, 0, 1], [10.6, 2, -1]].forEach(([c, v, f], k) => fe.guests.push({ kind: 'shep', v, x: (s0 + c) * T, y: (GR - 1) * T, state: 'wait', face: f, a: 1, t: k * 30, group: 1 }));
+      fe.sheep = [[s0 + 2.5, 1], [s0 + 5.6, -1], [s0 + 11.8, 1], [s0 + 13.6, -1]].map(([c, f]) => ({ x: c * T, face: f }));
+    } else if (spart === 3) {   // the dark road: lanterns on posts, lit as Kai passes; the mother on the donkey and the father wait by the first
       for (let c = s0 + 2; c < s0 + 14; c += 6) fe.lamps.push({ x: c * T + T / 2, lit: 0 });
+      fe.guests.push({ kind: 'father', x: (s0 + 4.2) * T, y: GR * T, state: 'wait', face: 1, a: 1, t: 0, group: 1 });
+      fe.guests.push({ kind: 'donkey', x: (s0 + 3) * T, y: GR * T, state: 'wait', face: 1, a: 1, t: 20, group: 1, gap: 14 });
     } else if (spart === 4) {   // the friends Kai found wait by the road
       FRIENDS.filter(f => (prog.friends || {})[f.id]).forEach((f, k) => fe.guests.push({ kind: 'kid', id: f.id, x: (s0 + 5 + k * 1.2) * T, y: GR * T, state: 'wait', face: -1, a: 1, t: k * 23 }));
     }
@@ -2611,7 +2613,7 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
       L.squads.push({ s: s0, q, done: false, kind, food, ax: (s0 + 9) * T + T / 2, foods: choices(q, 3).map((val, j) => ({ x: (s0 + 3 + j * 2) * T + T / 2, y: GR * T - 2.1 * T, val })) });
       run();
     }
-    const shore = (feast && gi === FEAST_PER) || (star && i === 0 && (spart === 1 || spart === 2));   // (the travellers' gate comes straight after the shore; The Star Road: the shepherd's and the travellers' too)
+    const shore = feast && gi === FEAST_PER;   // (the travellers' gate comes straight after the shore)
     const n = shore ? 0 : ri(rng, 1, 2);   // short runs between gates: more math, less walking
     for (let k = 0; k < n; k++) chunk(kinds[ri(rng, 0, kinds.length - 1)]);
     if (useBridge && (i === 2 || (i === 5 && def.w >= 2 && !star))) { bridgeChunk(); run(); }
@@ -2663,11 +2665,17 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
     L.coins.push({ x: g.x, y: g.top * T - 4.2 * T, v: 25, gold: true, taken: false });
   }
   if (star && spart < 4) {   // The Star Road, parts 1-4: a flat road; reaching the spot ends it (no flag), the star still ahead
-    const lead = flat(10), s0 = flat(14); fe.parts.push(s0 * T);
-    L.flagC = s0 + 3;
-    if (spart === 3) fe.town = (s0 + 7) * T;   // the dark thins and a small town's lights show ahead
-    else fe.sign = (s0 + 5) * T + T / 2;   // a signpost where the road goes on
-    if (spart === 0) fe.lamps.push({ x: (s0 + 1) * T + T / 2, lit: 0 });   // the village's last lantern
+    const lead = flat(10);
+    if (spart === 3) {   // the town: three inns in a row; as the family comes to each, its door shuts and its light goes out; then the stable's light ahead
+      const t0 = flat(26); fe.parts.push(t0 * T);
+      fe.inns = [3, 10, 17].map((c, k) => ({ x: (t0 + c) * T, k, shut: 0, lit: 1 }));
+      L.flagC = t0 + 23; fe.shed = { x: (t0 + 29) * T, glow: 0, on: 0 };
+    } else {
+      const s0 = flat(14); fe.parts.push(s0 * T);
+      L.flagC = s0 + 3;
+      fe.sign = (s0 + 5) * T + T / 2;   // a signpost where the road goes on
+      if (spart === 0) fe.lamps.push({ x: (s0 + 1) * T + T / 2, lit: 0 });   // the village's last lantern
+    }
     flat(18); L.castleC = L.flagC + 4;
     const fc = L.flagC; L.flagC = lead + 14; addFlavor(L); L.flagC = fc;   // (the level's extras stay before the end)
     L.friend = null;   // (no lost-friend doors on this road)
@@ -2677,7 +2685,14 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
     const most = 5 + FRIENDS.filter(f => (prog.friends || {})[f.id]).length, side = Math.ceil(most / 2);
     const lead = flat(8), t0 = flat(side + 18) + 2;
     L.flagC = t0 + side + 5;   // Kai stops in front of the stable (the manger is just to his right)
-    fe.stable = { x0: t0 * T, mx: L.flagC * T + 128, places: null, glow: 0, lamp: null };   // (the manger; Kai stops just outside the stable's left wall)
+    const sb = fe.stable = { x0: t0 * T, mx: L.flagC * T + 128, places: null, glow: 0, lamp: null };   // (the manger; Kai stops just outside the stable's left wall)
+    sb.places = starPlaces(sb, L.flagC * T - T, most - 5, fe.lamb, VW >= 700);
+    let v = 0, n = 0;   // the shepherds are already there, kneeling (the lamb with them, if it was fed); the travellers come in from the right as Kai gets close
+    for (const pl of sb.places) {
+      if (pl.role === 'kid') continue;
+      const g = pl.role === 'gift' ? { kind: 'gift', n: n++, state: 'away', hide: true, x: pl.x + 12 * T } : { kind: pl.role, v: v++, state: 'sit', sitT: 99, x: pl.x };
+      Object.assign(g, { y: GR * T - pl.dy, face: pl.face, a: 1, t: fe.guests.length * 29, seat: pl }); pl.g = g; fe.guests.push(g);
+    }
     flat(side + 22); L.castleC = L.w + 6; L.decor = L.decor.filter(d => d < t0 - 2);   // (nothing in the way of the scene)
     addFlavor(L); L.flavor = null; L.fl = [];   // (a quiet road: no extras)
     L.friend = null;
@@ -9355,6 +9370,7 @@ function paradeTick() {   // (update) who joins, Kai's path, everyone walking be
     fe.travOn = true; fe.guests.filter(g => g.state === 'wait' && g.kind !== 'kid').forEach((g, k) => { g.state = 'join'; g.delay = 24 + k * 18; fe.line.push(g); });
     [523, 659, 784].forEach((f, i) => tone(f, 0.18, 'triangle', 0.035, null, 0.3 + i * 0.12));
   }
+  starTick(fe, cx);   // (The Star Road: the angels, the travellers and the family joining, the inns)
   for (const g of fe.guests) if (g.kind === 'kid' && g.state === 'wait' && cx > g.x - 1.5 * T) { g.state = 'join'; g.delay = 4; fe.line.push(g); tone(784, 0.1, 'triangle', 0.03, 1046); }
   for (const l of fe.lamps) if (!l.lit && cx > l.x - 1.5 * T) { l.lit = 0.01; tone(880 + (l.x % 5) * 60, 0.25, 'sine', 0.02); } else if (l.lit > 0 && l.lit < 1) l.lit = Math.min(1, l.lit + 0.05);
   // Kai's path: a point every few px while he stands on something; a jump to somewhere far away starts it again
@@ -9366,8 +9382,10 @@ function paradeTick() {   // (update) who joins, Kai's path, everyone walking be
     else if (ground && d >= 4) { tr.push({ x: cx, y: feet, s: last.s + d }); if (tr.length > 600) tr.splice(0, tr.length - 600); }
   }
   const tr = fe.trail, head = tr.length ? tr[tr.length - 1].s : 0;
+  let off = 0;
   fe.line.forEach((g, k) => {
-    const want = head - FEAST_GAP * (k + 1) - (k ? 4 : 8), rest = tr.length ? trailRest(tr, Math.max(tr[0].s, want)) : 0;
+    off += FEAST_GAP + (g.gap || 0);   // (the donkey keeps a little more room)
+    const want = head - off - (k ? 4 : 8), rest = tr.length ? trailRest(tr, Math.max(tr[0].s, want)) : 0;
     if (g.state === 'join') {   // walking from where they stood to their place in the line
       if (g.delay > 0) { g.delay--; g.walk = false; return; }
       const to = tr.length ? trailAt(tr, rest) : { x: cx, y: feet }, dx = to.x - g.x, sp = Math.max(3.2, Math.abs(dx) * 0.05);
@@ -9389,8 +9407,10 @@ function paradeTick() {   // (update) who joins, Kai's path, everyone walking be
     tb.seats = Array.from({ length: n }, (_, j) => ({ x: n === 1 ? (a + b) / 2 : a + (b - a) * j / (n - 1), g: null }));
   }
   const sb = fe.stable;   // The Star Road: places round the stable, on both sides; as Kai passes each mark, the one right behind him goes to the next place
-  if (sb && !sb.places && cx > sb.x0 - 30 * T) sb.places = starPlaces(fe.line.length);
-  if (sb && sb.places) for (const st of sb.places) if (!st.g && cx > st.at && fe.line.length) {
+  if (sb) for (const g of fe.guests) if (g.state === 'away' && cx > sb.mx - 560) {   // the travellers walk in from the right, slowly, to their places
+    g.state = 'seat'; g.slow = 1.3; g.hide = false; g.x = Math.max(g.seat.x + 7 * T, cam + VW + 20) + g.n * 34;
+  }
+  if (sb && sb.places) for (const st of sb.places) if (!st.g && st.role === 'kid' && cx > st.at && fe.line.length) {
     const g = fe.line.shift(); st.g = g; g.state = 'seat'; g.seat = st;
     if (g.hide || Math.abs(g.x - st.x) > 6 * T) { g.x = Math.min(st.x, cx) - 1.5 * T; g.y = GR * T; g.a = 0; }
     g.hide = false;
@@ -9402,8 +9422,8 @@ function paradeTick() {   // (update) who joins, Kai's path, everyone walking be
   }
   for (const g of fe.guests) {
     if (g.state === 'seat') {
-      const dx = g.seat.x - g.x; g.x += clamp(dx, -4, 4); g.y += (GR * T - g.y) * 0.25; g.a = Math.min(1, (g.a ?? 1) + 0.08); g.walk = Math.abs(dx) > 0.5; if (Math.abs(dx) > 1) g.face = Math.sign(dx);
-      if (Math.abs(dx) < 1 && Math.abs(GR * T - g.y) < 3) { g.state = 'sit'; g.sitT = 0; g.face = g.seat.face || 1; g.x = g.seat.x; g.walk = false; tone(587 + (fe.guests.indexOf(g) % 4) * 88, 0.14, 'triangle', 0.035, 880); }
+      const dx = g.seat.x - g.x, sp = g.slow || 4, gy = GR * T - (g.seat.dy || 0); g.x += clamp(dx, -sp, sp); g.y += (gy - g.y) * 0.25; g.a = Math.min(1, (g.a ?? 1) + 0.08); g.walk = Math.abs(dx) > 0.5; if (Math.abs(dx) > 1) g.face = Math.sign(dx);
+      if (Math.abs(dx) < 1 && Math.abs(gy - g.y) < 3) { g.state = 'sit'; g.sitT = 0; g.face = g.seat.face || 1; g.x = g.seat.x; g.walk = false; tone(587 + (fe.guests.indexOf(g) % 4) * 88, 0.14, 'triangle', 0.035, 880); }
     } else if (g.state === 'sit') g.sitT++;
   }
 }
@@ -9417,7 +9437,8 @@ function feastGuest(g, x, feet, cheer) {   // one guest: the turkey (its own spr
   ctx.imageSmoothingEnabled = false;
   if (g.kind === 'turkey') { const cv = bakeSpr('turkey', ANIMAL_SPR.turkey, 2); ctx.drawImage(cv, Math.round(x - cv.width / 2 + (g.walk ? Math.sin(g.t * 0.3) * 1.5 : 0)), Math.round(feet - cv.height + 2 - bob)); }
   else if (g.kind === 'trav') drawBaked(travSpr(g.n), g.walk && Math.floor(g.t / 7) % 2 ? 'step' : 'stand', g.face < 0, { x: x - 12, y: feet - 40 - bob, w: 24, h: 40 });
-  else if (g.kind === 'shep' || g.kind === 'gift') drawBaked(g.kind === 'shep' ? shepSpr() : giftSpr(g.n), starGuestFrame(g), g.face < 0, { x: x - 12, y: feet - 40 - (g.state === 'sit' ? 0 : bob), w: 24, h: 40 });   // (The Star Road)
+  else if (g.kind === 'shep' || g.kind === 'gift') drawBaked(g.kind === 'shep' ? shepSpr(g.v || 0) : giftSpr(g.n), starGuestFrame(g), g.face < 0, { x: x - 12, y: feet - 40 - (g.state === 'sit' ? 0 : bob), w: 24, h: 40 });   // (The Star Road)
+  else if (g.kind === 'father' || g.kind === 'donkey') drawBaked(g.kind === 'father' ? fatherSpr() : donkeySpr(), g.walk && Math.floor(g.t / 8) % 2 ? 'step' : 'stand', g.face < 0, { x: x - 12, y: feet - 40 - bob * 0.5, w: 24, h: 40 });   // (The Star Road: the dark road)
   else if (g.kind === 'lamb') { const cv = bakeSpr('lamb', ANIMAL_SPR.lamb, 2); ctx.drawImage(cv, Math.round(x - cv.width / 2 + (g.walk ? Math.sin(g.t * 0.3) * 1.5 : 0)), Math.round(feet - cv.height + 2 - bob)); }
   else drawBaked(kidSpr(g.id), cheer ? 'cheer' : 'stand', g.face < 0, { x: x - 12, y: feet - 40 - bob, w: 24, h: 40 });
 }
@@ -9541,43 +9562,82 @@ function drawTheStar(c, x, y, s, a, t) {   // a plain pixel star with a soft glo
   c.fillRect(Math.round(x - s * 0.45), Math.round(y - s * 0.45), Math.round(s * 0.9), Math.round(s * 0.9));
   c.fillStyle = `rgba(255,226,140,${a * 0.8})`; for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) c.fillRect(Math.round(x + dx * s * 0.8 - q / 2), Math.round(y + dy * s * 0.8 - q / 2), q, q);
 }
-// The shepherd child (a lamb in her arms, a crook) and the three travellers with their gifts: 16 × 21, facing right.
-const SHEP_PAL = { s: '#e2a97c', e: '#16121f', h: '#4a2e1a', c: '#cfae74', C: '#8a5a34', t: '#8a6a4a', T: '#6a4e36', b: '#4a3020', l: '#5a4030', f: '#16121f', W: '#f4efe4', w: '#d8d0c0', K: '#7a5230' };
+// The shepherds (v 0: the child with a lamb in her arms and a crook; 1: an old shepherd with a grey beard and a crook;
+// 2: a young shepherd with a straight staff), the three travellers with their gifts, the father with his staff, and the
+// donkey with the mother riding: 16 × 21 (the donkey 24 × 22), facing right. Frames stand / step / kneel / look (a hand
+// over the eyes for the shepherds; the gold traveller points up at the star).
+const SHEP_PAL = [{ s: '#e2a97c', e: '#16121f', h: '#4a2e1a', c: '#cfae74', C: '#8a5a34', t: '#8a6a4a', T: '#6a4e36', b: '#4a3020', l: '#5a4030', f: '#16121f', W: '#f4efe4', w: '#d8d0c0', K: '#7a5230' },
+  { s: '#d49a70', e: '#16121f', h: '#c8c8c0', c: '#e8e0cc', C: '#9a6a3a', t: '#7a4a32', T: '#5a3424', b: '#3a2418', l: '#5a4030', f: '#16121f', g: '#d8d8d0', K: '#7a5230' },
+  { s: '#c88a5a', e: '#16121f', h: '#2b1d14', c: '#b88a3a', C: '#7a5a20', t: '#6a7a3a', T: '#4e5a2a', b: '#3a2a18', l: '#5a4030', f: '#16121f', K: '#8a6a3a' }];
 const GIFT_PAL = [{ r: '#d9a732', R: '#a2741c', s: '#c88a5a', h: '#2b1d14', y: '#ffe08a', g: '#ffd23f', G: '#b8860b' },
   { r: '#ece6d8', R: '#b9b09c', s: '#f2c49a', h: '#8a8a8a', u: '#ffffff', y: '#ffd23f', g: '#f4f1e8', G: '#a89c84' },
   { r: '#7a4aa8', R: '#55307a', s: '#8a5a3a', h: '#1a1210', y: '#e8c35a', g: '#e8c35a', G: '#9a7a2a' }];
-let SHEP_SPR = null, GIFT_SPR = null;
-function shepSpr() {
-  if (!SHEP_SPR) SHEP_SPR = bake(makeFrames(16, 21, SHEP_PAL, ({ P, R, E, L }, f) => {
+const FAM_PAL = { s: '#d9a27a', e: '#16121f', h: '#3a2414', c: '#93623a', C: '#5c3b1c', t: '#b07d4c', T: '#8a5a32', b: '#5c3b1c', l: '#5a4030', f: '#16121f', K: '#5c3b1c',
+  d: '#9a8a7a', D: '#6e6256', m: '#e3d6c4', n: '#3a3028', v: '#6f8fc0', V: '#4d6a9a', w: '#e8eef8' };
+let SHEP_SPR = [], GIFT_SPR = null, FATHER_SPR = null, DONKEY_SPR = null;
+function shepSpr(v = 0) {
+  if (!SHEP_SPR[v]) SHEP_SPR[v] = bake(makeFrames(16, 21, SHEP_PAL[v], ({ P, R, E, L }, f) => {
     const d = f === 2 ? 4 : 0;   // (kneeling: everything a little lower, the legs folded)
     R(5, 2 + d, 7, 2, 'c'); R(4, 4 + d, 2, 5, 'c'); R(5, 3 + d, 7, 1, 'C');   // a head cloth with a band
     R(7, 4 + d, 5, 4, 's'); P(12, 6 + d, 's'); P(10, 5 + d, 'e'); P(6, 4 + d, 'h'); P(6, 5 + d, 'h');
+    if (v === 1) { R(8, 7 + d, 4, 2, 'g'); P(9, 9 + d, 'g'); }   // a grey beard
     R(5, 9 + d, 7, 7, 't'); R(5, 9 + d, 1, 7, 'T'); R(5, 12 + d, 7, 1, 'b');
-    E(10.5, 11 + d, 2.4, 1.6, 'W'); R(12, 9 + d, 2, 2, 'w'); P(13, 9 + d, 'e'); P(9, 12 + d, 'w');   // her lamb in her arms
-    P(12, 12 + d, 's');
-    if (f !== 2) { L(14, 6, 14, 19, 'K'); R(13, 4, 2, 1, 'K'); P(12, 5, 'K'); }   // the crook (laid down while she kneels)
-    if (f === 0) { R(6, 16, 2, 3, 'l'); R(9, 16, 2, 3, 'l'); R(5, 19, 3, 1, 'f'); R(9, 19, 3, 1, 'f'); }
+    if (v === 0) { E(10.5, 11 + d, 2.4, 1.6, 'W'); R(12, 9 + d, 2, 2, 'w'); P(13, 9 + d, 'e'); P(9, 12 + d, 'w'); }   // her lamb in her arms
+    if (f === 3) { L(11, 9, 12, 6, 's'); R(10, 4, 3, 1, 's'); }   // a hand over the eyes: so bright
+    else P(12, 12 + d, 's');
+    if (f !== 2) {   // the crook / the staff (laid down while kneeling)
+      if (v === 2) L(14, 3, 14, 19, 'K'); else { L(14, 6, 14, 19, 'K'); R(13, 4, 2, 1, 'K'); P(12, 5, 'K'); }
+      if (v && f !== 3) P(13, 12, 's');
+    }
+    if (f === 0 || f === 3) { R(6, 16, 2, 3, 'l'); R(9, 16, 2, 3, 'l'); R(5, 19, 3, 1, 'f'); R(9, 19, 3, 1, 'f'); }
     else if (f === 1) { R(5, 16, 2, 3, 'l'); R(10, 16, 2, 3, 'l'); R(4, 19, 3, 1, 'f'); R(10, 19, 3, 1, 'f'); }
     else { R(5, 19, 8, 1, 'T'); R(4, 20, 3, 1, 'f'); }
-  }, 3), ['stand', 'step', 'kneel'], 2);
-  return SHEP_SPR;
+  }, 4), ['stand', 'step', 'kneel', 'look'], 2);
+  return SHEP_SPR[v];
 }
 function giftSpr(n) {
-  if (!GIFT_SPR) GIFT_SPR = [0, 1, 2].map(k => bake(makeFrames(16, 21, GIFT_PAL[k], ({ P, R, E }, f) => {
+  if (!GIFT_SPR) GIFT_SPR = [0, 1, 2].map(k => bake(makeFrames(16, 21, GIFT_PAL[k], ({ P, R, E, L }, f) => {
     const d = f === 2 ? 3 : 0;
     R(7, 4 + d, 5, 4, 's'); P(12, 6 + d, 's'); P(10, 5 + d, 'e'); R(6, 4 + d, 1, 4, 'h');
     if (k === 0) { R(7, 2 + d, 5, 2, 'y'); P(7, 1 + d, 'y'); P(9, 1 + d, 'y'); P(11, 1 + d, 'y'); }   // a small gold crown
     else if (k === 1) { E(9, 3 + d, 3.6, 2, 'u'); R(6, 4 + d, 2, 3, 'u'); R(8, 7 + d, 4, 2, 'h'); }   // a white head wrap, a grey beard
     else { R(6, 2 + d, 6, 2, 'r'); R(5, 3 + d, 2, 6, 'r'); R(7, 3 + d, 5, 1, 'y'); }   // a hood with a gold band
     R(5, 9 + d, 8, 10 - d, 'r'); R(4, 15, 10, 4, 'r'); R(5, 9 + d, 1, 10 - d, 'R'); R(4, 18, 10, 1, 'R');   // a long robe
-    if (f !== 2) {   // the gift, held out in front
+    if (f === 3 && k === 0) { L(12, 10, 14, 6, 'r'); P(15, 5, 's'); P(14, 5, 's'); P(15, 4, 's'); R(6, 19, 3, 1, 'R'); R(9, 19, 3, 1, 'R'); }   // pointing up at the star
+    else if (f !== 2) {   // the gift, held out in front
       P(12, 12, 's'); P(13, 12, 's');
       if (k === 0) { R(12, 9, 4, 3, 'g'); R(13, 9, 1, 3, 'G'); R(12, 10, 4, 1, 'G'); }   // a little gold box
       else { R(13, 8, 2, 1, 'G'); R(12, 9, 4, 3, 'g'); R(12, 11, 4, 1, 'G'); }   // a jar with a lid
-      if (f === 0) { R(6, 19, 3, 1, 'R'); R(9, 19, 3, 1, 'R'); } else { R(5, 19, 3, 1, 'R'); R(10, 19, 3, 1, 'R'); }
+      if (f !== 1) { R(6, 19, 3, 1, 'R'); R(9, 19, 3, 1, 'R'); } else { R(5, 19, 3, 1, 'R'); R(10, 19, 3, 1, 'R'); }
     } else { P(12, 14, 's'); R(4, 19, 10, 1, 'R'); }
-  }, 3), ['stand', 'step', 'kneel'], 2));
+  }, 4), ['stand', 'step', 'kneel', 'look'], 2));
   return GIFT_SPR[n];
+}
+function fatherSpr() {   // the father: a brown robe, a head cloth, a dark beard, a tall staff (like the calendar's carved one)
+  if (!FATHER_SPR) FATHER_SPR = bake(makeFrames(16, 21, FAM_PAL, ({ P, R, L }, f) => {
+    R(5, 2, 7, 2, 'c'); R(4, 4, 2, 6, 'c'); R(5, 3, 7, 1, 'C');
+    R(7, 4, 5, 4, 's'); P(12, 6, 's'); P(10, 5, 'e'); R(8, 7, 4, 2, 'h'); P(11, 9, 'h');
+    R(5, 9, 7, 9, 't'); R(5, 9, 1, 9, 'T'); R(5, 12, 7, 1, 'b'); R(4, 15, 8, 3, 't'); R(4, 17, 8, 1, 'T');
+    L(14, 1, 14, 19, 'K'); P(13, 10, 's'); P(12, 11, 's');   // the staff, his hand on it
+    if (f === 0) { R(6, 18, 2, 1, 'l'); R(9, 18, 2, 1, 'l'); R(5, 19, 3, 1, 'f'); R(9, 19, 3, 1, 'f'); }
+    else { R(5, 18, 2, 1, 'l'); R(10, 18, 2, 1, 'l'); R(4, 19, 3, 1, 'f'); R(10, 19, 3, 1, 'f'); }
+  }, 2), ['stand', 'step'], 2);
+  return FATHER_SPR;
+}
+function donkeySpr() {   // the donkey, the mother riding on it in a blue robe (a pale veil)
+  if (!DONKEY_SPR) DONKEY_SPR = bake(makeFrames(24, 22, FAM_PAL, ({ P, R, E, L }, f) => {
+    E(11, 15, 7, 2.6, 'd'); R(5, 13, 12, 3, 'd'); R(5, 16, 12, 1, 'D');   // the body
+    R(16, 10, 3, 4, 'd'); R(18, 9, 4, 3, 'd'); R(21, 10, 2, 2, 'm'); P(19, 10, 'n'); P(22, 11, 'n');   // the neck and head, a pale muzzle
+    R(17, 6, 1, 3, 'd'); R(19, 6, 1, 3, 'D'); P(4, 14, 'D'); L(3, 14, 2, 17, 'n');   // long ears, a tail
+    const k = f ? 1 : 0;
+    R(6 - k, 17, 2, 4, 'D'); R(9 + k, 17, 2, 4, 'd'); R(13 + k, 17, 2, 4, 'D'); R(16 - k, 17, 2, 4, 'd');   // legs
+    R(6 - k, 21, 2, 1, 'n'); R(9 + k, 21, 2, 1, 'n'); R(13 + k, 21, 2, 1, 'n'); R(16 - k, 21, 2, 1, 'n');
+    R(8, 11, 6, 2, 'C');   // a saddle cloth
+    R(9, 5, 4, 7, 'v'); R(9, 5, 1, 7, 'V'); R(12, 10, 3, 3, 'v'); R(13, 13, 2, 2, 'V');   // the mother, sitting side-on
+    R(9, 1, 4, 4, 'w'); R(8, 2, 2, 4, 'w'); R(10, 2, 3, 3, 's'); P(12, 3, 'e'); P(13, 4, 's');   // her veil and face
+    P(13, 8, 's'); P(14, 8, 's'); L(14, 8, 18, 10, 'C');   // her hand, the lead rope
+  }, 2), ['stand', 'step'], 2);
+  return DONKEY_SPR;
 }
 function drawGiftThing(c, n, x, y, sc = 2) {   // a traveller's gift set down on the ground (x = middle, y = ground)
   const P = GIFT_PAL[n], r = (X, Y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x + X * sc), Math.round(y + Y * sc), w * sc, h * sc); };
@@ -9585,22 +9645,57 @@ function drawGiftThing(c, n, x, y, sc = 2) {   // a traveller's gift set down on
   if (n === 0) { r(-2, -3, 4, 3, P.g); r(-1, -3, 1, 3, P.G); r(-2, -2, 4, 1, P.G); }
   else { r(-1, -5, 2, 1, OUTLINE); r(-1, -4, 2, 1, P.G); r(-2, -3, 4, 3, P.g); r(-2, -1, 4, 1, P.G); }
 }
-function starPlaces(n) {   // (paradeTick) the places round the stable: right of the manger and left of Kai, nearest first, taking turns
-  const sb = L.fe.stable, stop = L.flagC * T - T, out = [];
-  for (let k = 0; k < n; k++) {
-    const right = k % 2 === 0, j = Math.floor(k / 2);
-    out.push({ x: right ? sb.mx + 124 + j * 36 : sb.mx - 172 - j * 36, face: right ? -1 : 1, at: sb.x0 + (stop - sb.x0) * (k + 1) / (n + 1), g: null });
-  }
+function starPlaces(sb, stop, nf, lamb, wide) {   // (buildLevel) the places round the stable. Kneeling: the shepherds (and the lamb) left of Kai,
+  // the travellers right of the stable; the friends stand, each taking a place as Kai passes its mark (at), nearest
+  // first. Wide screens: one row, the friends further out. Upright phones (432-540 px) and the end card: packed tighter,
+  // the friends in a second row just behind, between the heads of the ones kneeling.
+  const out = [], pl = (dx, face, dy, role) => out.push({ x: sb.mx + dx, face, dy, role, at: 0, g: null });
+  const sp = wide ? 30 : 21, f0 = wide ? 152 : 146, r0 = 112, nl = lamb ? 1 : 0;
+  [0, 1, 2].forEach(k => pl(-(f0 + k * sp), 1, 0, 'shep'));
+  if (lamb) pl(-(f0 + 3 * sp + 2), 1, 0, 'lamb');
+  [0, 1, 2].forEach(k => pl(r0 + k * sp, -1, 0, 'gift'));
+  const R = [0, 1, 2].map(k => wide ? r0 + (3 + k) * sp : r0 + (k + 0.5) * sp), Lf = [0, 1, 2, 3].map(k => wide ? -(f0 + (3 + nl + k) * sp + 4 * nl) : -(f0 + (k + 0.5) * sp));
+  let r = 0, l = 0;
+  for (let k = 0; k < nf; k++) { const right = (k % 2 === 0 && r < R.length) || l >= Lf.length; pl(right ? R[r++] : Lf[l++], right ? -1 : 1, wide ? 0 : 7, 'kid'); }
+  out.filter(o => o.role === 'kid').forEach((o, k, a) => { o.at = sb.x0 + (stop - sb.x0) * (k + 1) / (a.length + 1); });
   return out;
 }
-function starSceneEnds() {   // the leftmost and rightmost things in the scene at the stable
+function starSceneEnds() {   // the leftmost and rightmost things in the scene at the stable (Kuro's place is at the right end)
   const sb = L.fe.stable, xs = (sb.places || []).map(p => p.x);
-  return [Math.min(sb.mx - 176, ...xs) - 30, Math.max(sb.mx + 110, ...xs) + 80];
+  return [Math.min(sb.mx - 176, ...xs) - 13, Math.max(sb.mx + 110, ...xs) + 36];
 }
-function starSceneMid() { const [a, b] = starSceneEnds(); return VW >= b - a ? (a + b) / 2 : Math.max(L.fe.stable.mx + 20, a + VW / 2); }
+function starJoin(fe, gap = 18) {   // (starTick) the ones waiting together come along, one after another
+  fe.guests.filter(g => g.group && g.state === 'wait').forEach((g, k) => { g.state = 'join'; g.look = g.kneel = false; g.delay = 6 + k * gap; fe.line.push(g); });
+  [523, 659, 784].forEach((f, i) => tone(f, 0.18, 'triangle', 0.035, null, 0.2 + i * 0.12));
+}
+function starTick(fe, cx) {   // (paradeTick) each part's little scene: shown, never told
+  if (!L.xs) return;
+  const ag = fe.angel;   // part 2: as Kai comes to the hill, a flash of light and angels over it; the shepherds look up, then follow him
+  if (ag) {
+    if (ag.t < 0 && cx > ag.at) { ag.t = 0; [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, 1.6, 'sine', 0.03, null, i * 0.06)); }
+    if (ag.t >= 0 && ag.t < 999) ag.t++;
+    for (const g of fe.guests) if (g.kind === 'shep' && g.state === 'wait') { g.look = ag.t >= 0 && ag.t < 34; g.kneel = ag.t >= 34 && ag.t < 112; }   // (a hand over the eyes, then down on their knees)
+    if (ag.t === 120) starJoin(fe, 14);
+  }
+  const wt = fe.guests.filter(g => g.group && g.state === 'wait');   // parts 3 and 4: they come along once Kai has passed them
+  if (!ag && wt.length && cx > Math.max(...wt.map(g => g.x)) + 0.4 * T) starJoin(fe);
+  if (fe.look && !wt.length) fe.look = Math.max(0, fe.look - 0.01);   // (part 3: the star shines brighter while they look up at it)
+  if (fe.inns) {   // part 4: the inns; as the family comes to each, the door shuts and the light goes out
+    for (const n of fe.inns) {
+      if (!n.shut && cx > n.x + T) n.shut = 0.01;
+      else if (n.shut > 0 && n.shut < 1) { n.shut = Math.min(1, n.shut + 0.12); if (n.shut === 1) { tone(98, 0.16, 'triangle', 0.06, 70); tone(65, 0.2, 'sine', 0.05); } }
+      else if (n.shut === 1 && n.lit > 0) n.lit = Math.max(0, n.lit - 0.06);
+    }
+    const sh = fe.shed, last = fe.inns[fe.inns.length - 1];
+    if (!sh.on && last.lit === 0) { sh.on = 1; [392, 494, 587].forEach((f, i) => tone(f, 1.4, 'sine', 0.03, null, 0.4 + i * 0.2)); }
+    if (sh.on && sh.glow < 1) sh.glow = Math.min(1, sh.glow + 1 / 80);
+  }
+}
+function starSceneMid() { const [a, b] = starSceneEnds(); return (a + b) / 2; }   // (the places are packed to fit even a 432 px wide view)
 function starWin() {   // (feastWin) parts 1-4: a short stop and a soft chord; the stable: Kai kneels, sets his lantern down, a warm glow grows
   const sb = L.fe.stable;
   if (G.winT === 20) [392, 494, 587, 784].forEach((f, i) => tone(f, 0.9, 'sine', 0.04, null, i * 0.22));
+  if (L.fe.inns) L.fe.inns.forEach(n => { if (!n.shut) n.shut = 0.01; });   // (part 4: every door has shut by the end)
   if (!sb) { if (G.winT === 130) finishLevel(); return; }
   if (G.winT === 30) { G.kneel = true; sb.lamp = { x: sb.mx - 110 }; tone(660, 0.3, 'triangle', 0.025); }
   if (G.winT > 40) sb.glow = Math.min(1, sb.glow + 1 / 150);
@@ -9620,8 +9715,9 @@ function drawKaiLantern() {   // (render, after Kai) his lantern: in his hand, o
   ctx.fillStyle = '#3a2a20'; ctx.fillRect(Math.round(x - 1), Math.round(y - 22), 2, 5);
   drawLantern(ctx, x, y, 2, true);
 }
-function sheepAt(x, face, t) {   // one sheep standing about (the lamb's sprite)
-  const cv = bakeSpr('lamb', ANIMAL_SPR.lamb, 2), b = GR * T + 2 - (Math.floor((t + x) / 90) % 7 === 0 ? 1 : 0);
+function starGround(x) { const h = L.fe && L.fe.hill; return h && x >= h.x0 && x < h.x1 ? GR * T - T : GR * T; }   // (part 2's low hill)
+function sheepAt(x, face, t, y = GR * T, hop = 0) {   // one sheep standing about (the lamb's sprite)
+  const cv = bakeSpr('lamb', ANIMAL_SPR.lamb, 2), b = y + 2 - hop - (Math.floor((t + x) / 90) % 7 === 0 ? 1 : 0);
   ctx.save(); ctx.translate(Math.round(x), 0); if (face < 0) ctx.scale(-1, 1); ctx.drawImage(cv, Math.round(-cv.width / 2), Math.round(b - cv.height)); ctx.restore();
 }
 function drawFire(x, b) {   // a little fire: two logs and a flickering flame
@@ -9663,32 +9759,71 @@ function stableArt(c, u, t, glow) {   // the stable set from the Advent calendar
 const STAR_U = 7, KNEEL_POSE = { r: 22, arm: [80, 12] };   // (Kai at the manger: a deep, quiet bow)   // the stable's picture pixels at level scale
 function drawStarBack() {   // (render, behind the blocks) sheep, the fire, the tent, the signpost, the far town, the stable
   const fe = L.fe, b = GR * T, on = (x, m = 160) => x > cam - m && x < cam + VW + m;
-  for (const s of fe.sheep || []) if (on(s.x)) sheepAt(s.x, s.face, tick);
+  const ag = fe.angel, jump = ag && ag.t >= 0 && ag.t < 40 ? Math.abs(Math.sin(ag.t * 0.25)) * 7 * (1 - ag.t / 40) : 0;   // (the sheep startle at the light)
+  for (const s of fe.sheep || []) if (on(s.x)) sheepAt(s.x, s.face, tick, starGround(s.x), jump);
   if (fe.tent && on(fe.tent)) {   // the travellers' little tent
     const x = fe.tent; poly([[x - 46, b], [x - 4, b - 62], [x + 40, b]], '#16121f'); poly([[x - 42, b], [x - 4, b - 58], [x + 2, b]], '#c9a46a'); poly([[x + 2, b], [x - 4, b - 58], [x + 36, b]], '#9a7444'); poly([[x - 12, b], [x - 4, b - 26], [x + 4, b]], '#2a1a12');
   }
-  if (fe.fire && on(fe.fire)) drawFire(fe.fire, b);
+  if (fe.fire && on(fe.fire)) drawFire(fe.fire, starGround(fe.fire));
   if (fe.sign && on(fe.sign)) drawSignpost(fe.sign, b, L.xs.part < 2);
-  if (fe.town && on(fe.town, 600)) for (let k = 0; k < 9; k++) {   // a small town ahead: low houses, windows lit (drawStarNight adds their glow)
-    const x = fe.town + k * 58 + hash(k + 31) * 14, h = 34 + (k % 3) * 12;
-    ctx.fillStyle = '#1c2046'; ctx.fillRect(x - 20, b - h, 40, h); poly([[x - 26, b - h + 2], [x, b - h - 16], [x + 26, b - h + 2]], '#252a58');
-  }
+  for (const n of fe.inns || []) if (on(n.x, 200)) drawInn(n, b);
+  if (fe.shed && on(fe.shed.x, 200)) drawShed(fe.shed, b);
   const sb = fe.stable;
   if (sb && on(sb.mx, 260)) { ctx.save(); ctx.translate(Math.round(sb.mx - 111 * STAR_U), b - 60 * STAR_U); stableArt(ctx, STAR_U, tick, sb.glow); ctx.restore(); }
 }
-function starGuestFrame(g) { return g.state === 'sit' ? 'kneel' : g.walk && Math.floor(g.t / 7) % 2 ? 'step' : 'stand'; }
+function drawInn(n, b) {   // an inn in the world's own bricks and roof: a lit door and windows, a sign on a bracket (a bed, a lantern, a bowl); shut = the door closes, lit = its light
+  const W = WORLDS[STAGES[L.idx].w], br = W.brick, D = W.dojo, x = Math.round(n.x);
+  ctx.fillStyle = br[1]; ctx.fillRect(x - 62, b - 122, 124, 122); ctx.fillStyle = br[0]; ctx.fillRect(x - 58, b - 118, 116, 118);
+  ctx.fillStyle = br[1]; for (let y = b - 106, r = 0; y < b; y += 12, r++) { ctx.fillRect(x - 58, y, 116, 2); for (let xx = x - 58 + (r % 2) * 14; xx < x + 58; xx += 28) ctx.fillRect(xx, y - 10, 2, 10); }
+  poly([[x - 74, b - 118], [x, b - 152], [x + 74, b - 118]], D[1]); poly([[x - 66, b - 121], [x, b - 146], [x + 66, b - 121]], D[0]); ctx.fillStyle = D[1]; ctx.fillRect(x - 76, b - 122, 152, 5);
+  const warm = `rgba(255,216,122,${0.25 + 0.75 * n.lit})`, dark = '#141226';
+  for (const wx of [x - 44, x + 26]) { ctx.fillStyle = OUTLINE; ctx.fillRect(wx - 2, b - 94, 22, 22); ctx.fillStyle = dark; ctx.fillRect(wx, b - 92, 18, 18); ctx.fillStyle = warm; ctx.globalAlpha = n.lit; ctx.fillRect(wx, b - 92, 18, 18); ctx.globalAlpha = 1; ctx.fillStyle = OUTLINE; ctx.fillRect(wx + 8, b - 92, 2, 18); }
+  ctx.fillStyle = OUTLINE; ctx.fillRect(x - 16, b - 52, 32, 52); ctx.fillStyle = dark; ctx.fillRect(x - 13, b - 49, 26, 49);
+  ctx.globalAlpha = n.lit; ctx.fillStyle = '#ffd87a'; ctx.fillRect(x - 13, b - 49, 26, 49); ctx.globalAlpha = 1;
+  const dw = Math.round(26 * n.shut); if (dw > 0) { ctx.fillStyle = '#5c3b1c'; ctx.fillRect(x - 13, b - 49, dw, 49); ctx.fillStyle = '#3a2414'; ctx.fillRect(x - 13 + Math.max(0, dw - 3), b - 49, Math.min(3, dw), 49); if (n.shut === 1) { ctx.fillStyle = '#c9a46a'; ctx.fillRect(x + 6, b - 26, 3, 3); } }
+  ctx.fillStyle = '#2a2230'; ctx.fillRect(x - 86, b - 104, 28, 3); ctx.fillRect(x - 62, b - 108, 3, 10);   // the bracket on the wall, the sign hanging from it
+  ctx.fillRect(x - 82, b - 101, 1, 6); ctx.fillRect(x - 64, b - 101, 1, 6);
+  ctx.fillStyle = OUTLINE; ctx.fillRect(x - 86, b - 96, 28, 20); ctx.fillStyle = '#93623a'; ctx.fillRect(x - 84, b - 94, 24, 16);
+  const ix = x - 72, iy = b - 86;
+  if (n.k === 0) { ctx.fillStyle = '#f4efe4'; ctx.fillRect(ix - 8, iy - 2, 5, 4); ctx.fillStyle = '#c0392b'; ctx.fillRect(ix - 3, iy - 3, 11, 5); ctx.fillStyle = '#3a2414'; ctx.fillRect(ix - 9, iy + 2, 18, 2); }   // a bed
+  else if (n.k === 1) { ctx.fillStyle = '#3a2414'; ctx.fillRect(ix - 3, iy - 6, 6, 2); ctx.fillRect(ix - 4, iy - 4, 8, 9); ctx.fillStyle = '#ffd87a'; ctx.fillRect(ix - 2, iy - 3, 4, 7); }   // a lantern
+  else { ctx.fillStyle = '#f4f1e8'; ctx.fillRect(ix - 7, iy - 1, 14, 5); ctx.fillRect(ix - 5, iy + 4, 10, 2); ctx.fillStyle = '#c9d2de'; ctx.fillRect(ix - 3, iy - 6, 1, 4); ctx.fillRect(ix + 2, iy - 7, 1, 5); }   // a bowl, steaming
+}
+function drawShed(sh, b) {   // the little stable ahead: dark until its warm light comes on
+  const x = Math.round(sh.x);
+  ctx.fillStyle = '#2a1d16'; ctx.fillRect(x - 34, b - 44, 68, 44); poly([[x - 44, b - 42], [x, b - 70], [x + 44, b - 42]], '#3a2a20');
+  ctx.fillStyle = '#16100c'; ctx.fillRect(x - 12, b - 32, 24, 32);
+  if (sh.glow > 0) { ctx.globalAlpha = sh.glow; ctx.fillStyle = '#ffcf7a'; ctx.fillRect(x - 12, b - 32, 24, 32); ctx.globalAlpha = 1; }
+}
+function drawAngels(c, ag, cx, base) {   // (drawStarNight) part 2: a few bright winged figures of light over the hill, for a moment
+  const t = ag.t, a = t < 12 ? t / 12 : t < 110 ? 1 : Math.max(0, 1 - (t - 110) / 40); if (a <= 0) return;
+  const spots = [[-150, 88], [-60, 54], [40, 76], [130, 50], [210, 92]];
+  for (const [k, [dx, dy]] of spots.entries()) {
+    const x = Math.round(cx + dx), y = Math.round(base + dy + Math.sin(t * 0.05 + k) * 3), fl = Math.sin(t * 0.18 + k) > 0 ? 2 : 0;
+    const g = c.createRadialGradient(x, y, 2, x, y, 46); g.addColorStop(0, `rgba(255,248,214,${0.55 * a})`); g.addColorStop(1, 'rgba(255,248,214,0)'); c.fillStyle = g; c.fillRect(x - 46, y - 46, 92, 92);
+    c.globalAlpha = a; c.fillStyle = '#fffbe8';
+    c.beginPath(); c.moveTo(x - 4, y - 4); c.lineTo(x - 20, y - 14 - fl); c.lineTo(x - 16, y + 2); c.closePath(); c.fill();   // wings
+    c.beginPath(); c.moveTo(x + 4, y - 4); c.lineTo(x + 20, y - 14 - fl); c.lineTo(x + 16, y + 2); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(x - 4, y - 4); c.lineTo(x + 4, y - 4); c.lineTo(x + 8, y + 18); c.lineTo(x - 8, y + 18); c.closePath(); c.fill();   // a long robe of light
+    c.fillRect(x - 3, y - 11, 6, 6); c.fillStyle = '#ffe9a0'; c.fillRect(x - 5, y - 14, 10, 2);   // head, a halo
+    c.globalAlpha = 1;
+  }
+}
+function starGuestFrame(g) { return g.state === 'sit' || g.kneel ? 'kneel' : g.look ? 'look' : g.walk && Math.floor(g.t / 7) % 2 ? 'step' : 'stand'; }
 function drawStarFront() {   // (drawFeastFront) round the stable: the ones in their places, the gifts set down, Kuro or his footprints
   const fe = L.fe, sb = fe.stable, g0 = GR * T; if (!sb || sb.mx < cam - VW || sb.mx > cam + 2 * VW) return;
-  const home = !!prog.best[bossOf(WORLDS.length - 1)], [, right] = starSceneEnds(), kx = right - 30;
+  const home = !!prog.best[bossOf(WORLDS.length - 1)], [, right] = starSceneEnds(), kx = right - 14;
   if (home) { if (!KURO_SPR) KURO_SPR = bakeNinja({ r: '#e63946', R: '#a91d2b', n: '#1c1a24', N: '#3d3a52', b: '#1c1a24' }); drawBaked(KURO_SPR, 'stand', true, { x: kx - 12, y: g0 - 48, w: 24, h: 48 }); }
   else {   // a pair of small footprints in the snow, coming from the dark toward a place kept for him
     ctx.globalCompositeOperation = 'lighter'; glowAt(kx, g0 - 22, 34 + Math.sin(tick * 0.05) * 3, 'rgba(255,214,140,.22)'); ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = '#8796b8';
     for (let k = 0; k < 10; k++) { const x = kx + 14 + k * 26; ctx.fillRect(Math.round(x), g0 - 1 + (k % 2) * 3, 7, 3); }
   }
-  for (const g of fe.guests) if (g.state === 'sit') {
-    feastGuest(g, g.x, g0, mode === 'win' && G.winT > 40 && g.kind === 'kid' && Math.floor((G.winT + g.t) / 30) % 2 === 0);
-    if (g.kind === 'gift' && g.sitT > 20) drawGiftThing(ctx, g.n, g.x + g.face * 18, g0);
+  const sat = fe.guests.filter(g => g.state === 'sit').sort((a, b) => (b.seat.dy || 0) - (a.seat.dy || 0));   // (the back row first)
+  for (const g of sat) {
+    const dy = g.seat.dy || 0;
+    feastGuest(g, g.x, g0 - dy, mode === 'win' && G.winT > 40 && g.kind === 'kid' && Math.floor((G.winT + g.t) / 30) % 2 === 0);
+    if (g.kind === 'gift' && g.sitT > 20) drawGiftThing(ctx, g.n, g.x + g.face * 14, g0, 1.6);
   }
 }
 function drawStarNight() {   // (render, over the world, under the HUD) the night: one dark layer with soft holes for the light; then the sky's stars, the star, warm glows
@@ -9705,7 +9840,11 @@ function drawStarNight() {   // (render, over the world, under the HUD) the nigh
   if (sb) hole(sb.mx, GR * T - 50, 70 + 330 * sb.glow, 0.6 + 0.4 * sb.glow);
   for (const g of fe.guests) if (g.x > cam - 60 && g.x < cam + VW + 60 && (g.state === 'wait' || g.state === 'join' || g.state === 'seat' || g.state === 'sit' || (g.state === 'follow' && !g.hide && !feastHidden()))) hole(g.x, g.y - 20, 52, 0.8);
   for (const l of fe.lamps) if (l.lit) hole(l.x, GR * T - 82, 130 * l.lit);
-  if (fe.fire) hole(fe.fire, GR * T - 16, 130 + flick);
+  if (fe.fire) hole(fe.fire, starGround(fe.fire) - 16, 130 + flick);
+  for (const n of fe.inns || []) if (n.lit > 0) { hole(n.x, GR * T - 30, 70 * n.lit, n.lit); hole(n.x - 35, GR * T - 83, 34 * n.lit, 0.7 * n.lit); hole(n.x + 35, GR * T - 83, 34 * n.lit, 0.7 * n.lit); }
+  if (fe.shed && fe.shed.glow > 0) hole(fe.shed.x, GR * T - 24, 110 * fe.shed.glow, fe.shed.glow);
+  const ag = fe.angel, agA = ag && ag.t >= 0 ? (ag.t < 12 ? ag.t / 12 : ag.t < 110 ? 1 : Math.max(0, 1 - (ag.t - 110) / 40)) : 0, agX = ag ? (fe.hill.x0 + fe.hill.x1) / 2 : 0;
+  if (agA > 0) hole(agX, 110, 330 * agA, 0.85 * agA);   // (the angels light up the hill)
   hole(sp.x + cam, sp.y, 40 * sp.a);
   const cs = currentStation(); if (cs && cs.answers) cs.answers.forEach(o => hole(o.c * T + T / 2, o.r * T + T / 2, 54));
   for (const fd of L.squads || []) if (!fd.done) { fd.foods.forEach(f => hole(f.x, f.y, 46)); hole(fd.ax, GR * T - 40, 70); }
@@ -9726,21 +9865,19 @@ function drawStarNight() {   // (render, over the world, under the HUD) the nigh
   }
   ctx.globalAlpha = 1;
   if (sb && sp.a > 0) { const sx = sb.mx - cam; if (Math.abs(sx - sp.x) < 30) { const g = ctx.createLinearGradient(0, sp.y, 0, GR * T - 100); g.addColorStop(0, `rgba(255,240,190,${0.22 + 0.2 * sb.glow})`); g.addColorStop(1, 'rgba(255,240,190,0)'); ctx.fillStyle = g; ctx.fillRect(Math.round(sp.x - 2), sp.y, 4, GR * T - 100 - sp.y); } }   // its light falls on the stable
-  { const r = Math.floor(sp.y / T), c = Math.floor((sp.x + cam) / T); if (!(L.map[r] && L.map[r][c] && L.map[r][c] !== '.')) drawTheStar(ctx, sp.x, sp.y, STAR_S[xs.part], sp.a, tick); }   // (hidden while a tower stands in front of it)
+  { const r = Math.floor(sp.y / T), c = Math.floor((sp.x + cam) / T), lk = fe.look ? fe.look * (0.22 + 0.14 * Math.sin(tick * 0.12)) : 0; if (!(L.map[r] && L.map[r][c] && L.map[r][c] !== '.')) drawTheStar(ctx, sp.x, sp.y, STAR_S[xs.part] * (1 + lk), sp.a, tick); }   // (part 3: it shines brighter while the travellers look up at it)
+  if (agA > 0) { drawAngels(ctx, ag, agX - cam, 40); if (ag.t < 22) { ctx.fillStyle = `rgba(255,250,230,${0.55 * (1 - ag.t / 22)})`; ctx.fillRect(0, 0, VW, VH); } }   // part 2: a flash of light, the angels   // (hidden while a tower stands in front of it)
   // warm light: Kai's lantern, the lamps, the fire, the town's windows, the stable
   ctx.globalCompositeOperation = 'lighter';
   const warm = (x, y, r, al) => { if (x - cam > -r && x - cam < VW + r) glowAt(x - cam, y, r, `rgba(255,190,100,${al})`); };
   if (sb && sb.lamp) warm(sb.lamp.x, GR * T - 12, 60, 0.3);
   else if (!feastHidden() && !kaiPose()) warm(P.x + P.w / 2 + P.face * 13, P.y + P.h * 0.62 + 10, 54, 0.22);
   for (const l of fe.lamps) if (l.lit) warm(l.x, GR * T - 82, 60 * l.lit, 0.25);
-  if (fe.fire) warm(fe.fire, GR * T - 14, 70 + flick, 0.3);
+  if (fe.fire) warm(fe.fire, starGround(fe.fire) - 14, 70 + flick, 0.3);
+  for (const n of fe.inns || []) if (n.lit > 0) warm(n.x, GR * T - 40, 60, 0.25 * n.lit);
+  if (fe.shed && fe.shed.glow > 0) warm(fe.shed.x, GR * T - 22, 70, 0.4 * fe.shed.glow);
   if (sb && sb.glow > 0) warm(sb.mx, GR * T - 40, 60 + 140 * sb.glow, 0.32 * sb.glow);
   ctx.globalCompositeOperation = 'source-over';
-  if (fe.town) for (let k = 0; k < 9; k++) {   // the town's lit windows
-    const x = fe.town + k * 58 + hash(k + 31) * 14 - cam, h = 34 + (k % 3) * 12; if (x < -40 || x > VW + 40) continue;
-    ctx.fillStyle = '#ffd87a'; ctx.fillRect(Math.round(x - 10), GR * T - h + 10, 6, 7); if (k % 2) ctx.fillRect(Math.round(x + 4), GR * T - h + 10, 6, 7);
-    ctx.globalCompositeOperation = 'lighter'; glowAt(x, GR * T - h + 14, 26, 'rgba(255,200,110,.25)'); ctx.globalCompositeOperation = 'source-over';
-  }
 }
 function starPicture(cv, part) {   // the end card: Kai and everyone walking with him under the star (the last part: everyone round the stable)
   if (!cv) return;
@@ -9754,33 +9891,36 @@ function starPicture(cv, part) {   // the end card: Kai and everyone walking wit
   const put = (img, x, y, flip) => { c.save(); c.translate(Math.round(x), 0); if (flip) c.scale(-1, 1); c.drawImage(img, Math.round(-img.width / 2), Math.round(y - img.height)); c.restore(); };
   const warm = (x, y, r, al) => { const gg = c.createRadialGradient(x, y, 1, x, y, r); gg.addColorStop(0, `rgba(255,200,110,${al})`); gg.addColorStop(1, 'rgba(255,200,110,0)'); c.fillStyle = gg; c.fillRect(x - r, y - r, r * 2, r * 2); };
   const got = FRIENDS.filter(f => (prog.friends || {})[f.id]), lamb = fe ? !!fe.lamb : !!starProg().lamb;
-  const who = [...(part >= 1 ? [{ img: shepSpr(), k: 'shep' }] : []), ...(part >= 1 && lamb ? [{ lamb: true }] : []), ...(part >= 2 ? [0, 1, 2].map(n => ({ img: giftSpr(n), n })) : []), ...(part >= 4 ? got.map(f => ({ img: kidSpr(f.id) })) : [])];
-  if (part < 4) {
+  const sheps = [0, 1, 2].map(v => ({ img: shepSpr(v) })), kings = [0, 1, 2].map(n => ({ img: giftSpr(n), n }));
+  if (part < 4) {   // this part's own people walking behind Kai
+    const who = part === 1 ? [...sheps, ...(lamb ? [{ lamb: true }] : [])] : part === 2 ? kings : part === 3 ? [{ img: fatherSpr() }, { img: donkeySpr(), wide: true }] : [];
     drawTheStar(c, W * 0.82, 26 + part * 2, 5 + part, 1, 0);
-    const kx = W * 0.62; warm(kx + 12, g - 18, 46, 0.35);
+    const kx = W * (part ? 0.66 : 0.5); warm(kx + 12, g - 18, 46, 0.35);
     put(SPR.walkA[0], kx, g);
     drawLantern(c, kx + 13, g - 6, 1.5, true);
-    who.forEach((o, k) => { const x = kx - 34 - k * 30; if (x < 10) return; if (o.lamb) put(bakeSpr('lamb', ANIMAL_SPR.lamb, 2), x, g + 2); else put(o.img.step ? o.img.step[0] : o.img.stand[0], x, g); });
+    let x = kx - 4;
+    who.forEach(o => { x -= o.wide ? 46 : 30; if (x < 10) return; if (o.lamb) put(bakeSpr('lamb', ANIMAL_SPR.lamb, 2), x + 4, g + 2); else put(o.img.step ? o.img.step[0] : o.img.stand[0], x, g); });
     return;
   }
-  const mx = W / 2 + 2, u = 3.2, z = 0.6;   // the stable, everyone round it (a little smaller), Kai bowing by it with his lantern set down
-  const img = (im, x, flip) => { const cv = im[flip ? 1 : 0]; c.drawImage(cv, Math.round(x - cv.width * z / 2), Math.round(g - cv.height * z), Math.round(cv.width * z), Math.round(cv.height * z)); };
+  const mx = W / 2 + 6, u = 3.2, z = 0.6;   // the stable, everyone round it (a little smaller), Kai bowing by it with his lantern set down
+  const img = (im, x, flip, y = g) => { const cv = im[flip ? 1 : 0]; c.drawImage(cv, Math.round(x - cv.width * z / 2), Math.round(y - cv.height * z), Math.round(cv.width * z), Math.round(cv.height * z)); };
   warm(mx, g - 22, 100, 0.42);
   const sy = g - 116; c.fillStyle = 'rgba(255,240,190,.28)'; c.fillRect(mx - 1, sy, 2, g - 70 - sy); drawTheStar(c, mx, sy, 6, 1, 0);
   c.save(); c.translate(Math.round(mx - 111 * u), Math.round(g - 60 * u)); stableArt(c, u, 0, 1); c.restore();
-  const home = !!prog.best[bossOf(WORLDS.length - 1)], hp = heroPal();
-  const kai = posedFigure({ set: SPR, ...KAI_LIMBS, near: hp.N, back: hp.n, inner: darkCol(hp.n, 0.5), cloth: [hp.n, hp.N], skin: KAI_PAL.s, foot: KAI_PAL.f }, KNEEL_POSE), kxx = mx - 58;
+  const home = !!prog.best[bossOf(WORLDS.length - 1)], hp = heroPal(), q = 0.44;   // (the same places as in the level, scaled down)
+  const kai = posedFigure({ set: SPR, ...KAI_LIMBS, near: hp.N, back: hp.n, inner: darkCol(hp.n, 0.5), cloth: [hp.n, hp.N], skin: KAI_PAL.s, foot: KAI_PAL.f }, KNEEL_POSE), kxx = mx - 56;
+  const sbx = { mx: 0, x0: 0 }, pls = starPlaces(sbx, 0, got.length, lamb, true), back = pls.filter(o => o.role === 'kid'), front = pls.filter(o => o.role !== 'kid');
+  back.forEach(o => img(kidSpr(got[pls.filter(p => p.role === 'kid').indexOf(o)].id).stand, mx + o.x * q, o.face < 0, g - (o.dy ? 3 : 0)));
   c.drawImage(kai.c[0], Math.round(kxx - kai.ax * kai.px * z), Math.round(g - kai.ay * kai.px * z), Math.round(kai.c[0].width * z), Math.round(kai.c[0].height * z));
-  drawLantern(c, mx - 47, g, 1.2, true);
-  const gap = 16, r0 = mx + 58, l0 = mx - 78;
-  who.forEach((o, k) => {
-    const right = k % 2 === 0, j = Math.floor(k / 2), x = right ? r0 + j * gap : l0 - j * gap;
-    if (x < 8 || x > W - 8) return;
-    if (o.lamb) { c.save(); c.translate(x, g); c.scale(z, z); put(bakeSpr('lamb', ANIMAL_SPR.lamb, 2), 0, 2, right); c.restore(); return; }
-    img(o.img.kneel || o.img.stand, x, right);
-    if (o.n != null) { c.save(); c.translate(x + (right ? -9 : 9), g); drawGiftThing(c, o.n, 0, 0, 1); c.restore(); }
+  drawLantern(c, mx - 45, g, 1.2, true);
+  let sv = 0, gn = 0;
+  front.forEach(o => {
+    const x = mx + o.x * q, right = o.face < 0;
+    if (o.role === 'lamb') { c.save(); c.translate(x, g); c.scale(z, z); put(bakeSpr('lamb', ANIMAL_SPR.lamb, 2), 0, 2, right); c.restore(); return; }
+    if (o.role === 'shep') { img(shepSpr(sv++).kneel, x, right); return; }
+    const n = gn++; img(giftSpr(n).kneel, x, right); c.save(); c.translate(x - 7, g); drawGiftThing(c, n, 0, 0, 1); c.restore();
   });
-  const nr = Math.ceil(who.length / 2), rx = Math.min(W - 12, nr ? r0 + (nr - 1) * gap + 20 : r0);   // Kuro, or his footprints, at the edge of the scene
+  const rx = Math.min(W - 10, mx + Math.max(110, ...pls.map(o => o.x)) * q + 14);   // Kuro, or his footprints, at the edge of the scene
   if (home) { if (!KURO_SPR) KURO_SPR = bakeNinja({ r: '#e63946', R: '#a91d2b', n: '#1c1a24', N: '#3d3a52', b: '#1c1a24' }); img(KURO_SPR.stand, rx, true); }
   else { c.fillStyle = 'rgba(110,130,170,.75)'; for (let k = 0; k < 4; k++) c.fillRect(rx - 6 + k * 9, g + 1 + (k % 2) * 2, 5, 1); }
 }
