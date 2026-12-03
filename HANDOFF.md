@@ -4,7 +4,7 @@ Everything is in `index.html`. `CLAUDE.md` is the short index of the code notes 
 
 ## Newest (Dec 3 2026): Christmas, stage 1 of 3 is live
 
-Owner chose: Advent calendar (doors 1-12 decorate the dojo, 13-24 a carved stable set, the baby last; opened by the Daily Dojo, one catch-up door a day), snow and lights at home, a hidden present in every level, a badge and star trail. See "Christmas" in `docs/levels.md`. **Still to build:** stage 2, a five-part Christmas level ("The Star Road": part 1 open at once, then Dec 9, 14, 19, 24; Kai follows a new star with a lantern through snowy worlds, a shepherd child and three travellers join, part 5 ends at a small stable); stage 3, Christmas touches in one level of each world. Built on the cheaper model by subagents on branches `christmas-N`, checked and merged here.
+Owner chose: Advent calendar (doors 1-12 decorate the dojo, 13-24 a carved stable set, the baby last; opened by the Daily Dojo, one catch-up door a day), snow and lights at home, a hidden present in every level, a badge and star trail. See "Christmas" in `docs/levels.md`. **Stage 2 is live too (Dec 3): The Star Road**, five tiles (`startStar`, `prog.xmas.road`; see `docs/levels.md`), not yet played on a real phone. **Still to build:** stage 3 (below). What stage 2 was asked to be: a five-part Christmas level ("The Star Road": part 1 open at once, then Dec 9, 14, 19, 24; Kai follows a new star with a lantern through snowy worlds, a shepherd child and three travellers join, part 5 ends at a small stable); stage 3, Christmas touches in one level of each world. Built on the cheaper model by subagents on branches `christmas-N`, checked and merged here.
 
 ## Newest (Nov 28 2026): kids can't set the math down themselves
 
