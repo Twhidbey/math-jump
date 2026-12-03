@@ -303,6 +303,7 @@
   .z-sea .node:not(.boss) { background: #ff7aa8; color: #fff; }
   .z-desert .node:not(.boss) { background: #ff9f43; color: #3a1a0a; }
   .node.won { border-color: #ffd23f; }
+  .node .xmk { position: absolute; top: -9px; right: -11px; width: 26px; height: auto; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(0 1px 0 rgba(0,0,0,.45)); }
 
   .node:hover:not(:disabled) { transform: translate(-50%, -50%) scale(1.08); }
   .node:active:not(:disabled) { transform: translate(-50%, -45%) scale(.94); box-shadow: 0 2px 0 rgba(0,0,0,.35); }
@@ -699,7 +700,7 @@
   </div>
   <div id="special"></div>
   <div class="worlds" id="worlds"></div>
-  <div class="build">Updated Dec 2, 2026 · The Star Road: a Christmas level in five parts (part 1 is open)</div>
+  <div class="build">Updated Dec 2, 2026 · Christmas trees and lights in one level of each world</div>
 </div>
 
 <div id="settings" class="overlay hidden">
@@ -2133,6 +2134,181 @@ function drawPresent() {
   if (g.got) { if (g.t > 30) return; g.t++; ctx.globalAlpha = 1 - g.t / 30; drawPix('gift', g.x - 14, g.y - 24 - g.t * 1.2, 2); ctx.globalAlpha = 1; return; }
   drawPix('gift', g.x - 14, g.y - 24, 2);
   const tw = tick % 150; if (tw < 16) { const a = 1 - Math.abs(tw - 8) / 8; ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.fillRect(g.x + 7, g.y - 27, 2, 8); ctx.fillRect(g.x + 4, g.y - 24, 8, 2); }   // a little glint now and then
+}
+// Christmas, phase 3 (Dec 2026): in December one normal level in each world is dressed for Christmas in its own way.
+// Decoration only: xmasDress runs in startStage (never in buildLevel), so maps, math and physics stay exactly the same.
+// L.xm = { tree, tx, snow, wreath }: a tree with presents near the start, lights and a wreath on the end building,
+// wreaths on solid gates (japan, snow, desert), snow caps + falling snow (japan, castle), gold sparks (lava), marine snow (sea).
+const XMAS_AT = { 2: 'pine', 4: 'spire', 8: 'girder', 12: 'pine', 16: 'coral', 21: 'cactus', 26: 'candles' };   // Koi Pond, Ash Trail, Gear Works, Frosty Slopes, Coral Reef, Hoodoo Trail, Shadow Walls
+const XMAS_LIGHTS = ['#ff4d6d', '#ffd23f', '#3ae374', '#4cc9f0'], XMAS_EMBERS = ['#ffb300', '#ffe066', '#ff8a3c', '#fff1a0'];
+function xmasDress(L, i) {
+  L.xm = null;
+  if (!xmasOpen() || !XMAS_AT[i] || STAGES[i].boss || L.special || L.fe || (team && team.run)) return;
+  const k = L.world.key;
+  L.xm = { tree: XMAS_AT[i], tx: 3.7 * T, snow: k === 'japan' || k === 'castle', wreath: k === 'japan' || k === 'snow' || k === 'desert', fx: [] };
+}
+function xmLights(pts, pal = XMAS_LIGHTS, step = 12, sag = 5) {   // a string of small bulbs hanging between fixed points
+  let k = 0;
+  for (let s = 0; s < pts.length - 1; s++) {
+    const [x0, y0] = pts[s], [x1, y1] = pts[s + 1], n = Math.max(2, Math.round(Math.hypot(x1 - x0, y1 - y0) / step));
+    const at = t => [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * sag];
+    ctx.strokeStyle = 'rgba(20,24,30,.75)'; ctx.lineWidth = 1; ctx.beginPath();
+    for (let j = 0; j <= 8; j++) { const [a, c] = at(j / 8); j ? ctx.lineTo(a, c) : ctx.moveTo(a, c); } ctx.stroke();
+    for (let j = s ? 0 : 1; j < n; j++, k++) {
+      const [a, c] = at(j / n), al = 0.62 + 0.38 * Math.sin(tick * 0.04 + k * 1.7);
+      ctx.fillStyle = pal[k % pal.length]; ctx.globalAlpha = al * 0.28; ctx.fillRect(a - 5, c - 2, 10, 11); ctx.globalAlpha = al; ctx.fillRect(a - 2, c + 1, 4, 5);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+function xmWreath(x, y, r = 10) {
+  ctx.strokeStyle = '#1d5530'; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke();
+  ctx.strokeStyle = '#2f8a4a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke();
+  ctx.fillStyle = '#6fcf72'; for (let a = 0; a < 9; a++) { const t = a * 0.7 + 0.4; ctx.fillRect(Math.round(x + Math.cos(t) * (r + 1) - 1), Math.round(y + Math.sin(t) * (r + 1) - 2), 2, 2); }
+  ctx.fillStyle = '#e63946'; for (const t of [-2.4, -1.1, -0.2, 3.5]) ctx.fillRect(Math.round(x + Math.cos(t) * r - 1.5), Math.round(y + Math.sin(t) * r - 1.5), 3, 3);
+  const by = y + r;   // a red bow at the bottom
+  poly([[x, by], [x - 7, by - 4], [x - 7, by + 4]], '#d62839'); poly([[x, by], [x + 7, by - 4], [x + 7, by + 4]], '#d62839');
+  ctx.fillStyle = '#d62839'; ctx.fillRect(x - 4, by + 2, 2, 6); ctx.fillRect(x + 2, by + 2, 2, 6); ctx.fillStyle = '#ff6b78'; ctx.fillRect(x - 2, by - 2, 4, 4);
+}
+function xmStar(x, y, r = 7, col = '#ffd23f') {
+  glowAt(x, y, r * 3, 'rgba(255,220,110,.45)');
+  const pts = []; for (let j = 0; j < 10; j++) { const a = -Math.PI / 2 + j * Math.PI / 5, rr = j % 2 ? r * 0.45 : r; pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]); }
+  poly(pts, col);
+}
+function xmRoofSnow(x, y, w, h) {   // snow along the top of a roof() roof
+  ctx.strokeStyle = '#f4f8ff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x - 10, y - 15);
+  ctx.quadraticCurveTo(x + w * 0.22, y - h * 0.35, x + w * 0.32, y - h); ctx.lineTo(x + w * 0.68, y - h); ctx.quadraticCurveTo(x + w * 0.78, y - h * 0.35, x + w + 10, y - 15); ctx.stroke();
+  ctx.fillStyle = '#f4f8ff'; ctx.fillRect(x + w * 0.32, y - h - 4, w * 0.36, 4);
+}
+function xmGifts(x, b) {   // wrapped presents at the foot of the tree (plain boxes: the real present to find is the gift icon)
+  for (const [dx, w, h, c, rb] of [[-36, 15, 12, '#e63946', '#f4f4f4'], [15, 16, 14, '#3a7bd5', '#f4f4f4'], [-22, 10, 8, '#ffd23f', '#2f8a4a'], [31, 11, 9, '#2f8a4a', '#e63946']]) {
+    const px = x + dx, py = b - h;
+    ctx.fillStyle = c; ctx.fillRect(px, py, w, h); ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(px, b - 2, w, 2); ctx.fillRect(px + w - 3, py, 3, h);
+    ctx.fillStyle = rb; ctx.fillRect(px + (w >> 1) - 1, py, 2, h); ctx.fillRect(px, py + (h >> 1) - 1, w, 2); ctx.fillRect(px + (w >> 1) - 4, py - 3, 3, 3); ctx.fillRect(px + (w >> 1) + 1, py - 3, 3, 3);
+  }
+}
+function xmBauble(x, y, c) { ctx.fillStyle = c; ctx.fillRect(x - 2, y - 2, 5, 5); ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(x - 1, y - 1, 1, 1); }
+function xmCandle(x, top) {
+  const f = 1 + Math.sin(tick * 0.3 + x) * 0.15;
+  glowAt(x, top - 12, 16, 'rgba(255,190,90,.5)');
+  ctx.fillStyle = '#f4ead0'; ctx.fillRect(x - 2, top - 8, 4, 8);
+  ctx.fillStyle = '#ff8a1a'; ctx.beginPath(); ctx.ellipse(x, top - 12, 2.5, 4.5 * f, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#ffe58a'; ctx.fillRect(x - 1, top - 12, 2, 3);
+}
+// Each world's own tree, standing on the ground (b) at x.
+function xmTree(kind, x, b) {
+  if (kind === 'pine') {   // a pine: three stepped tiers, snow on the branches, baubles, a star
+    ctx.fillStyle = '#6b3e2a'; ctx.fillRect(x - 4, b - 12, 8, 12);
+    const tiers = [[b - 9, 36, 33], [b - 32, 28, 30], [b - 54, 20, 28]];
+    for (const [by, hw, h] of tiers) for (let yy = 0; yy < h; yy += 3) {
+      const half = Math.round((hw * (1 - yy / h) + 3) / 3) * 3;
+      ctx.fillStyle = '#2f7a4a'; ctx.fillRect(x - half, by - yy - 3, half * 2, 3); ctx.fillStyle = '#25603b'; ctx.fillRect(x + Math.round(half * 0.4), by - yy - 3, half - Math.round(half * 0.4), 3);
+    }
+    ctx.fillStyle = '#f4f8ff'; for (const [by, hw] of tiers) { ctx.fillRect(x - hw - 3, by - 3, Math.round(hw * 0.8), 3); ctx.fillRect(x + Math.round(hw * 0.15), by - 3, Math.round(hw * 0.7), 3); }
+    [[-22, -16, '#e63946'], [12, -22, '#ffd23f'], [-4, -28, '#4cc9f0'], [24, -14, '#e63946'], [-14, -42, '#ffd23f'], [10, -46, '#e63946'], [-4, -66, '#e63946'], [6, -60, '#ffd23f']].forEach(([dx, dy, c]) => xmBauble(x + dx, b + dy, c));
+    xmStar(x, b - 86, 7);
+  } else if (kind === 'cactus') {   // a tall saguaro wrapped in lights, a star on top
+    ctx.fillStyle = '#5f9a4a'; rrect(x - 9, b - 96, 18, 96, 9); ctx.fill();
+    ctx.fillRect(x - 28, b - 52, 22, 10); rrect(x - 30, b - 80, 11, 38, 5.5); ctx.fill();
+    ctx.fillRect(x + 6, b - 64, 22, 10); rrect(x + 19, b - 90, 11, 36, 5.5); ctx.fill();
+    ctx.fillStyle = '#4a7f3a'; ctx.fillRect(x - 4, b - 90, 2, 88); ctx.fillRect(x + 3, b - 90, 2, 88); ctx.fillRect(x - 26, b - 76, 2, 30); ctx.fillRect(x + 23, b - 86, 2, 28);
+    const cl = ['#ff4d6d', '#ffd23f', '#4cc9f0', '#fff6c8'];   // (no green bulbs on a green cactus)
+    for (const y of [b - 22, b - 46, b - 70]) xmLights([[x - 11, y], [x + 11, y - 10]], cl, 7, 4);
+    xmLights([[x - 25, b - 76], [x - 25, b - 50]], cl, 9, 3); xmLights([[x + 24, b - 86], [x + 24, b - 60]], cl, 9, 3);
+    xmStar(x, b - 104, 7);
+  } else if (kind === 'coral') {   // a coral "tree" with glowing starfish on its branches
+    const tips = [[-30, -60], [-20, -80], [28, -66], [16, -86]];
+    ctx.lineCap = 'round'; ctx.strokeStyle = '#d9553e'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(x, b); ctx.lineTo(x, b - 92); ctx.stroke();
+    ctx.lineWidth = 6; ctx.beginPath();
+    for (const [sy, [tx, ty]] of [[-22, tips[0]], [-44, tips[1]], [-28, tips[2]], [-52, tips[3]]]) { ctx.moveTo(x, b + sy); ctx.lineTo(x + tx * 0.85, b + sy - 18); ctx.lineTo(x + tx, b + ty); }
+    ctx.stroke(); ctx.strokeStyle = '#ff8a6a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 2, b - 4); ctx.lineTo(x - 2, b - 88); ctx.stroke(); ctx.lineCap = 'butt';
+    ctx.fillStyle = '#c9b48a'; ctx.beginPath(); ctx.ellipse(x, b, 26, 6, 0, Math.PI, 0); ctx.fill();
+    tips.forEach(([tx, ty], j) => { const p = 0.5 + 0.5 * Math.sin(tick * 0.05 + j * 1.6); glowAt(x + tx, b + ty, 16, `rgba(255,210,110,${0.25 + 0.3 * p})`); xmStarfish(x + tx, b + ty, 6); });
+    glowAt(x, b - 98, 22, `rgba(255,220,120,${0.4 + 0.2 * Math.sin(tick * 0.05)})`); xmStarfish(x, b - 98, 9);
+  } else if (kind === 'girder') {   // a steel frame tree with bulbs at its joints and a gold gear on top
+    const y0 = b - 10, ap = y0 - 88, W = 34, side = t => [x - W * (1 - t), y0 - (y0 - ap) * t];
+    ctx.fillStyle = '#4a5668'; ctx.fillRect(x - 15, b - 10, 30, 10); ctx.fillStyle = '#6c7a8c'; ctx.fillRect(x - 15, b - 10, 30, 3);
+    poly([[x - W, y0], [x, ap], [x + W, y0]], 'rgba(40,52,66,.85)');
+    ctx.strokeStyle = '#8395a7'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - W, y0); ctx.lineTo(x, ap); ctx.lineTo(x + W, y0); ctx.closePath();
+    const lv = [0.25, 0.5, 0.75];
+    for (const t of lv) { const [lx, ly] = side(t); ctx.moveTo(lx, ly); ctx.lineTo(2 * x - lx, ly); }
+    [0, ...lv].forEach((t, j) => { const [lx, ly] = side(t), [ux, uy] = side(lv[j] || 1); if (j % 2) { ctx.moveTo(2 * x - lx, ly); ctx.lineTo(ux, uy); } else { ctx.moveTo(lx, ly); ctx.lineTo(2 * x - ux, uy); } });
+    ctx.stroke();
+    let n = 0;
+    for (const t of [0, ...lv]) { const [lx, ly] = side(t); for (const bx of [lx, 2 * x - lx]) { const al = 0.62 + 0.38 * Math.sin(tick * 0.05 + n * 1.9), c = XMAS_LIGHTS[n++ % 4]; ctx.globalAlpha = al * 0.3; ctx.fillStyle = c; ctx.fillRect(bx - 6, ly - 6, 12, 12); ctx.globalAlpha = al; ctx.fillRect(bx - 3, ly - 3, 6, 6); } }
+    ctx.globalAlpha = 1;
+    glowAt(x, ap - 8, 24, 'rgba(255,220,110,.4)'); gear(x, ap - 8, 10, tick * 0.015, '#ffd23f');
+  } else if (kind === 'candles') {   // a dark iron candle tree on a stone block, warm candles on its arms
+    ctx.fillStyle = '#4a4f6a'; ctx.fillRect(x - 16, b - 12, 32, 12); ctx.fillStyle = '#5c6282'; ctx.fillRect(x - 16, b - 12, 32, 3);
+    ctx.fillStyle = '#f4f8ff'; ctx.fillRect(x - 16, b - 15, 32, 4);
+    ctx.fillStyle = '#1c1f30'; ctx.fillRect(x - 2, b - 84, 4, 72);
+    const arms = [[b - 30, 30], [b - 52, 21], [b - 72, 12]];
+    for (const [y, hw] of arms) { ctx.fillStyle = '#1c1f30'; ctx.fillRect(x - hw, y, hw * 2, 3); ctx.fillRect(x - hw, y - 4, 3, 4); ctx.fillRect(x + hw - 3, y - 4, 3, 4); }
+    for (const [y, hw] of arms) { xmCandle(x - hw + 1.5, y - 4); xmCandle(x + hw - 1.5, y - 4); if (hw > 20) { xmCandle(x - hw / 2, y); xmCandle(x + hw / 2, y); } }
+    xmCandle(x, b - 84);
+  } else if (kind === 'spire') {   // a black rock spire hung with ember lights, a glowing ember star on top
+    const sp = [[x - 32, b], [x - 24, b - 28], [x - 16, b - 32], [x - 11, b - 60], [x - 5, b - 64], [x, b - 96], [x + 6, b - 63], [x + 12, b - 59], [x + 17, b - 30], [x + 25, b - 26], [x + 32, b]];
+    glowAt(x, b - 40, 70, 'rgba(255,120,30,.22)');
+    poly(sp.map(([a, c]) => [x + (a - x) * 1.08, c - (b - c) * 0.04]), '#6a3a22');   // a warm rim, so the black rock stands out
+    poly(sp, '#151010');
+    poly([[x - 32, b], [x - 24, b - 28], [x - 16, b - 32], [x - 11, b - 60], [x - 5, b - 64], [x, b - 96], [x - 3, b - 58], [x - 8, b - 30], [x - 16, b]], '#2e211e');
+    xmLights([[x - 25, b - 16], [x + 25, b - 22]], XMAS_EMBERS, 10, 6); xmLights([[x - 15, b - 40], [x + 15, b - 46]], XMAS_EMBERS, 10, 5); xmLights([[x - 8, b - 64], [x + 8, b - 68]], XMAS_EMBERS, 8, 3);
+    xmStar(x, b - 101, 7, '#ffb300');
+  }
+}
+function xmStarfish(x, y, r) {
+  const pts = []; for (let j = 0; j < 10; j++) { const a = -Math.PI / 2 + j * Math.PI / 5, rr = j % 2 ? r * 0.5 : r; pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]); }
+  poly(pts, '#ffb347'); ctx.fillStyle = '#fff1b0'; ctx.fillRect(x - 1, y - 1, 2, 2);
+}
+function xmHome(k, cx, b) {   // lights and a wreath on each world's end building (after HOMES draws it)
+  if (k === 'japan') {
+    for (const [x, y, w, h] of [[cx - 14, b - 3 * T, 5 * T + 28, 0.85 * T], [cx + 0.7 * T, b - 4.7 * T, 3.6 * T, 0.75 * T]]) { xmRoofSnow(x, y, w, h); xmLights([[x - 8, y - 11], [x + 8, y + 2], [x + w - 8, y + 2], [x + w + 8, y - 11]], XMAS_LIGHTS, 13, 4); }
+    xmWreath(cx + 2.5 * T, b - 1.3 * T, 10);
+  } else if (k === 'lava') {
+    xmLights([[cx - 6, b - 2.6 * T], [cx + 0.9 * T, b - 4.4 * T], [cx + 2.1 * T, b - 5.3 * T], [cx + 3.5 * T, b - 4.8 * T], [cx + 4.6 * T, b - 3.3 * T]], XMAS_LIGHTS, 14, 6);
+    xmWreath(cx + 2.5 * T, b - 3.05 * T, 10);
+  } else if (k === 'robot') {
+    xmLights([[cx + 4, b - 3.5 * T + 3], [cx + 5 * T - 4, b - 3.5 * T + 3]], XMAS_LIGHTS, 13, 3);
+    xmWreath(cx + 2.5 * T, b - 1.1 * T, 9); xmStar(cx + 4.3 * T, b - 5.1 * T, 8);
+  } else if (k === 'snow') {
+    const pts = []; for (let j = 0; j <= 10; j++) { const a = Math.PI + 0.3 + j * (Math.PI - 0.6) / 10; pts.push([cx + 2.5 * T + Math.cos(a) * (2.5 * T - 5), b + Math.sin(a) * (2.5 * T - 5)]); }
+    xmLights(pts, XMAS_LIGHTS, 12, 2); xmWreath(cx + 2.5 * T, b - 1.9 * T, 8);
+  } else if (k === 'sea') {
+    xmLights([[cx - 2, b - 2.2 * T + 1], [cx + 5 * T + 2, b - 2.2 * T + 1]], XMAS_LIGHTS, 13, 6); xmWreath(cx + 2.375 * T, b - 1.0 * T, 8);
+  } else if (k === 'desert') {   // farolitos: little paper bags with a candle inside, along the flat roofs
+    const farol = (x, y) => { glowAt(x, y - 5, 14, 'rgba(255,190,90,.45)'); ctx.fillStyle = '#ecd29a'; ctx.fillRect(x - 4, y - 10, 8, 10); ctx.fillStyle = '#ffd36a'; ctx.fillRect(x - 2, y - 7, 4, 5); ctx.fillStyle = '#cfa86a'; ctx.fillRect(x - 4, y - 10, 8, 2); };
+    for (let x = cx + 18; x < cx + 2.3 * T; x += 18) farol(x, b - 2.6 * T);
+    for (let x = cx + 2.65 * T; x < cx + 4 * T; x += 18) farol(x, b - 4 * T);
+    farol(cx + 4.85 * T, b - 2.6 * T);
+    xmWreath(cx + 1.5 * T, b - 1.15 * T, 9);
+  } else if (k === 'castle') {
+    for (const [x, y, w, h] of [[cx - 0.2 * T, b - 3.7 * T, 5.4 * T, 0.8 * T], [cx + 0.85 * T, b - 5.05 * T, 3.3 * T, 0.7 * T]]) { xmRoofSnow(x, y, w, h); xmLights([[x - 8, y - 11], [x + 8, y + 2], [x + w - 8, y + 2], [x + w + 8, y - 11]], XMAS_LIGHTS, 13, 4); }
+    xmWreath(cx + 2.5 * T, b - 1.35 * T, 11);
+  }
+}
+function drawXmasBack() {   // (render, after drawGoal) the tree near the start, the end building's lights and wreath
+  const xm = L.xm, b = GR * T;
+  if (xm.tx > cam - 80 && xm.tx < cam + VW + 80) { xmTree(xm.tree, xm.tx, b); xmGifts(xm.tx, b); }
+  const cx = L.castleC * T;
+  if (cx < cam + VW + 60 && cx + 5 * T > cam - 60) xmHome(L.world.key, cx, L.goalB || b);
+}
+function drawXmasGates() {   // (render, after drawTiles) a wreath on each solid gate while it stands
+  if (!L.xm.wreath) return;
+  const r = GR - 5;   // (above the gate's lock, clear of the answer blocks)
+  for (const st of L.stations) { const c = st.gate[0], x = (c + 1) * T; if (x < cam - 40 || x > cam + VW + 40 || L.map[r][c] !== 'G' || L.map[r][c + 1] !== 'G') continue; xmWreath(x, r * T + T / 2, 12); }
+}
+function xmasAmbient() {   // (updateAmbient) a few gold sparks over the lava; marine snow drifting down in the sea
+  const k = L.world.key, fx = L.xm.fx;
+  if (k === 'lava' && fx.length < 8 && tick % 30 === 0) fx.push({ k: 'spark', x: Math.random() * VW, y: VH - 60 - Math.random() * 120, vx: (Math.random() - 0.5) * 0.3, vy: -0.35 - Math.random() * 0.3, a: Math.random() * 6, f: 0 });
+  if (k === 'sea' && !L.abyss && fx.length < 30 && tick % 10 === 0) fx.push({ k: 'msnow', x: Math.random() * VW, y: SEA_TOP * T + 20 + Math.random() * (GR - SEA_TOP - 1) * T, vx: 0, vy: 0.15 + Math.random() * 0.2, a: Math.random() * 6, f: 0 });
+  for (const p of fx) { p.a += 0.03; p.f += 0.015; p.x += p.vx + Math.sin(p.a) * 0.2; p.y += p.vy; }
+  for (let i = fx.length - 1; i >= 0; i--) { const p = fx[i]; if (p.f > 4 || p.y > GR * T || p.y < 0) fx.splice(i, 1); }
+}
+function drawXmasAmbient() {
+  for (const p of L.xm.fx) {
+    const a = Math.min(1, p.f, 4 - p.f);
+    if (p.k === 'spark') { ctx.fillStyle = `rgba(255,214,90,${a * (0.6 + 0.4 * Math.sin(p.a * 6))})`; ctx.fillRect(p.x, p.y, 2, 2); ctx.fillRect(p.x - 2, p.y, 6, 1); }
+    else { ctx.fillStyle = `rgba(240,248,255,${a * 0.55})`; ctx.fillRect(p.x, p.y, 2, 2); }
+  }
 }
 // The Road to the Feast (owner, Nov 26 2026): three short levels, one evening walk at sunset. Part 1 Cherry
 // Path (the harvest: pumpkin stepping stones), part 2 the Koi Pond's lake (three tired travellers by a little boat join
@@ -8494,7 +8670,7 @@ function updateWin() {
 }
 
 function updateAmbient() {
-  const k0 = L.world.key, snowy = k0 === 'snow' || !!(L.xs && L.xs.snow), k = snowy ? 'snow' : L.xs ? '' : k0;   // (The Star Road: snow instead of petals, nothing in the desert or the dark)
+  const k0 = L.world.key, snowy = k0 === 'snow' || !!(L.xs && L.xs.snow) || !!(L.xm && L.xm.snow), k = snowy ? 'snow' : L.xs ? '' : k0;   // (The Star Road: snow instead of petals, nothing in the desert or the dark)
   if (k === 'snow' && ambient.length < 40 && tick % 4 === 0) ambient.push({ k: 'flake', x: Math.random() * (VW + 200), y: -10, vx: -0.3 - Math.random() * 0.6, vy: 0.6 + Math.random() * 0.8, a: Math.random() * 6 });
   if (k === 'sea' && ambient.length < 24 && tick % 9 === 0) ambient.push({ k: 'bubble', x: Math.random() * VW, y: VH + 5, vx: 0, vy: -0.5 - Math.random() * 0.9, a: Math.random() * 6, s: 2 + Math.random() * 3 });
   if ((k === 'japan' || k === 'lava') && ambient.length < 28 && tick % 6 === 0) {
@@ -8507,6 +8683,7 @@ function updateAmbient() {
     const p = ambient[i];
     if (p.y > VH + 20 || p.y < -20 || p.x < -20 || (p.k === 'petal') !== (k === 'japan') || (p.k === 'flake') !== (k === 'snow') || (p.k === 'bubble') !== (k === 'sea') || (p.k === 'bubble' && p.y < (L.abyss ? -10 : SEA_TOP * T + 4))) ambient.splice(i, 1);
   }
+  if (L.xm) xmasAmbient();
 }
 
 // The one thing closest to being won: a badge, the next belt, or the owl's next level. A picture, its name, a bar.
@@ -10702,7 +10879,7 @@ function cherryTree(x, base, s) {
   ctx.save(); ctx.strokeStyle = '#6b3e2a'; ctx.lineWidth = 5 * s;
   ctx.beginPath(); ctx.moveTo(x, base - 60 * s); ctx.lineTo(x - 30 * s, base - 90 * s); ctx.moveTo(x, base - 70 * s); ctx.lineTo(x + 28 * s, base - 100 * s); ctx.stroke();
   ctx.restore();
-  const fall = L && L.feast ? { '#ffb7d5': '#f08a2c', '#ffc8df': '#ffb627', '#ff9cc4': '#d9482b' } : L && L.xs ? { '#ffb7d5': '#e9f0fa', '#ffc8df': '#ffffff', '#ff9cc4': '#d3deef' } : null;   // (The Feast: the same trees in autumn; The Star Road: under snow)
+  const fall = L && L.feast ? { '#ffb7d5': '#f08a2c', '#ffc8df': '#ffb627', '#ff9cc4': '#d9482b' } : L && (L.xs || (L.xm && L.xm.snow)) ? { '#ffb7d5': '#e9f0fa', '#ffc8df': '#ffffff', '#ff9cc4': '#d3deef' } : null;   // (The Feast: the same trees in autumn; The Star Road: under snow)
   [[-34, -96, 26, '#ffb7d5'], [30, -106, 28, '#ffb7d5'], [0, -118, 32, '#ffc8df'], [-14, -88, 22, '#ff9cc4'], [18, -86, 22, '#ff9cc4']].forEach(([dx, dy, r, c]) => {
     ctx.fillStyle = fall ? fall[c] : c; ctx.beginPath(); ctx.arc(x + dx * s, base + dy * s, r * s, 0, 7); ctx.fill();
   });
@@ -10760,6 +10937,7 @@ function drawBackground() {
       ctx.fillStyle = `rgba(255,${140 + (Math.sin(p.a * 3) * 60 | 0)},40,.85)`; ctx.fillRect(p.x, p.y, 3, 3);
     }
   }
+  if (L.xm) drawXmasAmbient();
 }
 function clouds(col) {
   ctx.fillStyle = col;
@@ -10801,9 +10979,9 @@ function bgJapan() {
   }, 3);
   if (!L.xs) clouds('rgba(255,255,255,.75)');   // (The Star Road: a clear night)
   const fw = L.fe && !L.xs ? feastWeights() : null;   // The Feast: the hills darken as the evening goes on
-  hills(0.25, 420, fw ? mixHex('#e3c877', '#c4946a', fw[1]) : L.feast ? '#e3c877' : L.xs ? '#dfe8f4' : '#b5dfa8', 170, 11);
+  hills(0.25, 420, fw ? mixHex('#e3c877', '#c4946a', fw[1]) : L.feast ? '#e3c877' : L.xs || L.xm ? '#dfe8f4' : '#b5dfa8', 170, 11);
   repeat(0.35, 640, (x, i) => { if (hash(i + 5) < 0.65) pagoda(x, GR * T - 10, '#9a6a86', 0.9); }, 7);
-  hills(0.5, 300, fw ? mixHex('#c9a24f', '#a4704a', fw[1]) : L.feast ? '#c9a24f' : L.xs ? '#c4d2e8' : '#7fc56f', 100, 23);
+  hills(0.5, 300, fw ? mixHex('#c9a24f', '#a4704a', fw[1]) : L.feast ? '#c9a24f' : L.xs || L.xm ? '#c4d2e8' : '#7fc56f', 100, 23);
   if (fw) {   // The Feast: each part keeps its own world's touch, crossfading at the borders (cherry trees, the koi lake, the dojo road)
     const a = [1 - fw[0], fw[0] * (1 - fw[1]), fw[1]];
     if (a[1] > 0.01) { ctx.globalAlpha = a[1]; koiLake(); feastBoat(); ctx.globalAlpha = 1; }
@@ -11410,6 +11588,7 @@ function bgCastle() {
     const x = hx(i), h = hh(i);
     ctx.fillStyle = '#1a2150'; ctx.fillRect(x - 70, G0 - h, 140, h);
     poly([[x - 90, G0 - h + 8], [x, G0 - h - 30], [x + 90, G0 - h + 8]], '#232c66');
+    if (L.xm) poly([[x - 90, G0 - h + 8], [x, G0 - h - 30], [x + 90, G0 - h + 8], [x + 78, G0 - h + 7], [x, G0 - h - 24], [x - 78, G0 - h + 7]], '#8f9ac4');   // December: snow on the village roofs
     ctx.fillStyle = 'rgba(255,210,63,.55)'; ctx.fillRect(x - 12, G0 - h + 26, 24, 18);
   }
   if (fl === 0) for (let i = first; i < first + Math.ceil(VW / sp) + 2; i++) {   // Lantern Roofs: lanterns on ropes from roof tip to roof tip
@@ -11429,6 +11608,7 @@ function bgCastle() {
     ctx.fillStyle = '#181d40'; for (let y = top + 22; y < G0; y += 24) ctx.fillRect(0, y, VW, 2);
     for (let y = top + 22; y < G0; y += 24) for (let x = -((off + (y / 24 % 2) * 30) % 60); x < VW; x += 60) ctx.fillRect(x, y, 2, 24);
     ctx.fillStyle = '#20264f'; for (let x = -(off % 48); x < VW; x += 48) ctx.fillRect(x, top - 18, 28, 18);
+    if (L.xm) { ctx.fillStyle = '#b9c3e2'; for (let x = -(off % 48); x < VW; x += 48) ctx.fillRect(x, top - 21, 28, 4); ctx.fillStyle = '#9aa5cc'; ctx.fillRect(0, top - 2, VW, 3); }   // December: snow on the wall
     repeat(0.5, 360, (x, i) => {
       const sw = Math.sin(tick * 0.03 + i) * 2;
       ctx.fillStyle = '#2b2440'; ctx.fillRect(x - 18, top + 2, 36, 5);
@@ -12282,7 +12462,7 @@ function drawTiles() {
     let y = r * T;
     if (G) { const b = G.bumps.get(c + ',' + r); if (b) y -= Math.sin((10 - b) / 10 * Math.PI) * 9; }
     drawTile(t, c * T, y, c, r);
-    if (L.xs && L.xs.snow && r > 0 && L.map[r - 1][c] === '.' && '#BSO?U'.includes(t)) {   // The Star Road: snow on top of the world's own blocks
+    if (((L.xs && L.xs.snow) || (L.xm && L.xm.snow)) && r > 0 && L.map[r - 1][c] === '.' && '#BSO?U'.includes(t)) {   // The Star Road (and December's dressed levels): snow on top of the world's own blocks
       const x = c * T, h = hash(c * 7 + r);
       ctx.fillStyle = '#c9d6ea'; ctx.fillRect(x, y + 6, T, 3);
       ctx.fillStyle = '#f4f8ff'; ctx.fillRect(x, y - 2, T, 8); ctx.fillRect(x + 3 + h * 14, y - 4, 10 + h * 6, 2);
@@ -12556,7 +12736,8 @@ const HOLDERS = {
     (px, b) => {   // cherry tree, scroll on a red cord
       ctx.fillStyle = '#6b3e2a'; ctx.fillRect(px - 7, b - 4.6 * T, 14, 4.6 * T);
       line(px, b - 4.2 * T, px - 48, b - 4.85 * T, '#6b3e2a', 7);
-      [[-44, -5.1, 26, '#ffb7d5'], [0, -5.5, 34, '#ffc8df'], [32, -5.0, 28, '#ffb7d5'], [-14, -4.85, 22, '#ff9cc4'], [16, -5.9, 20, '#ff9cc4']].forEach(([dx, dy, r, c]) => blob(px + dx, b + dy * T, r, c));
+      const snowy = L.xm && L.xm.snow ? { '#ffb7d5': '#e9f0fa', '#ffc8df': '#ffffff', '#ff9cc4': '#d3deef' } : null;   // (December's Koi Pond: under snow, like the trees behind)
+      [[-44, -5.1, 26, '#ffb7d5'], [0, -5.5, 34, '#ffc8df'], [32, -5.0, 28, '#ffb7d5'], [-14, -4.85, 22, '#ff9cc4'], [16, -5.9, 20, '#ff9cc4']].forEach(([dx, dy, r, c]) => blob(px + dx, b + dy * T, r, snowy ? snowy[c] : c));
       line(px - 34, b - 4.75 * T, px - 34, b - 4.1 * T - 12, '#e63946', 2);
     },
     (px, b) => {   // bamboo pole with a crossbar and a wind chime
@@ -14558,12 +14739,14 @@ function render() {
   drawPuzzles();
   if (L.room) drawRoom();
   if (!L.boss && !L.vault) drawGoal();
+  if (L.xm && G) drawXmasBack();   // December: the tree near the start, lights and a wreath on the end building
   if (L.water && !L.room) drawSeaScenery();
   if (L.lfish && !L.room) drawLanternFish();   // behind the blocks, so they never cover a door
   if (L.angler && G && !L.room && !G.rescue) drawAngler();
   if (G) drawCliffBack();
   const c0 = Math.max(0, Math.floor(cam / T)), c1 = Math.min(L.w - 1, c0 + Math.ceil(VW / T) + 1);
   drawTiles();
+  if (L.xm && G) drawXmasGates();
   if (L.water && !L.room) { drawSeaDoors(); drawSeaFloorThings(); }
   if (L.twist) drawTwist();
   if (L.flavor) drawFlavor();
@@ -14693,6 +14876,7 @@ function startStage(i) {
   G.demoSpots = demoSpots();   // the level's features a ghost Kai shows the first time
   placeStory(i);   // what Kuro spoiled in this world, his note, a glimpse of him, a boss friend who helps
   placePresent(L, i);   // December: a small present somewhere in the level (an object, the map stays the same)
+  xmasDress(L, i);   // December: one level per world dressed for Christmas (decoration only)
   KAI_STRIPES = stripesNow(); SPR = bakeNinja(heroPal());   // equipped headband and suit, plus the belt you've earned (and its stripes)
   const bandIt = ITEM[prog.equip.band], suitIt = ITEM[prog.equip.suit];   // an animated suit (Rainbow) wins over an animated headband
   SPR_ANIM = suitIt && suitIt.anim ? suitIt.anim.map(c => bakeNinja({ ...heroPal(), n: c[0], N: c[1] })) : bandIt && bandIt.anim ? bandIt.anim.map(c => bakeNinja({ ...heroPal(), r: c[0], R: c[1] })) : null;
@@ -14856,6 +15040,7 @@ function buildMenu() {
       el.className = 'node' + (st.boss ? ' boss' : '') + (i === here ? ' here' : '') + (best ? ' won' : '');
       el.disabled = locked; el.style.left = xs[k] + '%'; el.style.top = ys[k] + '%';
       el.innerHTML = `<b>${st.boss ? bossImg(W.boss.kind) + (locked ? pixImg('lock', 'pix lk boss-lock') : '') : locked ? pixImg('lock', 'pix lk') : st.label}</b>${locked ? '' : `<em>${'●'.repeat(d) + '○'.repeat(3 - d)}</em>`}
+${!locked && XMAS_AT[i] && xmasOpen() ? pixImg('holly', 'pix xmk') : ''}
         <span class="nl">${!st.boss && prog.golden[i] ? '★ ' : ''}${st.boss ? (reached ? W.boss.name : '???') : st.name}</span>`;
       if (i === here) { const cv = document.createElement('canvas'); cv.width = 40; cv.height = 40; cv.className = 'kai'; drawNinjaPreview(cv, { ...prog.equip, pet: null }, 2); el.appendChild(cv); }
       el.onclick = () => { audio(); confirmStage(i); };
@@ -15396,6 +15581,7 @@ const PIX = {
   fist: ['', '...ssssssss', '..ssSssSssSs', '..ssSssSssSs', '..ssssssssss', 'sssSSSSsssss', 'sssssssSssss', '.ssssssssss', '..ssssssss', '...rrrrrr', '...rrrrrr'],
   cap: ['', '', '.....dd', '...dddddd', '.dddddddddd', 'dddddddddddd', '.dddddddddyd', '...dddddd.y', '...dddddd.y', '..........y'],
   door: ['.dddddddddd', '.dqqqqqqqqd', '.dqqGGGGqqd', '.dqGGqqGGqd', '.dqGqqqqGqd', '.dqGGqqGGqd', '.dqqGrrGqqd', '.dqqqrrqqqd', '.dqqqqqqyqd', '.dqqqqqqqqd', '.dqqqqqqqqd', '.dddddddddd'],   // Christmas: a calendar door with a wreath
+  holly: ['.GG.....GG.', 'GLLG...GLLG', 'GLLGG.GGLLG', '.GLLGGGLLG.', '..GGrrrGG..', '...rWrrr...', '...rrrrr...', '....rrr....'],   // December: marks the levels dressed for Christmas (XMAS_AT)
   gift: ['', '..yy..yy', '.y..yy..y', '..yyyyyy', 'rrrryyrrrr', 'rrrryyrrrr', '.rrryyrrr', '.rrryyrrr', '.rrryyrrr', '.rrryyrrr', '.rrryyrrr'],   // a wrapped present
   qmark: ['', '...gggggg', '..gg....gg', '........gg', '.......gg', '......gg', '.....gg', '.....gg', '', '.....gg', '.....gg'],
 };
