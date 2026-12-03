@@ -269,7 +269,9 @@
   .ttag { position: absolute; top: -10px; right: 6px; font-size: 18px; }
   .padkeys.keypad { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 300px; margin: 0 auto; }
   .padkeys .ok { background: #2ecc71 !important; color: #08321a !important; }
-  .dojotop { display: flex; justify-content: space-between; font-size: 18px; margin-bottom: 8px; }
+  .dojotop { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 18px; margin-bottom: 8px; }
+  #djProg { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 60%; } #djProg i { width: 10px; height: 10px; border-radius: 3px; background: #3a3a5a; }
+  #djProg i.ok { background: #ffd23f; } #djProg i.no { background: #8a5a6a; } #djProg i.now { background: #fff; }
   #djKeys button.right { background: #2ecc71; color: #08321a; }
   #djKeys button.wrong { background: #e74c3c; color: #fff; }
   h1, h2, .btn, .ibtn, .mathchip, .pchip, .dojobtn, .padq, .padkeys button, .statrow span, .wname, .lvl, .skill .sn, .pick span, #fbTitle, .bigicon small, .dojotop b {
@@ -700,7 +702,7 @@
   </div>
   <div id="special"></div>
   <div class="worlds" id="worlds"></div>
-  <div class="build">Updated Dec 2, 2026 · The Star Road: each part tells its own part of the story</div>
+  <div class="build">Updated Dec 2, 2026 · Daily Dojo: tidier, with dots that show how far along you are</div>
 </div>
 
 <div id="settings" class="overlay hidden">
@@ -16548,15 +16550,25 @@ function startDojo() {
 // better than spotting it in a row of choices. New and practice facts are still picked. Typing gets 1.5 s more
 // before it stops counting as fast.
 const DOJO_TYPE_EXTRA = 1.5;
+// (owner, Dec 3 2026) A round no longer hops between picking and typing: the picked questions come first, then the
+// typed ones, decided once at the start. The dots under the title show how far along the round is.
+function dojoOrder() {
+  const typed = q => { const st = factStatus(factKey(q)); return (st === 'silver' || st === 'gold') && typeof q.ans === 'number' && !q.opts; };   // fractions and < = > are picked
+  const ix = dojo.qs.map((q, i) => ({ q, t: typed(q), sk: dojo.test ? dojo.test.sk[i] : null })).sort((a, b) => a.t - b.t);
+  dojo.qs = ix.map(x => x.q); dojo.types = ix.map(x => x.t); dojo.res = [];
+  if (dojo.test) dojo.test.sk = ix.map(x => x.sk);
+}
+function dojoDots() { $('djProg').innerHTML = dojo.qs.map((_, i) => `<i class="${i < dojo.res.length ? (dojo.res[i] ? 'ok' : 'no') : i === dojo.i ? 'now' : ''}"></i>`).join(''); }
 function dojoNext() {
+  if (!dojo.types) dojoOrder();
   if (dojo.i >= dojo.qs.length) { finishDojo(); return; }
-  const q = dojo.qs[dojo.i], st = factStatus(factKey(q));
-  dojo.q = q; dojo.opts = rowChoices(q, 5); dojo.lock = false; dojo.sel = 2;
-  dojo.typing = (st === 'silver' || st === 'gold') && typeof q.ans === 'number' && !q.opts; dojo.typed = '';   // fractions and < = > are picked
+  const q = dojo.qs[dojo.i];
+  dojo.q = q; dojo.opts = rowChoices(q, 5); dojo.lock = false; dojo.sel = -1;   // (no choice is outlined until an arrow key is used)
+  dojo.typing = dojo.types[dojo.i]; dojo.typed = '';
   dojo.left = dojo.full = DOJO_TIME + (dojo.typing ? DOJO_TYPE_EXTRA : 0);
-  $('djProg').textContent = `${dojo.i + 1} / ${dojo.qs.length}`;
+  dojoDots();
   $('djQ').innerHTML = q.missing ? q.text.replace('?', '<span class="padin" id="djIn">?</span>') : `${q.text} = <span class="padin" id="djIn">?</span>`;
-  $('djMsg').textContent = dojo.typing ? 'You know this one. Type it!' : '';
+  $('djMsg').textContent = dojo.typing && (dojo.i === 0 || !dojo.types[dojo.i - 1]) ? 'You know these. Type them!' : '';
   const box = $('djKeys'); box.innerHTML = ''; box.classList.toggle('keypad', dojo.typing);
   if (dojo.typing) {
     ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '✓'].forEach(k => {
@@ -16581,7 +16593,7 @@ function dojoPick(i) {
   audio(); dojo.lock = true;
   const q = dojo.q, ok = i === -2 || (i >= 0 && dojo.opts[i] === q.ans), btns = [...$('djKeys').children];
   const quick = dojo.full - dojo.left <= fastFrames(null, q, false) / 60 + (dojo.typing ? DOJO_TYPE_EXTRA : 0);
-  noteFact(q, ok, quick, null);
+  noteFact(q, ok, quick, null); dojo.res[dojo.i] = ok; dojoDots();
   if (dojo.test) dojo.test.res.push({ sk: dojo.test.sk[dojo.i], ok, fast: ok && quick });
   if (ok) { dojo.right++; sfx.correct(); if (i >= 0) btns[i].classList.add('right'); else btns[btns.length - 1].classList.add('right'); }
   else {
@@ -16609,9 +16621,9 @@ function dojoKey(e) {
     return;
   }
   if (/^[1-5]$/.test(e.key)) dojoPick(Number(e.key) - 1);
-  else if (e.code === 'ArrowLeft' || e.code === 'KeyA') { dojo.sel = clamp(dojo.sel - 1, 0, 4); dojoMark(); }
-  else if (e.code === 'ArrowRight' || e.code === 'KeyD') { dojo.sel = clamp(dojo.sel + 1, 0, 4); dojoMark(); }
-  else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'NumpadEnter') dojoPick(dojo.sel);
+  else if (e.code === 'ArrowLeft' || e.code === 'KeyA') { dojo.sel = dojo.sel < 0 ? 2 : clamp(dojo.sel - 1, 0, 4); dojoMark(); }
+  else if (e.code === 'ArrowRight' || e.code === 'KeyD') { dojo.sel = dojo.sel < 0 ? 2 : clamp(dojo.sel + 1, 0, 4); dojoMark(); }
+  else if ((e.code === 'Enter' || e.code === 'Space' || e.code === 'NumpadEnter') && dojo.sel >= 0) dojoPick(dojo.sel);
 }
 function stripesNow() { const s = prog && prog.stripes; return s && s.belt === currentBelt().name ? s.n : 0; }
 function addStripe(room) {   // (trainFinish) a training room done again with no misses
@@ -16651,11 +16663,14 @@ function finishDojo() {
   const golds = Object.keys(prog.facts).filter(k => factStatus(k) === 'gold' && dojo.before.get(k) !== 'gold').length;
   save(); checkTrophies();
   const right = dojo.right, n = dojo.qs.length; dojo = null; hide('dojo');
-  let body = `<div class="bigicon">${pixImg('flame', 'pix big')}<small>${dl.streak}</small></div><div class="statrow"><span>✔ ${right}/${n}</span>${gems ? `<span>${pixImg('gem', 'pix sm')} +${gems}</span>` : ''}${golds ? `<span>${medalImg(3, 'pix sm')} +${golds}</span>` : ''}</div>`;
+  // (owner, Dec 3 2026: the card was cluttered) one picture (the door won, else the flame with the streak), one row of
+  // numbers, the lanterns, and two or three plain buttons. The Facts button left (it is on the home screen).
+  const flame = `${pixImg('flame', door ? 'pix sm' : 'pix big')}`;
+  let body = door ? `<div class="advwon">${pixImg('door', 'pix big')}<b>${door}</b></div>` : `<div class="bigicon">${flame}<small>${dl.streak}</small></div>`;
+  body += `<div class="statrow"><span>${pixImg('check', 'pix sm')} ${right}/${n}</span>${door ? `<span>${flame} ${dl.streak}</span>` : ''}${gems ? `<span>${pixImg('gem', 'pix sm')} +${gems}</span>` : ''}${golds ? `<span>${medalImg(3, 'pix sm')} +${golds}</span>` : ''}</div>`;
   body += chestHTML() + gearHTML();
   body += first ? lanternRowHTML() + (letter >= 0 ? letterHTML(letter) : '') : '';   // (owner: show, don't tell)
-  if (door) body = `<div class="advwon">${pixImg('door', 'pix big')}<b>${door}</b></div>` + body;
-  showMsg(first ? 'Dojo done!' : 'Nice practice!', body, [...(door ? [{ label: `Door ${door} ▶`, fn: () => { hide('msg'); openAdvent(); }, primary: true }] : []), { label: 'Play ▶', fn: toMenu, primary: !door, alt: !!door }, { label: '🔁 One more round', fn: () => { hide('msg'); startDojo(); }, alt: true }, { label: '📒 Facts', fn: () => { hide('msg'); openFacts(); }, alt: true }]);
+  showMsg(first ? 'Dojo done!' : 'Nice practice!', body, [...(door ? [{ label: `Door ${door} ▶`, fn: () => { hide('msg'); openAdvent(); }, primary: true }] : []), { label: 'Play ▶', fn: toMenu, primary: !door, alt: !!door }, { label: 'One more round', fn: () => { hide('msg'); startDojo(); }, alt: true }]);
 }
 $('dojoBtn').onclick = () => { audio(); startDojo(); };
 $('advBack').onclick = () => { audio(); hide('advent'); adv = null; toMenu(); };
