@@ -2,6 +2,10 @@
 
 Everything is in `index.html`. `CLAUDE.md` is the short index of the code notes and records the owner's decisions; the detail per area is in `docs/` (open only the file for the area you are changing); older history is in `docs/HISTORY.md`; `STORY.md` is the story text; `README.md` is for people; `MATH_GOALS.md` holds the math-learning ideas. Work on **`main`** of this repo (`Twhidbey/math-jump`) and push there: pushing IS publishing (GitHub Pages). After every change: update the build stamp (search `class="build"`), commit, push, and tell the owner it's live (bump `?v=` on the link if the phone shows the old one). This repo is public: keep personal details out of the notes.
 
+## Newest (Dec 11 2026): Brother's boost
+
+The Brother's cloak now also gives a second jump in the air (Kuro tosses Kai up). See the Home shelf in `docs/badges-gear.md`. Note: a double jump already existed (Legend suit, the `double` power-up); the two stack.
+
 ## Newest (Dec 3 2026): Daily Dojo tidy-up
 
 Owner (while opening Advent doors): end card cluttered, hopping between typed and picked questions, hard to see how much is left, one answer outlined at the start. All four changed: see "Dojo tidy-up" in `docs/math.md`. The owner likes Sensei's letters: keep them.

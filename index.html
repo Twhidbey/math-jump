@@ -702,7 +702,7 @@
   </div>
   <div id="special"></div>
   <div class="worlds" id="worlds"></div>
-  <div class="build">Updated Dec 3, 2026 · A little tree marks the Christmas levels</div>
+  <div class="build">Updated Dec 10, 2026 · Brother's cloak: jump again in the air and Kuro boosts you</div>
 </div>
 
 <div id="settings" class="overlay hidden">
@@ -3471,7 +3471,7 @@ const SHOP = [
   { id: 'gift-sandals', w: 7, story: 'New shoes for tired feet, after the long road home.', slot: 'gift', name: 'Family sandals', price: 5000, power: 'Sure feet: no slipping on ice or sinking in sand', pix: 'sandals' },
   { id: 'gift-ring', w: 7, story: 'The family ring. You belong here.', slot: 'gift', name: 'Family ring', price: 6000, power: 'Belong: +1 gem for every right answer', pix: 'ring' },
   { id: 'gift-robe', w: 7, story: 'The best robe, for a son who came home.', slot: 'gift', name: "Father's robe", price: 8000, power: 'Welcome home: a heart back at every gate', pix: 'robe' },
-  { id: 'gift-cloak', w: 7, story: "Kuro's cloak. He was lost, and now he is found.", slot: 'gift', name: "Brother's cloak", price: 10000, power: 'Big brother: Kuro runs with you and catches you if you fall', pix: 'cloak' },
+  { id: 'gift-cloak', w: 7, story: "Kuro's cloak. He was lost, and now he is found.", slot: 'gift', name: "Brother's cloak", price: 10000, power: 'Big brother: Kuro catches you if you fall. Jump again in the air and he boosts you', pix: 'cloak' },
 ];
 // Trails: the bits Kai leaves when he runs. up: no gravity (they drift by vy).
 const TRAIL_LOOK = {
@@ -6221,8 +6221,15 @@ function forgive(e) {   // Fallen stinger: the first 3 enemies that bump Kai in 
 function drawGifts() {
   if (!P || !G.hist) return;
   if (wears('gift-cloak')) {   // Kuro runs with his little brother
-    const f = followAt(34); if (f) {
-      if (!KURO_SPR) KURO_SPR = bakeNinja({ r: '#e63946', R: '#a91d2b', n: '#1c1a24', N: '#3d3a52', b: '#1c1a24' });
+    const f = followAt(34), kb = G.kboost;
+    if (!KURO_SPR) KURO_SPR = bakeNinja({ r: '#e63946', R: '#a91d2b', n: '#1c1a24', N: '#3d3a52', b: '#1c1a24' });
+    if (kb) {   // the boost: Kuro is under Kai for a moment (he pushes up, then drops away), then back to running behind
+      kb.t++; const up = kb.t < 6 ? -kb.t * 2 : -12 + (kb.t - 6) * (kb.t - 6) * 0.5;
+      ctx.globalAlpha = kb.t > 16 ? Math.max(0, 1 - (kb.t - 16) / 8) : 1;
+      drawBaked(KURO_SPR, 'jump', kb.f < 0, { x: kb.x, y: kb.y + up, w: P.w, h: P.h }); ctx.globalAlpha = 1;
+      if (kb.t >= 24) G.kboost = null;
+    }
+    else if (f) {
       drawBaked(KURO_SPR, f.air ? 'jump' : f.walk && Math.floor(tick / 6) % 2 ? 'walkA' : 'stand', f.f < 0, { x: f.x, y: f.y, w: P.w, h: P.h });
     }
   }
@@ -7982,7 +7989,7 @@ function updatePlayer() {
   keys.downPressed = false;
   if (p.onGround) p.coyote = 7; else if (p.coyote > 0) p.coyote--;
   if (p.jbuf > 0 && p.coyote > 0) { p.vy = hasPower('jump') ? -16.5 : hasFriend('spring') || wears('suit-galaxy') ? -14.2 : -13.2; p.onGround = false; p.coyote = 0; p.jbuf = 0; p.squash = -8; sfx.jump(); }
-  if (p.onGround) { p.usedDouble = false; G.jetFuel = JET_FUEL; G.jetFly = false; }   // (the Jetpack refills on landing)
+  if (p.onGround) { p.usedDouble = false; p.usedBoost = false; G.jetFuel = JET_FUEL; G.jetFly = false; }   // (the Jetpack refills on landing)
   if (keys.suitPressed) {   // the Legend suit's own button (L on a computer): a full jump from the ground, the gold jump in the air
     keys.suitPressed = false;
     if (suitBtnOn()) {
@@ -7994,6 +8001,10 @@ function updatePlayer() {
     const lg = !hasPower('double');
     p.vy = -12; p.usedDouble = true; p.jbuf = 0; sfx.jump(); burst(p.x + p.w / 2, p.y + p.h, lg ? '#ffd23f' : '#ffffff', lg ? 14 : 8, lg ? 3 : 2);
     if (lg) tone(1047, 0.1, 'triangle', 0.03, 1568);
+  }
+  else if (p.jbuf > 0 && p.coyote === 0 && wears('gift-cloak') && !p.usedBoost && !(G.glide > 0) && !G.climb) {   // Brother's boost (owner, Dec 11 2026): jump again in the air and Kuro dashes under Kai and tosses him up; once per jump, on top of any double jump
+    p.vy = -12; p.usedBoost = true; p.jbuf = 0; p.bounce = true; p.squash = -8; sfx.jump(); tone(392, 0.12, 'triangle', 0.035, 784);
+    G.kboost = { x: p.x, y: p.y + p.h - 6, f: p.face, t: 0 }; burst(p.x + p.w / 2, p.y + p.h, '#e63946', 8, 2);
   }
   if (G.glide > 0) {   // flying with the koi kite: slow fall, tap jump to flap
     if (p.jbuf > 0 && !p.onGround) { p.vy = -6; p.jbuf = 0; tone(500, 0.08, 'triangle', 0.03); }
