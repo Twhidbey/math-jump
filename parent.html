@@ -274,8 +274,8 @@
       <p class="muted">${lm && lm.math && GRADE_NAME[lm.math.g] && !(m.gid === lm.math.g && m.auto !== false) ? `Set to ${GRADE_NAME[lm.math.g]}: the game picks it up within a minute and uses it from the next level.` : m.auto === false ? 'The math was picked by hand in the game. Tap a grade to put it back on that grade (the game then moves up by itself).' : 'Tap a grade to change it. The game moves up by itself; facts already learned are kept.'}</p>
       <h3>Extra practice</h3>
       <div class="chips">${['', ...new Set(['Times', 'Times low', 'Times high', ...(m.tracks || []).map(t => t.n)])].map(n => `<button class="chip ${(lm && lm.focus || '') === n ? 'on' : ''}" data-act="focus" data-n="${esc(n)}">${esc(focusName(n))}</button>`).join('')}</div>
-      <p class="muted">${lm && lm.focus ? `Every level leans on ${esc(focusName(lm.focus))} (the first level of each world is all of it), starting with the next level, until you tap Off.` : 'Pick one kind of math to get more of it in every level.'}</p>
-      ${lm && lm.focus && m.focus && m.focus.name === lm.focus ? (m.focus.done ? `<p class="left" style="margin:6px 0"><b>Finished ${esc(focusName(lm.focus))}!</b>${m.focus.now ? ` Still practising: ${esc(m.focus.now)}.` : ''} Tap Off, or pick something else.</p>` : (m.focus.now ? `<p class="muted">Now on: ${esc(m.focus.now)}</p>` : '')) : ''}
+      <p class="muted">${lm && lm.focus ? `Every level leans on ${esc(focusName(lm.focus))} (the first level of each world is all of it), starting with the next level, for 3 days of play, then it turns itself off.${m.focus && m.focus.name === lm.focus && (m.focus.n || 0) === (lm.focusN || 0) && m.focus.day ? ` <b>Day ${Math.min(3, +m.focus.day)} of 3.</b>` : ''}` : `${lm && lm.focusEnd ? `<b>${esc(focusName(lm.focusEnd))} had its 3 days of play and turned itself off.</b> ` : ''}Pick one kind of math to get more of it in every level for 3 days of play.`}</p>
+      ${lm && lm.focus && m.focus && m.focus.name === lm.focus ? (m.focus.done ? `<p class="left" style="margin:6px 0"><b>Finished ${esc(focusName(lm.focus))}!</b>${m.focus.now ? ` Still practising: ${esc(m.focus.now)}.` : ''} It turns itself off after day 3, or tap Off.</p>` : (m.focus.now ? `<p class="muted">Now on: ${esc(m.focus.now)}</p>` : '')) : ''}
       ${m.auto === false || !m.grade ? `<p class="muted"><b>Not working for this player yet:</b> ${!m.grade ? 'no grade is set (in the game: tap the player, then the pencil).' : 'the math level was picked by hand. Tap a grade under Math level above.'}</p>` : ''}
       ${!m.tracks || !m.tracks.length ? (d && d.tracks ? d.tracks.map((t, i) => dt(id, 'trk' + i, `<div><b>${esc(t.n)}</b></div>`, trackBody(id, t, facts))).join('') : '') : ''}
       ${(m.weak || []).length ? `<h3>Still tricky</h3>${chips(m.weak, 'weak', 'weak')}` : ''}
@@ -317,6 +317,8 @@
       });
       const id = card.dataset.kid, lm = { on: false, mins: 30, ...(limits[id] || {}) };
       const put = async v => { limits[id] = v; data.limits = limits; render(); await fetch(url(`/limits/${id}`), { method: 'PUT', body: JSON.stringify(v) }).catch(() => alert("Couldn't save. Check the internet.")); };
+      const kf = ((data.kids[id] || {}).math || {}).focus;   // three days of play are up: switch the chip off (Dec 18 2026)
+      if (lm.focus && kf && kf.over && kf.name === lm.focus && (kf.n || 0) === (lm.focusN || 0)) { const v = { ...lm, focusEnd: lm.focus }; delete v.focus; delete v.focusN; put(v); return; }
       card.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
         const act = b.dataset.act;
         if (act === 'name') { const n = prompt("This player's name (only kept on this phone):", st.names[id] || ''); if (n != null) { st.names[id] = n.trim().slice(0, 20); keep(); render(); } }
@@ -325,7 +327,7 @@
         if (act === 'go') { const v = { ...lm }; delete v.stop; put(v); }
         if (act === 'more') put({ ...lm, more: { day: dayStr(), n: Date.now() } });
         if (act === 'grade' && confirm(`Put ${st.names[id] || 'this player'} on ${GRADE_NAME[b.dataset.n]} math? Facts already learned are kept.`)) put({ ...lm, math: { g: b.dataset.n, n: Date.now() } });   // math level from here (Nov 30 2026)
-        if (act === 'focus') { const v = { ...lm }; if (b.dataset.n) v.focus = b.dataset.n; else delete v.focus; put(v); }   // extra practice of one kind of math (Nov 24 2026)
+        if (act === 'focus') { const v = { ...lm }; delete v.focusEnd; if (b.dataset.n) { v.focus = b.dataset.n; v.focusN = Date.now(); } else { delete v.focus; delete v.focusN; } put(v); }   // extra practice of one kind of math (Nov 24 2026)
         if (act === 'mins') put({ ...lm, on: true, mins: +b.dataset.n });
         if (act === 'extra' || act === 'extra1') { const ex = lm.extra && lm.extra.day === dayStr() ? lm.extra.mins || 0 : 0; put({ ...lm, extra: { day: dayStr(), mins: ex + (act === 'extra1' ? 1 : 15) } }); }   // (+1 min: owner, Nov 24 2026)
         if (act === 'remove' && confirm('Remove this player from the page? Their online backup is deleted too (their own device keeps its save). If they play again on a linked device, they come back.')) {

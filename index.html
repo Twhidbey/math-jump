@@ -702,7 +702,7 @@
   </div>
   <div id="special"></div>
   <div class="worlds" id="worlds"></div>
-  <div class="build">Updated Dec 10, 2026 · Brother's cloak: jump again in the air and Kuro boosts you</div>
+  <div class="build">Updated Dec 18, 2026 · Extra practice turns itself off after 3 days of play</div>
 </div>
 
 <div id="settings" class="overlay hidden">
@@ -3924,6 +3924,18 @@ function behind(sts, tm) {   // the kind furthest behind (not the last one playe
 // One table at a time in that order, then the mixed skill of that half for as long as the pick stays on.
 // High means BOTH numbers are 6 to 9 (owner, Nov 26 2026): one mixed skill of those ten facts.
 const FOCUS_SETS = { 'Times low': 'x2 x5 x10 x3 x4 xmix25', 'Times high': 'xhi' };
+// It turns itself off after three days of play (owner, Dec 18 2026): a day counts when a level is started with the
+// practice on (prog.fxd = { name, n: the pick's time, d: [days] }); the day after the third one it is off, until the
+// parent page picks a chip again (a new `focusN`).
+const FOCUS_DAYS = 3;
+function focusDays() {
+  const lm = prog.limit, name = lm && lm.focus; if (!name) return null;
+  const n = lm.focusN || 0;
+  if (!prog.fxd || prog.fxd.name !== name || prog.fxd.n !== n) prog.fxd = { name, n, d: [] };
+  return prog.fxd;
+}
+function focusOn() { const f = focusDays(); return !f || (f.d.length >= FOCUS_DAYS && !f.d.includes(today())) ? '' : f.name; }
+function focusMark() { const f = focusDays(), d = today(); if (f && f.d.length < FOCUS_DAYS && !f.d.includes(d)) { f.d.push(d); save(); } }
 function focusState(plan, name) {
   if (FOCUS_SETS[name]) {
     const t = { name: 'Times', ids: FOCUS_SETS[name].split(' ') }, x = trackState(t, plan.gi);
@@ -3937,17 +3949,19 @@ function focusState(plan, name) {
 // For the parent page: where the kid is in the extra practice, and whether the set is finished (every table of the low
 // or high half learned; for a whole track: the kid's own grade's part of it).
 function focusReport() {
-  const name = prog.limit && prog.limit.focus, plan = name && prog.auto && trackPlan(); if (!plan) return null;
+  const fd = focusDays(); if (fd && !focusOn()) return { name: fd.name, n: fd.n, day: fd.d.length, over: true };
+  const name = focusOn(), plan = name && prog.auto && trackPlan(); if (!plan) return null;
   const set = FOCUS_SETS[name], x = focusState(plan, name); if (!x) return null;
   const own = plan.sts.find(q => q.t.name === name);
   const done = set ? set.split(' ').every(id => skillProgress(SKILL[id]).ready) : !own || own.done;
   const id = x.t.ids[Math.min(x.f, x.t.ids.length - 1)];
-  return { name, done, now: SKILL[id] ? SKILL[id].name : '' };
+  return { name, done, now: SKILL[id] ? SKILL[id].name : '', n: fd.n, day: fd.d.length };
 }
 function planStage(i, commit) {
   const plan = prog.auto && !prog.pickOnce && trackPlan(); if (!plan) return null;
   const st = STAGES[i], W = WORLDS[st.w], cat = WORLD_HOME[W.key], tm = trackMem(), gname = GRADES[plan.gi].name;
-  const fx = prog.limit && prog.limit.focus ? focusState(plan, prog.limit.focus) : null;   // the parent page's extra practice
+  const fx = focusOn() ? focusState(plan, focusOn()) : null;   // the parent page's extra practice
+  if (commit && fx) focusMark();
   const home = fx || plan.sts.find(x => trackCat(x) === cat), homeOk = home && !home.done && !home.locked;
   const note = fx || homeOk || !KIND_NAME[cat] ? '' : !home ? '' : home.done ? `You passed all your ${KIND_NAME[cat]}! Mixed math here.`
     : `${KIND_NAME[cat]} opens after ${SKILL[TRACK_REQ[home.t.ids[home.f]]].name}.`;
@@ -16500,7 +16514,7 @@ function dojoQuestions() {
   const add = q => { const k = factKey(q); if (!seen.has(k) && out.length < DOJO_N) { seen.add(k); out.push(q); } };
   // (more reps, Nov 25 2026) with the parent page's Extra practice on, the dojo drills that kind: its missed and due
   // facts first, then new ones from the skill the kid is on in that set.
-  const fplan = prog.limit && prog.limit.focus && prog.auto ? trackPlan() : null, fx = fplan ? focusState(fplan, prog.limit.focus) : null;
+  const fplan = focusOn() && prog.auto ? trackPlan() : null, fx = fplan ? focusState(fplan, focusOn()) : null;
   const fsk = fx ? SKILL[fx.t.ids[Math.min(fx.f, fx.t.ids.length - 1)]] : null, fop = fsk && { add: '+', sub: '−', mul: '×', div: '÷' }[fsk.cat];
   const all = Object.values(prog.facts).filter(f => !fop || (f.q && f.q.op === fop));
   shuffle(all.filter(f => f.weak || f.practice)).slice(0, 4).forEach(f => add(f.q));

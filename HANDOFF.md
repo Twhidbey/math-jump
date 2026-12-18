@@ -2,6 +2,10 @@
 
 Everything is in `index.html`. `CLAUDE.md` is the short index of the code notes and records the owner's decisions; the detail per area is in `docs/` (open only the file for the area you are changing); older history is in `docs/HISTORY.md`; `STORY.md` is the story text; `README.md` is for people; `MATH_GOALS.md` holds the math-learning ideas. Work on **`main`** of this repo (`Twhidbey/math-jump`) and push there: pushing IS publishing (GitHub Pages). After every change: update the build stamp (search `class="build"`), commit, push, and tell the owner it's live (bump `?v=` on the link if the phone shows the old one). This repo is public: keep personal details out of the notes.
 
+## Newest (Dec 18 2026): Extra practice turns itself off after 3 days of play
+
+Owner asked; chose "days he played" (days off don't count) and "don't end early when the set is finished". Game: `focusOn`, `focusDays`, `focusMark`, `FOCUS_DAYS`; parent page: `focusN`, `focusEnd`, "Day 2 of 3". Detail in `docs/parent.md`. Checked in the game with a pretend calendar (three played days on, off the day after, a new pick starts again); the parent page's part (chip going back to Off against the real database) is not tested.
+
 ## Newest (Dec 11 2026): Brother's boost
 
 The Brother's cloak now also gives a second jump in the air (Kuro tosses Kai up). See the Home shelf in `docs/badges-gear.md`. Note: a double jump already existed (Legend suit, the `double` power-up); the two stack.
