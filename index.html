@@ -1768,7 +1768,7 @@ const FLAVORS = ['sakura', 'grove', 'frogs', 'vents', 'bubbles', 'shrooms', 'ste
 const TWISTS = ['kite', 'spring', 'koi', 'rocks', 'chase', 'dark', 'gears', 'conveyor', 'lasers', 'ice', 'icicles', 'avalanche', 'walljump', 'ladders', 'sneak', 'drift', 'kelp', 'barrels', 'crumble', 'devil', 'quicksand', null, 'turtles', null];   // (…, the desert's three, then the bonus world: surfing is what makes it different; Turtle Bay is under water: hold on to a turtle)
 // Turtle Bay (island level 2, all under water): its reef fish, and the swoop a sea turtle takes Kai on (x, y at 0..1).
 // Which of the island's own things comes before which gate (level: gate).
-const ISLE_PLAN = [{ 0: 'bowl', 3: 'bounce', 5: 'bowl' }, {}, { 4: 'dune' }];
+const ISLE_PLAN = [{ 0: 'bowl', 1: 'conch', 3: 'bounce', 5: 'bowl' }, {}, { 0: 'conch', 4: 'dune' }];
 // The slide dune: how high its sand is at x px from its foot (up, over the top, down to a dip and a little ramp).
 const DUNE_UP = 10 * 36, DUNE_TOP = 6 * 36, DUNE_LEN = 26 * 36;
 function duneH(x) {
@@ -2673,6 +2673,9 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
   // Aloha Island's own things (ISLE), one or two between the gates; each on plain flat sand of its own.
   function isleChunk(k) {
     const add = o => { L.isle.push(o); return o; };
+    if (k === 'conch') {   // a big conch shell on a driftwood post: bonk it for a gem rush (ISLE.conch)
+      const s = flat(31); add({ k, c0: s, c1: s + 30, x: (s + 4.5) * T, y: GR * T - 3.5 * T, n: 0, t: -1 });
+    }
     if (k === 'bounce') {   // a springy palm leaf on the sand, then three beach umbrellas in a row (ISLE.bounce)
       const s = flat(32), h = [0.5, 2.1, 2.7, 2.1], xs = [3, 9, 15, 21].map(c => (s + c) * T);
       add({ k, c0: s, c1: s + 31, pads: xs.map((x, i) => ({ x, y: GR * T - h[i] * T, w: i ? 100 : 84, i, sq: 0 })) });
@@ -15107,6 +15110,26 @@ ISLE.bounce = {
     }
   },
 };
+// Gem rush shell (one in each land level): bonk the big conch and it sounds; gems pop up along the sand ahead for a few seconds to a
+// quick tune. Run! They blink and fade. No math; the shell rests afterwards.
+const RUSH_N = 24, RUSH_T = 430;
+ISLE.conch = {
+  tick(o, p) {
+    if (o.t < 0) { if (overlap(p, { x: o.x - 36, y: o.y - 24, w: 72, h: 52 })) { if (p.vy < 0) p.vy = 1;   // (any touch counts)
+      o.t = 0; shake(6, 3); [196, 294, 392].forEach((f, i) => tone(f, 0.7 - i * 0.12, 'sawtooth', 0.025, f * 1.02, i * 0.12)); burst(o.x, o.y, '#ffd9e0', 12, 3); } return; }
+    if (o.t > RUSH_T + 200) return; o.t++;
+    if (o.n < RUSH_N && o.t > 14 && o.t % 5 === 0) { const i = o.n++, x = o.x + 2.6 * T + i * 38; L.coins.push({ x, y: GR * T - 24 - Math.abs(Math.sin(i * 0.52)) * 50, v: i % 8 === 7 ? 5 : 1, taken: false, ttl: RUSH_T, rush: true }); burst(x, GR * T - 6, '#fbe9bb', 3, 1.5); }
+    if (o.t < RUSH_T && o.t % 9 === 0) { const m = [523, 659, 784, 659, 880, 784, 659, 587]; tone(m[(o.t / 9) % 8], 0.09, 'square', 0.014); }
+    for (const c of L.coins) if (c.rush && !c.taken && --c.ttl <= 0) c.gone = true; if (o.t % 20 === 0) L.coins = L.coins.filter(c => !c.gone);
+  },
+  back(o) {
+    const b = GR * T, x = Math.round(o.x), sh = o.t >= 0 && o.t < 40 ? Math.round(Math.sin(o.t * 0.9) * (40 - o.t) * 0.12) : 0, y = Math.round(o.y + Math.sin(tick * 0.05) * (o.t < 0 ? 2 : 0));
+    ctx.fillStyle = '#5a3f22'; ctx.fillRect(x - 38, o.y + 22, 9, b - o.y - 22); ctx.fillRect(x + 29, o.y + 22, 9, b - o.y - 22); ctx.fillStyle = '#8a6236'; ctx.fillRect(x - 44, o.y + 18, 88, 8); ctx.fillStyle = '#a87c48'; ctx.fillRect(x - 44, o.y + 18, 88, 3);
+    if (o.t < 0) glowAt(x, y, 46, `rgba(255,236,170,${0.4 + 0.2 * Math.sin(tick * 0.08)})`); ctx.globalAlpha = o.t > RUSH_T ? 0.65 : 1;
+    seaPix(['....x..........', '...xxd..xx.....', '..xxxdxxxxx....', '.xxdxxxxdxxxx..', 'xxxdxxxxdxxppp.', '.xxdxxxxdxpppqp', '..xxdxxxxxpqqqp', '....dxxxxppqqp.', '......dxxppqp..', '........xpp....'], x - 30 + sh, y - 22, 4, { x: '#ffd0a8', d: '#e29a78', p: '#ff9fb0', q: '#e8607a' });
+    ctx.globalAlpha = 1; if (o.t >= 0 && o.t < 60) for (let i = 0; i < 3; i++) { const r = ((o.t + i * 12) % 36) * 1.6 + 14; ctx.strokeStyle = `rgba(255,255,255,${0.7 - r / 100})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x + 34, y + 4, r, -0.8, 0.8); ctx.stroke(); }   // the sound
+  },
+};
 // ---- end of the island's things
 // No Jetpack flying over the crossings that are crossed with math: stepping stones, number bridges, swings and the ski lift.
 function noFlyHere(p) {
@@ -15804,7 +15827,7 @@ function render() {
     glowAt(c.x, c.y, 60, 'rgba(255,170,40,.6)');
     if (tick % 2 === 0) G.parts.push({ k: 'bit', x: c.x + (Math.random() - 0.5) * 26, y: c.y + 10, vx: (Math.random() - 0.5) * 0.6, vy: -1.6 - Math.random() * 1.2, life: 30, col: ['#ff6a00', '#ffb300', '#ffd23f', '#ff3d00'][R(0, 3)], s: 7 });
   }
-  for (const c of L.coins) if ((!c.taken || (c.fly && c.fly.t > 0)) && c.x > cam - 20 && c.x < cam + VW + 20) drawGem(c.x, c.y + Math.sin(tick * 0.08 + c.x) * 3, c.v, tick * 0.08 + c.x);
+  for (const c of L.coins) if ((!c.taken || (c.fly && c.fly.t > 0)) && !(c.ttl < 110 && Math.floor(c.ttl / 5) % 2) && c.x > cam - 20 && c.x < cam + VW + 20) drawGem(c.x, c.y + Math.sin(tick * 0.08 + c.x) * 3, c.v, tick * 0.08 + c.x);
   if (L.gift) drawPresent();
   drawPage(); drawStory();
   for (const e of L.enemies) { if (e.forgiven) { ctx.globalAlpha = Math.min(1, e.forgiven / 40); drawEnemy(e); ctx.globalAlpha = 1; heart(e.x + e.w / 2, e.y - 14 - (100 - e.forgiven) * 0.2, 8, '#ff5a8a'); } else drawEnemy(e); }
