@@ -26,14 +26,15 @@ One background `bgIsland` (sea, a green mountain far off, palms) at a different 
 
 `surfChunk` in `buildLevel` (Palm Beach and Sunset Surf; Turtle Bay has none): two rides a level (gates 2 and `n - 2`), `SURF_LEN` 54 tiles, three questions each (`SURF_ASK`). It runs on the raft's rails: an `L.rafts` entry with `surf: true`, state in `G.raft`, `raftTarget` / `raftPick` (buttons, keys, tapping the tiles), so everything that waits for the raft waits for this. `surfTick` phases: `board` (Kai hops on by himself), `ride`, `ask`, `slip`, `off`.
 - The wave (`surfY`: a hump under the board, height `g.amp`) carries him while he thinks, slower and slower; after about 10 s he holds his place on the rolling wave. No timer.
-- **Each level has its own surf** (`SURF_FEEL`, `rf.feel` = the level's k): Palm Beach small gentle waves (24 px, 58 after a right answer, slower), Sunset Surf the big one (72 px, 156 after a right answer, faster), and there a right answer curls the crest right over both brothers (`surfTube`: back wall behind them in `drawSurf`, the lip after `drawPlayer`). Same questions and answers.
+- **One sea** (owner, Dec 28 2026: "the wave looked patched on ... more continuous ... lower"): along a ride the background is open water too (`surfSpans` in `bgIsland`: no beach, no palms, faded in from both shores), and everything from the horizon to the bottom of the screen takes its colour from one tall gradient (`openSea`). A wave is only the surface rising: light on its shoulder, soft shade behind, one foam line along the whole surface. Crests stay below the horizon. The swell grows from flat water and flattens as he comes in.
+- **Each level has its own surf** (`SURF_FEEL`, `rf.feel` = the level's k): Palm Beach small and gentle (16 px, 36 after a right answer), Sunset Surf the bigger one (42 px, 84), and there the crest behind them folds over after a right answer (`waveCurl`: the same water, no pasted tube). Same questions and answers.
 - Right (`surfRight`): the wave swells, he shoots ahead near its top along four gems. All three right: a flip onto the sand, 2 more gems.
 - Miss (`surfSlip`): the right answer shows (tile turns green, `missPicture`), he slips into chest-deep water, climbs back on, goes on to the next question. Never a heart.
 - Kuro surfs one board behind (`drawSurf`). After a ride is done, going back over it is free (no questions).
 
 ## Levels
 
-18-22 problems a level (wide screen / phone, where Easy mode is on): Palm Beach 21 / 20 (6 gates, 4 or 3 stepping stones, seal + fish, 6 on the surfboard, 2 bowling, 2 ? boxes), Turtle Bay 21 / 20 (7 gates, 4 or 3 counting bubbles, turtle + leaf, 3 in the dolphin race, 3 clams, 3 ? boxes), Sunset Surf 20 / 19 (7 gates, 4 or 3 stones, goose + berries, 6 surf, 2 ? boxes). Older kids: one gate is a pattern wall. Palms to brush past (a coconut drops, a gem); Sunset Surf `blowholes`.
+18-21 problems a level (wide screen / phone, where Easy mode is on): Palm Beach 21 / 20 (6 gates, 4 or 3 stepping stones, seal + fish, 6 on the surfboard, 2 bowling, 2 ? boxes), Turtle Bay 21 / 19 (7 gates, 4 or 3 counting bubbles, turtle + leaf, 3 in the dolphin race, 3 clams, 3 or 2 ? boxes), Sunset Surf 19-20 / 18-19 (7 gates, 4 or 3 stones, goose + berries, 6 surf, 1-2 ? boxes). Older kids: one gate is a pattern wall. Palms to brush past (a coconut drops, a gem); Sunset Surf `blowholes`.
 
 ## The island's own things (`ISLE`, owner, Dec 28 2026: "make levels more fun ... think other games like mario")
 
@@ -42,7 +43,7 @@ One background `bgIsland` (sea, a green mountain far off, palms) at a different 
 With math:
 - **Dolphin race** (`race`, Turtle Bay, instead of the current tunnel): Kai glides along beside a dolphin; right = he grabs its fin and shoots through a ring of gems; a miss = the dolphin swims a circle round him, then they go on. Three questions.
 - **Coconut bowling** (`bowl`, Palm Beach, two spots, one question each): bonk (or pick) the right coconut on the log: it rolls and knocks over the driftwood pins (5 gems). Wrong: it thuds down, the right one lights up. May be passed by.
-- **Outrun the wave** (Sunset Surf's last ride, `rf.chase`, `SURF_CHASE`, `drawChaseWave`): a great breaking wave behind them (`g.gap`); right = well ahead, a miss = it catches Kai and tumbles him into the shallows (no heart). It keeps its distance while he thinks: no clock. (The curl over their heads, `surfTube`, is on Sunset Surf's first ride.)
+- **Outrun the wave** (Sunset Surf's last ride, `rf.chase`, `SURF_CHASE`, `drawChaseWave`): a great breaking wave behind them (`g.gap`); right = well ahead, a miss = it catches Kai and tumbles him into the shallows (no heart). It keeps its distance while he thinks: no clock. (Sunset Surf's first ride has only the small curl, `surfTube`.)
 - **Sandcastle** (`castle`): by the hut, a piece for every two right answers, rising as Kai comes near; no misses = a golden flag and a crab. Turtle Bay: a coral garden (a coral per right answer; no misses = a baby turtle).
 
 Just play:
