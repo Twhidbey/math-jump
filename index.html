@@ -1768,7 +1768,14 @@ const FLAVORS = ['sakura', 'grove', 'frogs', 'vents', 'bubbles', 'shrooms', 'ste
 const TWISTS = ['kite', 'spring', 'koi', 'rocks', 'chase', 'dark', 'gears', 'conveyor', 'lasers', 'ice', 'icicles', 'avalanche', 'walljump', 'ladders', 'sneak', 'drift', 'kelp', 'barrels', 'crumble', 'devil', 'quicksand', null, 'turtles', null];   // (…, the desert's three, then the bonus world: surfing is what makes it different; Turtle Bay is under water: hold on to a turtle)
 // Turtle Bay (island level 2, all under water): its reef fish, and the swoop a sea turtle takes Kai on (x, y at 0..1).
 // Which of the island's own things comes before which gate (level: gate).
-const ISLE_PLAN = [{ 0: 'bowl', 5: 'bowl' }, {}, {}];
+const ISLE_PLAN = [{ 0: 'bowl', 5: 'bowl' }, {}, { 4: 'dune' }];
+// The slide dune: how high its sand is at x px from its foot (up, over the top, down to a dip and a little ramp).
+const DUNE_UP = 10 * 36, DUNE_TOP = 6 * 36, DUNE_LEN = 26 * 36;
+function duneH(x) {
+  const ez = v => v * v * (3 - 2 * v); if (x < 0 || x > DUNE_LEN) return 0;
+  if (x < DUNE_UP) return DUNE_TOP * ez(x / DUNE_UP);
+  const u = (x - DUNE_UP) / (DUNE_LEN - DUNE_UP); return u < 0.86 ? 8 + (DUNE_TOP - 8) * (1 - ez(u / 0.86)) : 8 + 30 * ez((u - 0.86) / 0.14);
+}
 const ISLE_LOG = 3.5 * 36;   // how high the bowling log lies over the sand (px)
 const BAY_TOP = 3, BAY_BANK = [4, 5, 7, 9, 11];   // the surface's row (never moves), and the rows of the steep sand bank under each beach
 const BAY_FISH = ['tang', 'butter', 'idol', 'humu', 'parrot'];
@@ -2666,6 +2673,11 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
   // Aloha Island's own things (ISLE), one or two between the gates; each on plain flat sand of its own.
   function isleChunk(k) {
     const add = o => { L.isle.push(o); return o; };
+    if (k === 'dune') {   // a long dune: run up, slide down past gems, fly off the little ramp (ISLE.dune)
+      const s = flat(42), o = add({ k, c0: s, c1: s + 41, x: (s + 3) * T });
+      for (let i = 0; i < 11; i++) { const x = o.x + DUNE_UP + 40 + i * 38; L.coins.push({ x, y: GR * T - duneH(x - o.x) - 26, v: 1, taken: false, one: true }); }
+      for (let i = 0; i < 7; i++) { const u = (i + 1) / 8; L.coins.push({ x: o.x + DUNE_LEN + u * 330, y: GR * T - 60 - Math.sin(u * Math.PI) * 88, v: i === 3 ? 5 : 1, taken: false, one: true }); }
+    }
     if (k === 'bowl') {   // coconut bowling: three coconuts on a high log, driftwood pins further along
       const s = flat(24), q = L.gen();
       add({ k, c0: s, c1: s + 23, q, x: (s + 7.5) * T, pins: (s + 18) * T, st: 'ask', t: 0, nuts: choices(q, 3).map((val, j) => ({ val, x: (s + 5.5 + j * 2) * T, y: GR * T - ISLE_LOG - 14, vx: 0, vy: 0, a: 0, st: 'log' })) });
@@ -15026,6 +15038,37 @@ ISLE.castle = {
     }
   },
 };
+// The sand dune slide (after a gate, a treat): Kai runs up the back, sits down and shoots down the long side through a trail of gems,
+// then flies off the ramp over an arc of more. Kuro slides after him. No math, nothing to fail: anywhere on the slope slides.
+const DUNE_SIT = { r: -24, y: 0, arm: [-150, 12], arm2: [150, 11], leg: [24, 12] }, DUNE_FLY = { r: 14, y: 0, arm: [-70, 14], arm2: [-120, 13], leg: [70, 10] };
+ISLE.dune = {
+  move(o, p) {
+    const x = p.x + p.w / 2 - o.x, h = duneH(x); if (h <= 0 || p.y + p.h < GR * T - h - 5 || p.vy < 0) return;
+    p.y = GR * T - h - p.h; p.vy = 0; p.onGround = true;
+    if (x > DUNE_UP + 6) { G.isle = { o, ph: 'slide', v: Math.max(2.5, p.vx), t: 0 }; tone(500, 0.9, 'sine', 0.035, 200); }
+  },
+  ride(p) {
+    const g = G.isle, o = g.o; g.t++; p.face = 1; p.inv = Math.max(p.inv, 0); keys.jumpPressed = false; p.jbuf = 0;
+    if (g.ph === 'slide') {
+      const x = p.x + p.w / 2 - o.x, dh = duneH(x) - duneH(x + 6); g.v = clamp(g.v + dh * 0.05 + 0.03, 3, 9.5); p.x += g.v; const nx = p.x + p.w / 2 - o.x;
+      p.y = GR * T - duneH(Math.min(nx, DUNE_LEN)) - p.h; p.onGround = true; p.vx = p.vy = 0;
+      if (g.t % 2 === 0) G.parts.push({ k: 'bit', x: p.x, y: p.y + p.h - 3, vx: -1.5, vy: -1.5 - Math.random() * 2, life: 24, col: Math.random() < 0.5 ? '#fbe9bb' : '#d6ad6a', s: 4 });
+      if (nx >= DUNE_LEN) { g.ph = 'fly'; g.vy = -10.4; g.v = 8.2; sfx.jump(); p.onGround = false; }
+    } else {
+      p.x += g.v; p.y += g.vy; g.vy += 0.55; p.onGround = false;
+      if (p.y + p.h >= GR * T) { p.y = GR * T - p.h; p.onGround = true; p.squash = 8; p.vx = 4.6; p.vy = 0; G.isle = null; burst(p.x + p.w / 2, GR * T, '#fbe9bb', 12, 3); sfx.bump(); }
+    }
+    isleGems(p, 30); return true;
+  },
+  back(o) {
+    const x0 = Math.max(o.x, Math.floor((cam - 12) / 6) * 6), x1 = Math.min(o.x + DUNE_LEN, cam + VW + 12), b = GR * T, late = L.def.k === 2, C = late ? ['#f6cf94', '#e3a868', '#c98a50'] : ['#fbe9bb', '#eccb8c', '#d6ad6a'];
+    for (let x = x0; x < x1; x += 6) {
+      const h = Math.round(duneH(x + 3 - o.x) / 3) * 3; if (h < 3) continue; ctx.fillStyle = x - o.x > DUNE_UP ? C[1] : C[2]; ctx.fillRect(x, b - h, 6, h + 2); ctx.fillStyle = C[0]; ctx.fillRect(x, b - h, 6, 6);
+      ctx.fillStyle = x - o.x > DUNE_UP ? C[2] : C[1]; for (let y = 22; y < h - 4; y += 26) if (Math.sin(x * 0.03 + y) > 0.1) ctx.fillRect(x, b - h + y + Math.round(Math.sin(x * 0.05 + y * 2) * 3), 6, 3);   // wind ripples
+    }
+    for (const [dx, k] of [[60, 1], [110, 0], [170, 1]]) { const x = o.x + dx, y = b - duneH(dx); ctx.fillStyle = '#5f9a5a'; for (let i = -2; i <= 2; i++) ctx.fillRect(x + i * 4 + Math.round(Math.sin(tick * 0.04 + i + dx) * 2), y - 12 - (2 - Math.abs(i)) * 5 * (k ? 1 : 0.7), 3, 16); }   // beach grass
+  },
+};
 // ---- end of the island's things
 // No Jetpack flying over the crossings that are crossed with math: stepping stones, number bridges, swings and the ski lift.
 function noFlyHere(p) {
@@ -15136,6 +15179,7 @@ function mixPose(a, b, e) {
 function kaiPose() {
   if (!G) return null;
   if (G.victory && G.victory.mv) return victoryPose(G.victory);
+  if (G.isle && G.isle.o.k === 'dune') return G.isle.ph === 'fly' ? DUNE_FLY : DUNE_SIT;
   if (G.kneel && L.xs) return KNEEL_POSE;   // The Star Road: at the manger
   if (G.bossIn) return TRAIN_READY;   // in guard while the boss makes its entrance
   if (G.moveT > 0) {
