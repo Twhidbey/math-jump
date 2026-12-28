@@ -704,7 +704,7 @@
   </div>
   <div id="special"></div>
   <div class="worlds" id="worlds"></div>
-  <div class="build">TRY-OUT COPY · Aloha Island · Turtle Bay under water, time of day, big wave</div>
+  <div class="build">TRY-OUT COPY · Aloha Island · steady water, coral blocks</div>
 </div>
 
 <div id="settings" class="overlay hidden">
@@ -1767,6 +1767,7 @@ const friendOf = def => (def.boss ? null : FRIENDS.find(f => f.w === def.w && f.
 const FLAVORS = ['sakura', 'grove', 'frogs', 'vents', 'bubbles', 'shrooms', 'steam', 'boxes', 'lab', 'snowmen', 'chimes', 'wind', 'lanterns', 'owls', 'bats', 'anemones', 'otters', 'glowjelly', 'arches', 'cactus', 'sunbeams', 'palms', null, 'blowholes'];   // addFlavor (the last three: the sea)
 const TWISTS = ['kite', 'spring', 'koi', 'rocks', 'chase', 'dark', 'gears', 'conveyor', 'lasers', 'ice', 'icicles', 'avalanche', 'walljump', 'ladders', 'sneak', 'drift', 'kelp', 'barrels', 'crumble', 'devil', 'quicksand', null, 'turtles', null];   // (…, the desert's three, then the bonus world: surfing is what makes it different; Turtle Bay is under water: hold on to a turtle)
 // Turtle Bay (island level 2, all under water): its reef fish, and the swoop a sea turtle takes Kai on (x, y at 0..1).
+const BAY_TOP = 3, BAY_BANK = [4, 5, 7, 9, 11];   // the surface's row (never moves), and the rows of the steep sand bank under each beach
 const BAY_FISH = ['tang', 'butter', 'idol', 'humu', 'parrot'];
 const honuPath = (t, u) => [t.x + u * 11 * T, t.y + Math.sin(u * Math.PI) * 3.6 * T];
 // ---------------------------------------------------------------- level builders
@@ -2483,10 +2484,10 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
       : easy ? ['trail', 'raft', 'reef', 'boxes', 'vent'] : ['trail', 'raft', 'arch', 'reef', 'boxes', 'pillar', 'vent'];
     const calm = Math.floor(def.n / 2);
     flat(10);
-    if (bay) {   // a little beach to wade in from: sand at the water's height, then a slope down; an easy swim while the water closes over him (bayTop)
-      flat(20); L.bayX0 = 8 * T;
-      for (let c = 0; c < 15; c++) for (let r = c < 8 ? WS : WS + c - 7; r < GR; r++) map[r][c] = '#';
-      for (let i = 0; i < 4; i++) coin(18 + i * 2, WS + 1 + (i % 2) * 2);
+    if (bay) {   // the beach: a tall bank of sand whose top is at the water's surface (L.bayY), dropping steeply to the sea floor
+      flat(14); L.bayY = BAY_TOP * T; L.bayX0 = 6 * T;
+      for (let c = 0; c < 11; c++) for (let r = c < 6 ? BAY_TOP : BAY_BANK[c - 6]; r < GR; r++) map[r][c] = '#';
+      for (let i = 0; i < 4; i++) coin(13 + i * 2, WS + 1 + (i % 2) * 2);
     }
     for (let i = 0; i < def.n; i++) {
       const n = ri(rng, 1, 2);
@@ -2528,7 +2529,7 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
       if (L.twist && (i % 2 === 1 || (bay && i === 0)) && i !== calm && i !== def.n - 3) seaTwistChunk();
       // The gate: a reef wall from the sea floor up out of the water, with three doors (one answer each) at different depths.
       const s = flat(11), q = L.gen();   // a short run-up: the question shows close to its wall
-      for (let r = L.abyss || bay ? 0 : 2; r < GR; r++) { map[r][s + 8] = 'G'; map[r][s + 9] = 'G'; }   // deep sea: up to the top, no way over
+      for (let r = L.abyss ? 0 : 2; r < GR; r++) { map[r][s + 8] = 'G'; map[r][s + 9] = 'G'; }   // deep sea: up to the top, no way over
       const st = { s, q, sea: true, answers: [0, 1, 2].map(() => ({ c: s + 8, r: WS + 1, val: 0, state: 'idle', shake: 0, cells: [] })), gate: [s + 8, s + 9], solved: false, opening: null, openT: 0, need: 1, got: 0 };
       seaDoors(st, map); L.stations.push(st);
     }
@@ -2538,22 +2539,24 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
     { let k = 0; L.coins = L.coins.filter(c => c.v >= 10 || k++ % 2 === 0); }
     // The finale: the sand slopes up out of the water to a beach with the scroll and a little beach hut.
     // Deep sea: the scroll waits on an old anchor on the sea floor, by a little diving bell with lit windows.
-    if (bay) flat(14);   // an easy swim while the water gets shallow again
+    if (bay) flat(6);
     const s = flat(26);
     if (L.abyss) { L.flagC = s + 12; L.castleC = s + 17; L.goalB = GR * T; }
-    else {
+    else if (bay) {   // and the sand climbs back up to a beach at the surface
+      for (let c = s + 2; c < L.w; c++) for (let r = c < s + 7 ? BAY_BANK[s + 6 - c] : BAY_TOP; r < GR; r++) map[r][c] = '#';
+      L.bayX1 = (s + 7) * T; L.flagC = s + 12; L.castleC = s + 15; L.goalB = L.bayY;
+    } else {
       for (let i = 0; i < 8; i++) for (let r = Math.max(WS, GR - 1 - i); r < GR; r++) map[r][s + 2 + i] = '#';
       for (let c = s + 10; c < L.w; c++) for (let r = WS; r < GR; r++) map[r][c] = '#';
       L.flagC = s + 15; L.castleC = s + 19; L.goalB = WS * T;
-      if (bay) L.bayX1 = (s + 9) * T;
-      else if (def.k === 1) L.suit = { c: s + 12, got: false };   // Kelp Forest: a diving suit waits on the beach for the deep sea
+      if (def.k === 1) L.suit = { c: s + 12, got: false };   // Kelp Forest: a diving suit waits on the beach for the deep sea
     }
     if (L.lfish) L.lfish = L.lfish.filter(f => f.c < s && !(L.ship && f.c >= L.ship.c - 1 && f.c <= L.ship.c + L.ship.w));
     // Scenery on the sea floor (not solid, drawn behind the blocks): coral gardens in the Coral Reef, a forest of kelp
     // in the Kelp Forest. Only on open floor, away from the gates.
     const openFloor = c => map[GR - 1][c] === '.' && map[GR - 2][c] === '.' && !L.stations.some(st => c >= st.gate[0] - 1 && c <= st.gate[1] + 1) && !(L.ship && c >= L.ship.c - 1 && c <= L.ship.c + L.ship.w);
     L.garden = [];
-    if (def.k === 0 || bay) for (let c = bay ? 18 : 6; c < s; c += ri(rng, 6, 10)) {   // a patch every few tiles: 2–4 pieces, spaced out, each its own size
+    if (def.k === 0 || bay) for (let c = bay ? 13 : 6; c < s; c += ri(rng, 6, 10)) {   // a patch every few tiles: 2–4 pieces, spaced out, each its own size
       if (!openFloor(c) || !openFloor(c + 1) || !openFloor(c + 2) || !openFloor(c + 3)) continue;
       const n = ri(rng, 2, 4); let x = c * T;
       for (let j = 0; j < n; j++) {
@@ -2568,7 +2571,7 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
       L.decor = [];   // (no beach bushes under water)
       const busy = c => L.stations.some(st => c >= st.s + 3 && c <= st.gate[1] + 2) || L.squads.some(q => c >= q.s && c <= q.s + 11) || L.currents.some(u => c >= u.c0 - 2 && c <= u.c0 + 16) || L.counts.some(u => c * T >= u.xs[0] - 2 * T && c * T <= u.xs[u.n - 1] + 2 * T) || L.clams.some(u => Math.abs(c * T - u.x) < 5 * T);
       L.life = L.life.filter(f => !busy(f.x / T));
-      let k = 0; for (let c = 19; c < s; c += ri(rng, 4, 7)) if (!busy(c)) L.life.push({ kind: ['tang', 'butter', 'idol', 'tang', 'humu', 'parrot'][k++ % 6], n: k % 2 ? ri(rng, 5, 8) : ri(rng, 2, 3), x: c * T, y: (WS + 0.5 + rng() * 6) * T, ph: rng() * 6 });
+      let k = 0; for (let c = 15; c < s - 1; c += ri(rng, 4, 7)) if (!busy(c)) L.life.push({ kind: ['tang', 'butter', 'idol', 'tang', 'humu', 'parrot'][k++ % 6], n: k % 2 ? ri(rng, 5, 8) : ri(rng, 2, 3), x: c * T, y: (WS + 0.5 + rng() * 6) * T, ph: rng() * 6 });
       for (const f of L.life) if (f.kind === 'humu' || f.kind === 'parrot') f.n = Math.min(f.n, 2);
     }
     addFlavor(L);
@@ -6053,14 +6056,15 @@ function swingCatch(p) {
 // ---------------------------------------------------------------- swimming (the sea world)
 // In the water Kai floats up to the surface by himself (half out of the water). Hold down (▼, S) to dive, up (▲, W)
 // to swim up faster; jump at the surface leaps out. He can't leap over rafts or reef walls: under them is the way.
-const waterTop = () => (L.bay ? Math.min(L.water, bayTop() + 30) : L.water);   // (Turtle Bay: the surface is far over his head)
+const waterTop = () => (L.bay ? L.bayY : L.water);   // (Turtle Bay: the surface is over his swimming depth)
+const bayShore = p => p.x < L.bayX0 + 9 * T || p.x > L.bayX1 - 9 * T;   // by one of its two beaches: there he can come up to the surface and climb out
 const inWater = p => !!L.water && p.y + p.h * 0.5 > waterTop() - 8 && p.vy > -6;
 function swimY(p) {
   const depth = p.y + p.h * 0.5 - L.water;   // 0 = floating at the surface
   p.coyote = 0;
-  const under = L.bay && bayTop() < L.water - 40;   // Turtle Bay, away from the beaches: he can swim up over L.water too
+  const under = L.bay && !bayShore(p);
   if ((L.abyss || under) && p.jbuf > 0) p.jbuf = 0;   // deep sea: no surface to leap out of (▲ just swims up)
-  if (p.jbuf > 0 && depth < 14) {   // leap out of the water (by the rocky island: a big dolphin leap with a flip)
+  if (p.jbuf > 0 && depth < (L.bay ? L.bayY + 34 - L.water : 14)) {   // leap out of the water (by the rocky island: a big dolphin leap with a flip)
     const lp = (L.leaps || []).find(l => p.x + p.w > (l.c - 4) * T && p.x < (l.c + 3) * T);
     const dol = hasFriend('dolphin');
     if (lp) { p.vy = dol ? -13.2 : -11.5; p.flipT = 40; if (lp.seal === 'sit') { lp.seal = 'dive'; lp.st = 0; } burst(p.x + p.w / 2, L.water, '#e8f8ff', 14, 4); floatText(p.x + p.w / 2, p.y - 20, 'Splash!', '#9be7ff', 24); }
@@ -6069,8 +6073,8 @@ function swimY(p) {
   }
   if (keys.downPressed) { keys.downPressed = false; p.vy = Math.max(p.vy, 0) + 4.4; }   // a tap of ▼ is a kick down (about a tile and a half)
   if (keys.down) p.vy = Math.min(p.vy + 0.45, 3.8);
-  else if (keys.jump && (depth > 14 || (under && p.y + p.h * 0.5 > bayTop() + 124))) p.vy = Math.max(p.vy - 0.45, -4.2);
-  else if (under && depth < -3) p.vy = keys.jump ? p.vy * 0.8 : Math.min(p.vy + 0.1, 1.4);   // sinks slowly back to his swimming depth
+  else if (keys.jump && (depth > 14 || (L.bay && p.y + p.h * 0.5 > L.bayY + (under ? 44 : 6)))) p.vy = Math.max(p.vy - 0.45, -4.2);
+  else if (L.bay && depth < -3) p.vy = keys.jump ? p.vy * 0.8 : Math.min(p.vy + 0.1, 1.4);   // sinks slowly back to his swimming depth
   else if (depth > 3) p.vy = Math.max(p.vy - 0.1, -1.4);   // drifts gently back up (slow, so Kai has time to get under things)
   else if (depth < -3) p.vy = Math.min(p.vy + 0.35, 3);
   else p.vy *= 0.8;
@@ -6083,6 +6087,10 @@ function swimY(p) {
 // picked with the buttons or keys, and the right one swims Kai through.
 function seaWall(p, wet) {
   if (L.abyss) return;   // the deep sea has no beach to hop onto
+  if (L.bay) {   // up along the steep sand, then a hop out onto the beach
+    if (wet && (keys.left || keys.right) && bayShore(p)) p.vy = p.y + p.h * 0.5 > L.bayY + 26 ? Math.min(p.vy, -4.2) : -8.6;
+    return;
+  }
   const c = Math.floor((p.face > 0 ? p.x + p.w + 2 : p.x - 2) / T);
   if (wet && (keys.left || keys.right) && p.y + p.h * 0.5 - L.water < 30 && !solid(c, SEA_TOP - 1) && !solid(c, SEA_TOP - 2)) p.vy = -8.6;
 }
@@ -6429,8 +6437,8 @@ function gameOver() {
   ]), 900);
 }
 function continueLevel() {
-  G.hearts = G.maxHearts; G.streak = 0; G.power = null; G.dash = 0; G.cross = null; G.mbox = null; G.tip = null; G.wrongRun = 0;
-  P.x = G.checkpoint; P.y = L.bay && P.x < L.bayX0 ? L.water - P.h : L.water ? L.water : GR * T - P.h; P.vx = P.vy = 0; P.inv = 120;   // (in the sea: back at swimming depth)
+  G.hearts = G.maxHearts; G.streak = 0; G.power = null; G.dash = 0; G.cross = null; G.mbox = null; G.tip = null; G.wrongRun = 0; G.hold = null;
+  P.x = G.checkpoint; P.y = L.bay && P.x < L.bayX0 ? L.bayY - P.h : L.water ? L.water : GR * T - P.h; P.vx = P.vy = 0; P.inv = 120;   // (in the sea: back at swimming depth)
   if (team && team.twin) team.twin.balls = [];
   const st = STAGES[G.idx]; playMusic(L.world.key, st.boss ? 3 : st.k); begin();
 }
@@ -8856,7 +8864,7 @@ function updateAmbient() {
   for (const p of ambient) { p.a += 0.05; p.x += p.vx + Math.sin(p.a) * 0.4; p.y += p.vy; }
   for (let i = ambient.length - 1; i >= 0; i--) {
     const p = ambient[i];
-    if (p.y > VH + 20 || p.y < -20 || p.x < -20 || (p.k === 'petal') !== (k === 'japan') || (p.k === 'flake') !== (k === 'snow') || (p.k === 'bubble') !== (k === 'sea') || (p.k === 'bubble' && p.y < (L.abyss ? -10 : L.bay ? bayTop() + 4 : SEA_TOP * T + 4))) ambient.splice(i, 1);
+    if (p.y > VH + 20 || p.y < -20 || p.x < -20 || (p.k === 'petal') !== (k === 'japan') || (p.k === 'flake') !== (k === 'snow') || (p.k === 'bubble') !== (k === 'sea') || (p.k === 'bubble' && p.y < (L.abyss ? -10 : L.bay ? L.bayY + 4 : SEA_TOP * T + 4))) ambient.splice(i, 1);
   }
   if (L.xm) xmasAmbient();
 }
@@ -11677,7 +11685,7 @@ function drawSeaDoors() {
       hudText('0', x - 20, L.water + 10, 16, '#ffffff', 'center'); hudText('1', x - 20, GR * T - 10, 16, '#ffffff', 'center');
     }
     for (const [j, a] of st.answers.entries()) {
-      if (a.state === 'right') continue;
+      if (a.state === 'right' || (L.bay && a.state === 'done')) continue;
       const x = a.c * T + (a.shake ? Math.sin(a.shake * 1.6) * 4 : 0), y = a.r * T;
       if (on && a.state === 'idle') { ctx.strokeStyle = `rgba(255,255,255,${0.45 + 0.4 * Math.sin(tick * 0.15)})`; ctx.lineWidth = 3; ctx.strokeRect(x - 2, y - 2, 2 * T + 4, 2 * T + 4); }
       ctx.fillStyle = a.state === 'idle' ? '#2a1a00' : '#ffffff'; ctx.font = '30px "Lilita One", "Trebuchet MS", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -12506,12 +12514,7 @@ function drawGateTile(k, x, y, r, c) {
     ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillRect(x + 6, y + 6, 4, 14); ctx.fillRect(x + 12, y + 6, 10, 3);
     return true;
   }
-  if (k === 'bay') {   // Turtle Bay: a wall of black lava rock with bits of coral on it
-    ctx.fillStyle = '#34363f'; ctx.fillRect(x, y, T, T); ctx.fillStyle = '#4a4d58'; ctx.fillRect(x + 2, y + 2, T - 4, T - 4);
-    ctx.fillStyle = '#5f6370'; const h = (c * 31 + r * 17) % 9; ctx.fillRect(x + 5 + h, y + 6, 8, 4); ctx.fillRect(x + 20 - h, y + 22, 6, 4);
-    if ((c + r * 3) % 4 === 1) { ctx.fillStyle = ['#ff8fa8', '#ffb95a', '#c79aff'][r % 3]; ctx.fillRect(x + 6 + h, y + 24, 6, 6); ctx.fillRect(x + 12 + h, y + 20, 5, 5); }
-    return true;
-  }
+  if (k === 'bay') { bayCoral(x, y, r, c, !(L.map[r - 1] && 'GA'.includes(L.map[r - 1][c])) && r === 2); return true; }   // Turtle Bay: a wall of coral reef blocks
   if (k === 'sea') {   // a pink coral reef wall
     ctx.fillStyle = '#8a3a52'; ctx.fillRect(x, y, T, T); ctx.fillStyle = '#c85a76'; ctx.fillRect(x + 2, y + 2, T - 4, T - 4);
     ctx.fillStyle = '#e88aa0'; const h = (c * 31 + r * 17) % 7; ctx.fillRect(x + 6 + h, y + 6, 5, 5); ctx.fillRect(x + 20 - h, y + 20, 4, 4);
@@ -12625,6 +12628,7 @@ function drawTile(t, x, y, c, r) {
       ctx.fillStyle = '#c9a24f'; for (let k = 4; k < T; k += 11) ctx.fillRect(x + 7, y + k, T - 14, 4);
       break;
     case 'B':
+      if (L.bay) { bayCoral(x, y, r, c, L.map[r - 1][c] === '.', 1); break; }   // (orange coral: opens like a brick)
       ctx.fillStyle = W.brick[1]; ctx.fillRect(x, y, T, T);
       ctx.fillStyle = W.brick[0];
       ctx.fillRect(x + 1, y + 1, T / 2 - 2, T / 2 - 2); ctx.fillRect(x + T / 2 + 1, y + 1, T / 2 - 2, T / 2 - 2);
@@ -12646,7 +12650,7 @@ function drawTile(t, x, y, c, r) {
         poly([[cx, cy - 10 * a], [cx + 3, cy - 3], [cx + 10 * a, cy], [cx + 3, cy + 3], [cx, cy + 10 * a], [cx - 3, cy + 3], [cx - 10 * a, cy], [cx - 3, cy - 3]], ctx.fillStyle);
       }
       break;
-    case 'S': if (L.bay) bayRock(x, y, r, c); else if (L.abyss) block(x, y, '#3e4c5e', '#1e2836', '#5a6a7e'); else block(x, y, W.stair[0], W.stair[1], W.stair[2]); break;   // deep sea: dark rock
+    case 'S': if (L.bay) bayCoral(x, y, r, c, L.map[r - 1][c] === '.'); else if (L.abyss) block(x, y, '#3e4c5e', '#1e2836', '#5a6a7e'); else block(x, y, W.stair[0], W.stair[1], W.stair[2]); break;   // deep sea: dark rock
     case 'W': block(x, y, W.brick[0], W.brick[1], W.brick[2] || W.brick[0]); ctx.strokeStyle = '#1a1a2a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 8, y + 4); ctx.lineTo(x + 16, y + 16); ctx.lineTo(x + 12, y + 22); ctx.lineTo(x + 24, y + 32); ctx.moveTo(x + 16, y + 16); ctx.lineTo(x + 28, y + 12); ctx.stroke(); break;
     case 'P': case 'Q': case 'p': case 'q': {
       const top = t === 'P' || t === 'Q', left = t === 'P' || t === 'p';
@@ -12741,7 +12745,12 @@ function drawAnswer(x, y, c, r) {
   const { st, a } = f;
   if (a.shake) x += Math.sin(a.shake * 1.6) * 4;
   if (a.cells) {   // a door in a sea gate: four tiles, the outer edges framed; the number is drawn by drawSeaDoors
-    const [c1, c2] = a.state === 'wrong' ? ['#9a9a9a', '#4a4a4a'] : a.state === 'done' ? (L.bay ? ['#4a4d58', '#34363f'] : ['#c85a76', '#8a3a52']) : ansCol(st.answers.indexOf(a));
+    if (L.bay && a.state === 'done') { bayCoral(x, y, r, c, false); return; }   // (Turtle Bay: the doors not taken grow shut)
+    if (L.bay && a.state !== 'wrong') {   // Turtle Bay: white with a thick coloured edge, clear against the coral
+      const [c1, c2] = ansCol(st.answers.indexOf(a)), i = a.cells.findIndex(([x0, y0]) => x0 === c && y0 === r), lf = i % 2 === 0, up = i < 2;
+      ctx.fillStyle = c2; ctx.fillRect(x, y, T, T); ctx.fillStyle = c1; ctx.fillRect(x + (lf ? 2 : 0), y + (up ? 2 : 0), T - 2, T - 2); ctx.fillStyle = '#ffffff'; ctx.fillRect(x + (lf ? 9 : 0), y + (up ? 9 : 0), T - 9, T - 9); return;
+    }
+    const [c1, c2] = a.state === 'wrong' ? ['#9a9a9a', '#4a4a4a'] : a.state === 'done' ? ['#c85a76', '#8a3a52'] : ansCol(st.answers.indexOf(a));
     const i = a.cells.findIndex(([x0, y0]) => x0 === c && y0 === r), left = i % 2 === 0, topRow = i < 2;
     ctx.fillStyle = c1; ctx.fillRect(x, y, T, T); ctx.fillStyle = c2;
     ctx.fillRect(left ? x : x + T - 4, y, 4, T); ctx.fillRect(x, topRow ? y : y + T - 4, T, 4);
@@ -13299,7 +13308,8 @@ function drawGoal() {
     }
   }
   const cx = L.castleC * T;
-  if (cx < cam + VW + 60 && cx + 5 * T > cam - 60) (L.abyss ? divingBell : HOMES[L.world.key])(cx, b);
+  if (L.bay) { ctx.save(); ctx.translate(cx + 2.5 * T, b); ctx.scale(0.7, 0.7); beachHut(-2.5 * T, 0); ctx.restore(); }   // (smaller, further back: the beach is near the top of the screen)
+  else if (cx < cam + VW + 60 && cx + 5 * T > cam - 60) (L.abyss ? divingBell : HOMES[L.world.key])(cx, b);
   if (L.suit && !L.suit.got) {   // Kelp Forest: the diving suit on a little stand on the beach
     const sx = L.suit.c * T + T / 2;
     glowAt(sx, b - 22, 40, `rgba(255,230,140,${0.3 + 0.15 * Math.sin(tick * 0.1)})`);
@@ -14661,12 +14671,8 @@ function drawCrabArena() {
   drawBaked(brotherSpr(), up > 2 ? 'jump' : o.walk && Math.floor(tick / 6) % 2 ? 'walkA' : 'stand', false, { x: o.x, y: b - 44 - up, w: 24, h: 44 });
 }
 // ---- Turtle Bay (owner, Dec 28 2026: "a complete underwater level ... lots of hawaiian fish, turtles, dolphins"): seaBuild with
-// L.bay. L.water is the depth Kai swims at (like the deep sea); the water's real surface is bayTop(): at the beach's
-// height while a beach is in sight, then it rises to the top of the screen as he swims out, and comes down again at the end.
-function bayTop() {
-  const ease = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); };
-  return L.water - (L.water - 4) * ease(Math.min((cam - L.bayX0 - T) / (6 * T), ((L.bayX1 || 1e9) - 1.5 * T - cam - VW) / (6 * T)));
-}
+// L.bay. The surface is at L.bayY, the same height everywhere (owner: moving water looked strange); L.water is only the depth Kai
+// drifts to, like in the deep sea. Tall sand banks at both ends reach up to the surface.
 // The animals, in pixels (all face right); baked once with a soft outline (bayPic).
 const BAY_PIX = {
   tang: [{ y: '#ffe02e', Y: '#e0ae00', w: '#ffffff', e: '#16121f' }, ['.....YYyyY....', '...Yyyyyyyy...', 'Y.yyyyyyyyyy..', 'YYyyyyyyyyeyy.', '.wyyyyyyYyyyyy', 'YYyyyyyYyyyyy.', 'Y.yyyyyyyyyy..', '...Yyyyyyyy...', '.....YYyyY....']],   // yellow tang
@@ -14696,10 +14702,10 @@ function bayPic(name, x, y, sc, dir = 1, { a = 1, rot = 0, sy = 1, line = true }
 }
 // Behind everything: the midday sky while the surface is in view, clear light water, sun rays, far reefs, and the far animals.
 function bgBay() {
-  const top = bayTop(), b = GR * T, up = clamp((top - 40) / 100, 0, 1);
-  if (top > 6) {
-    clouds('rgba(255,255,255,.8)'); blob(VW * 0.78, 40, 24, '#fff8d0');
-    repeat(0.04, 1100, x => { poly([[x - 330, top], [x - 230, top - 34], [x - 150, top - 50], [x - 80, top - 96], [x - 20, top - 120], [x + 40, top - 100], [x + 110, top - 70], [x + 190, top - 52], [x + 340, top]], '#5aa878'); poly([[x + 30, top - 104], [x + 110, top - 70], [x + 190, top - 52], [x + 340, top], [x + 90, top]], '#4a9468'); }, 5);   // the island's green mountain
+  const top = L.bayY, b = GR * T;
+  {
+    clouds('rgba(255,255,255,.8)'); blob(VW * 0.78, 36, 20, '#fff8d0');
+    repeat(0.04, 1100, x => { const h = v => top - v * 0.72; poly([[x - 330, top], [x - 230, h(34)], [x - 150, h(50)], [x - 80, h(96)], [x - 20, h(120)], [x + 40, h(100)], [x + 110, h(70)], [x + 190, h(52)], [x + 340, top]], '#5aa878'); poly([[x + 30, h(104)], [x + 110, h(70)], [x + 190, h(52)], [x + 340, top], [x + 90, top]], '#4a9468'); }, 5);   // the island's green mountain
   }
   const g = ctx.createLinearGradient(0, top, 0, b); g.addColorStop(0, '#a6f2ec'); g.addColorStop(0.3, '#5cd6de'); g.addColorStop(0.75, '#35b4cf'); g.addColorStop(1, '#5cc8cc'); ctx.fillStyle = g; ctx.fillRect(0, top, VW, VH - top);
   repeat(0.12, 230, (x, i) => { const sw = Math.sin(tick * 0.008 + i * 1.7) * 26, w = 26 + hash(i + 4) * 44, al = 0.1 + 0.07 * Math.sin(tick * 0.02 + i * 2.1), gr = ctx.createLinearGradient(0, top, 0, b); gr.addColorStop(0, `rgba(255,255,235,${al * 2})`); gr.addColorStop(1, 'rgba(255,255,235,0)'); poly([[x, top], [x + w, top], [x + w * 2.1 - 110 + sw, b], [x - 130 + sw, b]], gr); }, 37);   // sun rays
@@ -14709,18 +14715,18 @@ function bgBay() {
   // a manta ray far off, a pod of spinner dolphins, a turtle, schools of little fish
   const pass = (cyc, off, pad) => ((tick + off) % cyc) / cyc * (VW + pad * 2) - pad;
   bayPic('manta', pass(2600, 900, 160), top + 90 + Math.sin(tick * 0.008) * 16, 6, 1, { a: 0.42, sy: 0.72 + 0.24 * Math.sin(tick * 0.03), line: false });
-  for (let k = 0; k < 4; k++) {   // the pod: under water it swims by in easy arcs; with the surface in sight it leaps
-    const x = pass(1500, 1000 - k * 70, 330), w = Math.sin(x * 0.014 + k * 0.5), y = up > 0.5 ? top + 26 - Math.max(0, w) * 84 : top + 80 + (k % 2) * 46 + w * 16;
-    if (up > 0 && (w < -0.25 && up > 0.5 || x + cam < L.bayX0 + 8 * T || x + cam > (L.bayX1 || 1e9) - 9 * T)) continue;   // (never over a beach)
-    bayPic('dolphin', x, y, 4, 1, { a: 0.85, rot: Math.cos(x * 0.014 + k * 0.5) * (up > 0.5 ? -0.75 : 0.2), line: false });
+  for (let k = 0; k < 4; k++) { const x = pass(1500, 1000 - k * 70, 330), w = x * 0.014 + k * 0.5; bayPic('dolphin', x, top + 74 + (k % 2) * 46 + Math.sin(w) * 16, 4, 1, { a: 0.85, rot: Math.cos(w) * 0.2, line: false }); }   // the pod swims by in easy arcs
+  for (let k = 0; k < 2; k++) {   // two more leap out of the water now and then (never over a beach)
+    const x = pass(1900, 1500 - k * 60, 300), w = Math.sin(x * 0.016 + k * 0.5); if (w < -0.3 || x + cam < L.bayX0 + 4 * T || x + cam > L.bayX1 - 5 * T) continue;
+    bayPic('dolphin', x, top + 24 - Math.max(0, w) * 70, 3, 1, { a: 0.9, rot: -Math.cos(x * 0.016 + k * 0.5) * 0.75, line: false });
   }
   bayPic('honu' + (Math.floor(tick / 30) % 2), VW + 90 - pass(2100, 300, 90), top + 190 + Math.sin(tick * 0.015) * 14, 3, -1, { a: 0.75, line: false });
-  for (let sc = 0; sc < 3; sc++) { const ph = tick * 0.0035 + sc * 2.1, cx = VW * (0.2 + sc * 0.32) + Math.sin(ph) * 230, d = Math.cos(ph) > 0, cy = Math.max(top + 30, 120) + sc * 86; ctx.globalAlpha = 0.5; for (let f = 0; f < 9; f++) seaPix(SEA_FISH, cx + ((f * 37) % 96) - 48, cy + ((f * 23) % 44) + Math.sin(tick * 0.04 + f) * 3, 3, { x: ['#fff0a0', '#e8fbff', '#ffd0b0'][sc], e: '#2a6a80' }, !d); ctx.globalAlpha = 1; }
+  for (let sc = 0; sc < 3; sc++) { const ph = tick * 0.0035 + sc * 2.1, cx = VW * (0.2 + sc * 0.32) + Math.sin(ph) * 230, d = Math.cos(ph) > 0, cy = top + 46 + sc * 86; ctx.globalAlpha = 0.5; for (let f = 0; f < 9; f++) seaPix(SEA_FISH, cx + ((f * 37) % 96) - 48, cy + ((f * 23) % 44) + Math.sin(tick * 0.04 + f) * 3, 3, { x: ['#fff0a0', '#e8fbff', '#ffd0b0'][sc], e: '#2a6a80' }, !d); ctx.globalAlpha = 1; }
 }
 // Close by, behind the blocks: the start beach's palm, arch legs, and the reef fish. A school opens up around Kai and closes again.
 function drawBayBack(b) {
-  if (cam < 14 * T) { palmTree(5.6 * T, L.water, 128, -1); surfboard(3 * T, L.water - 6, 0, '#ffd23f', '#e63946'); }
-  for (const a of L.arcs) if (a.x > cam - 260 && a.x < cam + VW + 60) for (const [dx, w] of [[0, 30], [a.w - 30, 30]]) { ctx.fillStyle = '#3b4a58'; ctx.fillRect(a.x + dx, a.y - 8, w, b - a.y + 8); ctx.fillStyle = '#4c5d6b'; for (let y = a.y + 8; y < b - 8; y += 26) ctx.fillRect(a.x + dx + 5 + (y % 3) * 4, y, 12, 6); }
+  if (cam < 8 * T) palmTree(1.3 * T, L.bayY, 92, 1);
+  for (const a of L.arcs) if (a.x > cam - 260 && a.x < cam + VW + 60) for (const x of [a.x, a.x + a.w - T]) for (let y = a.y; y < b; y += T) { bayCoral(x, y, y / T, x / T, null); ctx.fillStyle = 'rgba(70,170,195,.5)'; ctx.fillRect(x, y, T, T); }   // the legs stand further back (not solid): seen through the water
   for (const s of L.life) {
     if (s.x < cam - 260 || s.x > cam + VW + 260) continue;
     const ph = tick * 0.006 + s.ph, dir = Math.cos(ph) >= 0 ? 1 : -1, cx = s.x + Math.sin(ph) * 60;
@@ -14735,18 +14741,25 @@ function drawBayBack(b) {
 }
 // Over everything: a hint of blue, light playing on the sand, and the surface (from below: a bright band).
 function drawBayFront(x0, x1) {
-  const top = bayTop(), b = GR * T;
+  const top = L.bayY, b = GR * T;
   ctx.fillStyle = 'rgba(60,190,220,.05)'; ctx.fillRect(x0, top, x1 - x0, VH - top);
-  ctx.fillStyle = 'rgba(255,255,255,.3)'; for (let i = Math.floor(x0 / 46); i * 46 < x1; i++) { const x = i * 46 + Math.sin(tick * 0.02 + i) * 10; if (x > L.bayX0 + 6 * T && x < (L.bayX1 || 1e9) - 7 * T) for (let k = 0; k < 2; k++) ctx.fillRect(Math.round(x + k * 19), b + 14 + ((i * 7 + k * 5) % 4) * 9, 14 + Math.round(6 * Math.sin(tick * 0.03 + i * 2 + k)), 2); }
-  ctx.fillStyle = 'rgba(255,255,255,.7)'; for (let x = Math.floor(x0 / 12) * 12; x < x1; x += 12) ctx.fillRect(x, top - 2 + Math.round(Math.sin(x * 0.05 + tick * 0.06) * 2), 12, 3);
-  ctx.fillStyle = 'rgba(255,255,255,.22)'; for (let x = Math.floor(x0 / 30) * 30; x < x1; x += 30) ctx.fillRect(x + Math.round(Math.sin(tick * 0.03 + x) * 6), top + 6 + (x / 30 & 1) * 5, 20, 3);
+  ctx.fillStyle = 'rgba(255,255,255,.3)'; for (let i = Math.floor(x0 / 46); i * 46 < x1; i++) { const x = i * 46 + Math.sin(tick * 0.02 + i) * 10; if (x > L.bayX0 + 6 * T && x < L.bayX1 - 6 * T) for (let k = 0; k < 2; k++) ctx.fillRect(Math.round(x + k * 19), b + 14 + ((i * 7 + k * 5) % 4) * 9, 14 + Math.round(6 * Math.sin(tick * 0.03 + i * 2 + k)), 2); }
+  const sea = x => x > L.bayX0 && x < L.bayX1;   // (the surface stops at the sand)
+  ctx.fillStyle = 'rgba(255,255,255,.7)'; for (let x = Math.floor(x0 / 12) * 12; x < x1; x += 12) if (sea(x)) ctx.fillRect(x, top - 2 + Math.round(Math.sin(x * 0.05 + tick * 0.06) * 2), 12, 3);
+  ctx.fillStyle = 'rgba(255,255,255,.22)'; for (let x = Math.floor(x0 / 30) * 30; x < x1; x += 30) if (sea(x) && sea(x + 26)) ctx.fillRect(x + Math.round(Math.sin(tick * 0.03 + x) * 6), top + 6 + (x / 30 & 1) * 5, 20, 3);
 }
-function bayRock(x, y, r, c) {   // black lava rock, a little coral growing on its top
-  const at = (i, j) => (L.map[r + j] || '')[c + i] === 'S';
-  ctx.fillStyle = '#4a4d58'; ctx.fillRect(x, y, T, T); const h = (c * 29 + r * 13) % 11;
-  ctx.fillStyle = '#3b3e48'; ctx.fillRect(x + 3 + h, y + 9, 11, 7); ctx.fillRect(x + 20 - h, y + 23, 9, 6); ctx.fillStyle = '#60646f'; ctx.fillRect(x + 20 - h, y + 5, 7, 4); ctx.fillRect(x + 4 + h, y + 26, 6, 3);
-  ctx.fillStyle = '#2e3038'; if (!at(-1, 0)) ctx.fillRect(x, y, 4, T); if (!at(1, 0)) ctx.fillRect(x + T - 4, y, 4, T); if (!at(0, 1) && r < GR - 1) ctx.fillRect(x, y + T - 4, T, 4);
-  if (L.map[r - 1] && L.map[r - 1][c] === '.') { ctx.fillStyle = '#8fb86a'; ctx.fillRect(x, y, T, 4); if ((c * 5 + r) % 3 === 0) { ctx.fillStyle = ['#ff8fa8', '#ffb95a', '#c79aff'][c % 3]; ctx.fillRect(x + 8, y - 9, 4, 10); ctx.fillRect(x + 16, y - 13, 4, 14); ctx.fillRect(x + 24, y - 7, 4, 8); ctx.fillRect(x + 8, y - 3, 20, 4); } }
+// Coral reef blocks (owner: "instead of bricks underwater lets do coral reef blocks"): every solid block under water in Turtle Bay.
+// A rounded lump of living coral per tile, warm and light, in patches of one colour; small coral grows on the open tops.
+const REEF_COLS = [['#f7a3b0', '#ffc9cf', '#d9788c'], ['#f8b67e', '#ffd9b0', '#d98a4e'], ['#f5e2b2', '#fff4d6', '#d2b476'], ['#f7a3b0', '#ffc9cf', '#d9788c'], ['#cfaee8', '#e8d4f6', '#a582c6'], ['#f8b67e', '#ffd9b0', '#d98a4e']];
+function bayCoral(x, y, r, c, open, hue = null) {   // open: what stands free above it (coral grows there)
+  const [m, l, d] = REEF_COLS[hue ?? Math.floor(hash(Math.floor((c + (r >> 1)) / 2) * 7 + (r >> 1) * 13 + 3) * REEF_COLS.length)], h = (c * 29 + r * 13) % 11;
+  const lump = (ix, iy, w, hh) => { ctx.fillRect(ix + 8, iy, w - 16, hh); ctx.fillRect(ix + 4, iy + 2, w - 8, hh - 4); ctx.fillRect(ix + 2, iy + 5, w - 4, hh - 10); ctx.fillRect(ix, iy + 9, w, hh - 18); };   // a block with round corners
+  ctx.fillStyle = '#a85f72'; ctx.fillRect(x + 5, y, T - 10, T); ctx.fillRect(x + 2, y + 2, T - 4, T - 4); ctx.fillRect(x, y + 5, T, T - 10);   // the shade between the lumps
+  ctx.fillStyle = d; lump(x + 1, y + 1, T - 2, T - 2); ctx.fillStyle = m; lump(x + 1, y + 1, T - 4, T - 6);
+  ctx.fillStyle = l; ctx.fillRect(x + 9, y + 3, 13, 3); ctx.fillRect(x + 5, y + 6, 5, 3); ctx.fillRect(x + 4, y + 9, 3, 7);
+  ctx.fillStyle = d; if (m === '#f5e2b2' || m === '#cfaee8') for (const [i, j] of [[10, 12], [20, 9], [16, 20], [7, 23], [24, 17]]) { ctx.fillRect(x + i, y + j, 6, 2); ctx.fillRect(x + i + (h % 2 ? 6 : -2), y + j + 2, 2, 4); }   // brain coral: little winding grooves
+  else for (const [i, j] of [[12, 13], [22, 9], [18, 22], [27, 19], [8, 23]]) ctx.fillRect(x + ((i + h) % 24) + 5, y + j, 3, 3);   // little polyps
+  if (open) { const [m2, , d2] = REEF_COLS[(c * 5 + r) % 6]; ctx.fillStyle = l; ctx.fillRect(x + 5, y - 1, T - 10, 3); if ((c * 3 + r) % 2) { ctx.fillStyle = d2; ctx.fillRect(x + 7 + h, y - 4, 16, 4); ctx.fillStyle = m2; ctx.fillRect(x + 7 + h, y - 11, 4, 9); ctx.fillRect(x + 13 + h, y - 15, 4, 13); ctx.fillRect(x + 19 + h, y - 9, 4, 7); } }
 }
 // Swimming: leaning into the water, one arm ahead, legs kicking; upright while he rests. fig: null = Kai.
 function baySwimPose(lean, k, hold) {
@@ -15405,7 +15418,7 @@ function drawHUD() {
   else if (miniTarget()) txt = qShow(miniTarget().q);
   else if (cur) txt = cur === L.arena || gateNear(cur) ? qShow(cur.q) : null;   // a boss's question always; a gate's only near it
   else if (L.boss) txt = G.hand ? 'Take my hand?' : L.boss.outro && !L.boss.outro.done ? L.boss.name : L.boss.dead || L.boss.dying || L.boss.outro ? (L.world.key === 'island' ? 'Grab the basket!' : 'Grab the scroll!') : L.arena.wait ? 'Nice hit!' : `Dodge! ${Math.ceil(L.arena.phaseT / 60)}`;
-  else txt = L.fe ? null : L.world.key === 'island' ? 'Get the fruit!' : 'Get the scroll piece!';   // (The Feast has no scroll)
+  else txt = L.fe ? null : L.bay ? null : L.world.key === 'island' ? 'Get the fruit!' : 'Get the scroll piece!';   // (The Feast has no scroll)
   if (txt) {
     ctx.font = '38px "Lilita One", "Trebuchet MS", sans-serif';
     const w = Math.max(240, ctx.measureText(txt).width + 50);
@@ -15611,10 +15624,10 @@ function startStage(i) {
   LAYOUT = null;
   LEVEL_MIX = null; FOCUS = false;
   P = { x: 1.5 * T, y: GR * T - 44, w: 24, h: 44, vx: 0, vy: 0, onGround: false, face: 1, inv: 0, anim: 0, coyote: 0, jbuf: 0, throwT: 0 };
-  if (L.bay) P.y = L.water - P.h;   // Turtle Bay starts on its little beach
+  if (L.bay) { P.x = 4.2 * T; P.y = L.bayY - P.h; }   // Turtle Bay starts on its beach
   const hearts = (prog.easy ? 5 : 3) + (wears('band-sensei') ? 1 : 0);   // Sensei's headband: Blessing
   G = { idx: i, skill: L.skill, hearts, maxHearts: hearts, coins: 0, score: 0, shake: 0, shakeAmp: 0, freeze: 0, slow: 0, flash: 0, flyers: [], pulse: 0, chain: 0, lastGem: -99, mistakes: 0, streak: 0, bestStreak: 0, solved: 0, fastN: 0, lightN: 0, missed: [], practice: new Map(), power: null, powerN: 0, carry: null, saved: null,
-    pet: prog.equip.pet ? { x: P.x, y: P.y, mood: null, moodT: 0 } : null, glide: 0, alarm: 0, climb: false, hidden: false, bubble: null, tip: null, mbox: null, dash: 0, cross: null, wrongRun: 0, tipSoon: !!(plan && plan.mode === 'back'), byTrack: plan ? {} : null, checkpoint: 1.5 * T, time: 0, parts: [], shots: [], bumps: new Map(), winT: 0 };
+    pet: prog.equip.pet ? { x: P.x, y: P.y, mood: null, moodT: 0 } : null, glide: 0, alarm: 0, climb: false, hidden: false, bubble: null, tip: null, mbox: null, dash: 0, cross: null, wrongRun: 0, tipSoon: !!(plan && plan.mode === 'back'), byTrack: plan ? {} : null, checkpoint: L.bay ? P.x : 1.5 * T, time: 0, parts: [], shots: [], bumps: new Map(), winT: 0 };
   placePage(i);   // Kuro's journal page, in each world's middle level
   G.demoSpots = demoSpots();   // the level's features a ghost Kai shows the first time
   placeStory(i);   // what Kuro spoiled in this world, his note, a glimpse of him, a boss friend who helps
