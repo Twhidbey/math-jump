@@ -1401,7 +1401,7 @@ const STAGES = [
   { w: 4, name: 'Coral Reef', n: 8, enemy: 0.3, pit: 0, si: 20 }, { w: 4, name: 'Kelp Forest', n: 8, enemy: 0.35, pit: 0, si: 21 }, { w: 4, name: 'Sunken Ship', n: 9, enemy: 0.4, pit: 0, si: 22 }, { w: 4, boss: true, si: 23 },
   { w: 5, name: 'Arch Canyon', n: 8, enemy: 0.36, pit: 3, si: 24 }, { w: 5, name: 'Hoodoo Trail', n: 9, enemy: 0.4, pit: 3, si: 25 }, { w: 5, name: 'Slot Canyon', n: 9, enemy: 0.44, pit: 3, si: 26 }, { w: 5, boss: true, si: 27 },
   { w: 6, name: 'Lantern Roofs', n: 8, enemy: 0.4, pit: 3, si: 16 }, { w: 6, name: 'Moon Tower', n: 9, enemy: 0.45, pit: 3, si: 17 }, { w: 6, name: 'Shadow Walls', n: 9, enemy: 0.48, pit: 3, si: 18 }, { w: 6, boss: true, si: 19 },
-  { w: 7, name: 'Palm Beach', n: 7, enemy: 0.25, pit: 2, si: 28, spd: 1.2 }, { w: 7, name: 'Turtle Bay', n: 7, enemy: 0.3, pit: 3, si: 29, spd: 1.3 }, { w: 7, name: 'Sunset Surf', n: 8, enemy: 0.34, pit: 3, si: 30, spd: 1.4 }, { w: 7, boss: true, si: 31 },   // the bonus world (spd = its walkers' own speed)
+  { w: 7, name: 'Palm Beach', n: 6, enemy: 0.25, pit: 2, si: 28, spd: 1.2 }, { w: 7, name: 'Turtle Bay', n: 7, enemy: 0.3, pit: 3, si: 29, spd: 1.3 }, { w: 7, name: 'Sunset Surf', n: 7, enemy: 0.34, pit: 3, si: 30, spd: 1.4 }, { w: 7, boss: true, si: 31 },   // the bonus world (spd = its walkers' own speed)
 ];
 const PER_WORLD = 4, bossOf = w => w * PER_WORLD + 3;
 // The story is the first seven worlds; world 8 (Aloha Island) is a bonus that opens once Kuro is home. Everything that
@@ -1744,6 +1744,7 @@ const stepX = (st, k) => (st.c0 + 1 + 3 * k) * T + T / 2;
 // From the surface to the floor is exactly 8 rows, so the depth ruler on a gate (0 at the top, 1 at the bottom)
 // puts 1/4, 1/2 and 3/4 on whole rows.
 const SEA_TOP = 5;
+const SURF_LEN = 54, SURF_ASK = [4, 20, 36], SURF_X0 = 40;   // Aloha Island's surf rides: tiles long, where each question comes up (tiles from the start), where the board waits (px)
 const STONE_TOPS = [1, 3.3, 5.6];   // the three choice blocks, tiles above the ground (room for Kai between them)
 // ---------------------------------------------------------------- lost friends
 // Five little students from Sensei's dojo got lost, one in a level of each world (world, level k). Each hides behind a
@@ -2617,6 +2618,11 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
     for (const b of booms) for (let k = 2; k <= 6; k += 2) coin(b.c + k, GR - 2 - (k === 4 ? 1 : 0), k === 4 ? 5 : 1);   // gems over the fast water
     (L.rafts || (L.rafts = [])).push({ c0, c1: c0 + RAFT_LEN, booms, done: false, x: c0 * T + 2 });
   }
+  // Aloha Island's crossing is a surf ride (surfTick): a wide stretch of shallow water, three questions on the way.
+  function surfChunk() {
+    flat(4); const c0 = addCols(SURF_LEN); flat(4);
+    (L.rafts || (L.rafts = [])).push({ surf: true, c0, c1: c0 + SURF_LEN, booms: [], done: false, x: c0 * T + SURF_X0 });
+  }
   // The snow world's crossing is a classic ski lift instead: a boarding station on the ground, open ground under the
   // cable with a tower halfway, a 6-block cliff with the top station, and stairs back down.
   function liftChunk() {
@@ -2826,6 +2832,7 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
     if (useBridge && (i === 2 || (i === 5 && def.w >= 2 && !star))) { bridgeChunk(); run(); }
     if (gi === doorAt) doorChunk();
     if (stepsAt.includes(gi)) { const k0 = L.steps.length; stepsChunk(); if (feast && gi < FEAST_PER) L.steps[k0].pumpkin = true; run(); }   // (The Feast's first part: pumpkins)
+    if (W.key === 'island' && (gi === 2 || gi === allN - 2)) { surfChunk(); run(); }   // the bonus world: two surf rides a level (instead of a swing and a training room)
     if (gi === allN - 2) { if (W.key === 'snow') liftChunk(); else if (W.key === 'desert' && def.k === 2) raftChunk(); else if (W.key !== 'island') swingChunk(); run(); }   // one swing crossing per level (a ski lift in the snow)
     if ((feast && gi >= 2 * FEAST_PER) || (star && spart === 3)) { const c = L.w; flat(2); fe.lamps.push({ x: c * T + T, lit: 0 }); }   // the dojo road (and the dark road): a lantern on a post before each gate
     if (twist && !shore && (feast ? gi % 4 === 0 && gi < allN - 3 : i % 2 === 0 || twist === 'walljump')) twistChunk();   // wall-jump levels get one before every gate
@@ -2842,7 +2849,7 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
   // missing ones turn bricks over solid ground into ? boxes, then go over open flat ground.
   {
     const want = feast || star ? 3 : { japan: 3, lava: 4, robot: 5, snow: 5, sea: 5, desert: 5, castle: 6 }[W.key] || 5, boxes = [], spare = [];
-    const nearGate = c => (L.swings || []).some(w => c >= w.s - 2 && c <= w.e + 2) || L.steps.some(z => c >= z.c0 - 6 && c <= z.c0 + z.w + 2) || L.squads.some(q => c >= q.s && c <= q.s + 10) || L.stations.some(st => c >= st.s - 1 && c <= st.gate[1] + 1) || L.walls.some(w => c >= w.s - 1 && c <= w.gate[1] + 1) || L.bridges.some(b => c >= b.signC - 1 && c <= b.altarC + 1) || L.doors.some(d => Math.abs(c - d.c) <= 2);
+    const nearGate = c => (W.key === 'island' && (L.rafts || []).some(r => c >= r.c0 - 5 && c <= r.c1 + 5)) || (L.swings || []).some(w => c >= w.s - 2 && c <= w.e + 2) || L.steps.some(z => c >= z.c0 - 6 && c <= z.c0 + z.w + 2) || L.squads.some(q => c >= q.s && c <= q.s + 10) || L.stations.some(st => c >= st.s - 1 && c <= st.gate[1] + 1) || L.walls.some(w => c >= w.s - 1 && c <= w.gate[1] + 1) || L.bridges.some(b => c >= b.signC - 1 && c <= b.altarC + 1) || L.doors.some(d => Math.abs(c - d.c) <= 2);
     for (let c = 0; c < L.w; c++) for (let r = 0; r < GR; r++) {
       if (map[r][c] === '?') boxes.push([r, c]);
       else if (map[r][c] === 'B' && r === GR - 4 && map[GR][c] === '#') spare.push([r, c]);
@@ -3268,7 +3275,7 @@ const BOSS_SPECS = {
   shogun: { w: 74, h: 94, speed: 1.4, hop: 170, every: 90,  attack: 'mix' },
   octo:   { w: 88, h: 92, speed: 0.9, hop: 0,   every: 105, attack: 'ink' },
   scorpion: { w: 96, h: 88, speed: 1.2, hop: 0, every: 105, attack: 'sand' },
-  crab: { w: 96, h: 84, speed: 1.5, hop: 0, every: 110, attack: 'coco' },
+  crab: { w: 96, h: 84, speed: 1.3, hop: 0, every: 120, attack: 'coco' },
 };
 
 // Boss stage: one screen-wide arena, answer blocks on the left, the boss on the right.
@@ -7374,7 +7381,7 @@ function addFlavor(L) {
   L.flavor = L.def.boss ? null : FLAVORS[slotOf(L.def)]; L.fl = []; L.chimeN = 0; L.windT = 0;
   if (!L.flavor) return;
   const rng = mulberry32(777 + L.def.si * 131), map = L.map, end = L.flagC - 14, Y = GR * T;
-  const busy = c => (L.swings || []).some(w => c >= w.s - 2 && c <= w.e + 2) || (L.steps || []).some(z => c >= z.c0 - 6 && c <= z.c0 + z.w + 2) || (L.squads || []).some(q => c >= q.s && c <= q.s + 10) || L.stations.some(st => c >= st.s - 1 && c <= st.gate[1] + 1) || (L.walls || []).some(w => c >= w.s - 1 && c <= w.gate[1] + 1) || L.bridges.some(b => c >= b.signC - 1 && c <= b.c0 + b.w + 1) || L.doors.some(d => Math.abs(c - d.c) <= 2)
+  const busy = c => (L.rafts || []).some(r => r.surf && c >= r.c0 - 4 && c <= r.c1 + 5) || (L.swings || []).some(w => c >= w.s - 2 && c <= w.e + 2) || (L.steps || []).some(z => c >= z.c0 - 6 && c <= z.c0 + z.w + 2) || (L.squads || []).some(q => c >= q.s && c <= q.s + 10) || L.stations.some(st => c >= st.s - 1 && c <= st.gate[1] + 1) || (L.walls || []).some(w => c >= w.s - 1 && c <= w.gate[1] + 1) || L.bridges.some(b => c >= b.signC - 1 && c <= b.c0 + b.w + 1) || L.doors.some(d => Math.abs(c - d.c) <= 2)
     || L.water && ((L.currents || []).some(cu => c >= cu.c0 - 2 && c <= cu.c0 + 16) || (L.counts || []).some(ct => c * T >= ct.xs[0] - 3 * T && c * T <= ct.xs[ct.n - 1] + T) || (L.clams || []).some(cl => Math.abs(c * T - cl.x) < 2 * T)
     || (L.gearChest && Math.abs(c * T - L.gearChest.x) < 3 * T) || (L.ship && c >= L.ship.c - 2 && c <= L.ship.c + L.ship.w + 1) || (L.leaps || []).some(l => c >= l.c - 3 && c <= l.c + 5) || (L.vents || []).some(v => Math.abs(c * T - v.x) < 2 * T) || L.fx.some(f => c * T >= f.x - T && c * T <= f.x + (f.w || T) + T));   // (the sea only: land levels unchanged)
   const clear = (c, h) => { if (c < 1 || c >= L.w - 1 || map[GR][c] !== '#') return false; for (let r = GR - h; r < GR; r++) if (map[r][c] !== '.') return false; return true; };
@@ -8296,6 +8303,7 @@ function bossAttack(b) {
   else if (kind === 'rock') lob('rock');
   else if (kind === 'snow') { b.flip ^= 1; if (b.flip) lob('snow'); else low('snowroll', 3.8, 16); }
   else if (kind === 'sand') { b.flip ^= 1; if (b.flip) lob('sand'); else low('weed', 3.8, 15); }   // a ball of sand, then a rolling tumbleweed to jump
+  else if (kind === 'coco') { b.flip ^= 1; if (b.flip) lob('coco'); else low('cocoroll', 3.8, 14); }   // the crab: a coconut tossed high, then one rolled along the sand to jump
   else if (kind === 'ink') {   // the octopus squirts ink at Kai's depth (every other time a second blob, higher or lower): swim out of the way
     // Each blob comes out of the octopus, then drifts into its lane (ty) as it travels, so kids see where it's going.
     const top = (L.water || 0) + 16, bot = GR * T - 16, aim = clamp(P.y + P.h / 2, top, bot), ink = y => L.proj.push({ k: 'ink', x: sx, y: b.y + b.h * 0.45, ty: y, vx: b.face * 4 * easy, vy: 0, g: 0, r: 13 });
@@ -8312,7 +8320,7 @@ function bossAttack(b) {
   sfx.attack();
 }
 
-const PAUSE_SAY = { kage: 'Sword stuck!', golem: 'Overheated!', bot: 'RECHARGING...', yeti: 'Ah-CHOO! Stuck!', octo: 'Arms all tangled!', scorpion: 'Tail in a knot!', shogun: 'Catching his breath...' };
+const PAUSE_SAY = { kage: 'Sword stuck!', golem: 'Overheated!', bot: 'RECHARGING...', yeti: 'Ah-CHOO! Stuck!', octo: 'Arms all tangled!', scorpion: 'Tail in a knot!', crab: 'Claw stuck in the sand!', shogun: 'Catching his breath...' };
 // little bits of show while the boss is open
 function pauseFx(b) {
   const cx = b.x + b.w / 2;
@@ -8420,7 +8428,7 @@ function updateHand() {
   keys.down = !!L.water && P.y + P.h < b.y + b.h - 6;   // under water Kai swims down to the octopus
   if (Math.abs(d) > 12 && h.t < 360) { keys.right = d > 0; keys.left = d < 0; return; }
   keys.left = keys.right = false; P.vx = 0; P.face = right ? 1 : -1;
-  if (++h.reached === 1 && ['golem', 'bot', 'yeti', 'scorpion'].includes(b.kind)) floatText(b.x + b.w / 2, b.y - 20, '♥', '#ff5a8a', 34);   // they take it
+  if (++h.reached === 1 && ['golem', 'bot', 'yeti', 'scorpion', 'crab'].includes(b.kind)) floatText(b.x + b.w / 2, b.y - 20, '♥', '#ff5a8a', 34);   // they take it
   if (h.reached < 40) return;
   b.hp = 0; b.dying = 70; b.gentle = true; L.proj = []; sfx.bossDown(); shake(8, 3); G.slow = 60; G.flash = 0.4;
 }
@@ -8472,6 +8480,12 @@ function runOutro(b) {
     if (t > 120 && t < 230 && t % 6 === 0) G.parts.push({ k: 'bit', x: b.x + Math.random() * b.w, y: b.y + 20, vx: 0, vy: -1.2, life: 40, col: 'rgba(255,230,180,.85)', s: 5 });
     if (t === 230) { b.calm = true; say('boss', 'Then I will put my stinger down.', 120); floatText(cx, b.y - 30, '♥', '#ff5a8a', 40); }
     if (t === 370) { o.done = true; b.friendly = true; dropPrize(b, (P.x + cx) / 2); }
+  } else if (k === 'crab') {   // a place at the table: he took the feast because nobody asked him; they ask him, and Kuro knows how that feels
+    if (t === 20) say('kai', 'Come and eat with us.', 100);
+    if (t === 130) say('boss', 'Me? But I took it all.', 100);
+    if (t === 245 && L.bro) L.bro.say = { txt: 'I ran off once. They saved me a place.', t: 140 };
+    if (t === 400) { b.calm = true; say('boss', 'Then we share!', 110); floatText(cx, b.y - 30, '♥', '#ff5a8a', 40); }
+    if (t === 510) { o.done = true; b.friendly = true; dropPrize(b, (P.x + cx) / 2); }
   } else if (k === 'shogun') {
     if (t % 8 === 0 && t < 330) { shake(4, 2); L.proj.push({ k: 'rock', x: R(40, L.w * T - 40), y: -20, vx: 0, vy: 2, g: 0.3, r: 8, deco: true }); }
     if (t > 40 && t < 130) b.x += Math.sign(P.x - b.x) * 0.3;   // (story review, Nov 23 2026: "finish me" was harsh and said "why" twice) no words: he takes a slow step toward the held-out hand
@@ -8498,6 +8512,7 @@ function drawOutro() {
   const o = b.outro;
   if (b.say) drawSay(b.x + b.w / 2, b.y - 6, b.say.txt, b.kind === 'bot');
   if (G.say) drawSay(P.x + P.w / 2, P.y - 8, G.say.txt);
+  if (L.bro && L.bro.say) drawSay(L.bro.x + 12, GR * T - 52, L.bro.say.txt);   // Kuro (the island's boss)
   if (o.beam && o.t < 330) { ctx.fillStyle = '#4a3220'; ctx.fillRect(o.beam.x, o.beam.y, 120, 26); ctx.fillStyle = '#6b4a2e'; ctx.fillRect(o.beam.x, o.beam.y, 120, 6); }
   if (b.calm && !b.friendly) { glowAt(b.x + b.w / 2, b.y + b.h / 2, b.w, 'rgba(120,180,255,.25)'); }
 }
@@ -8590,7 +8605,7 @@ function updateShotsAndProjectiles() {
     if (p.k === 'arm') { armTick(p, b); continue; }
     p.x += p.vx; p.vy += p.g; p.y += p.vy;
     if (p.ty !== undefined) p.y += (p.ty - p.y) * 0.06;   // octopus ink easing into its lane
-    if (p.g && p.y > GR * T - p.r) { p.done = true; burst(p.x, GR * T - 4, p.k === 'rock' ? '#ff6a00' : p.k === 'snow' ? '#ffffff' : '#b388ff', 8); }
+    if (p.g && p.y > GR * T - p.r) { p.done = true; burst(p.x, GR * T - 4, p.k === 'rock' ? '#ff6a00' : p.k === 'snow' ? '#ffffff' : p.k === 'coco' ? '#e8d2a0' : '#b388ff', 8); }
     if (p.x < -40 || p.x > L.w * T + 40) p.done = true;
     if (!p.done && !p.deco && mode === 'play' && circleHits(p.x, p.y, p.r - 2, P)) { p.done = true; if (fiery()) burst(p.x, p.y, '#ff6a00', 8); else hurt(); }
   }
@@ -8668,7 +8683,7 @@ function updateGates() {
 // in smoke), its name slams onto the screen with a gong, its taunt, then FIGHT! Kai waits in guard. Jump / a tap skips.
 // Replaces the boss card (its taunt and "Dodge! Then grab the right answer." are in the scene).
 const BOSS_IN = 240, BOSS_LAND = 70, BOSS_SLAM = 92, BOSS_FIGHT = 196;
-const BOSS_ENTRY = { kage: 'smoke', golem: 'drop', bot: 'drop', yeti: 'drop', octo: 'rise', scorpion: 'dig', shogun: 'leap' };
+const BOSS_ENTRY = { kage: 'smoke', golem: 'drop', bot: 'drop', yeti: 'drop', octo: 'rise', scorpion: 'dig', crab: 'dig', shogun: 'leap' };
 function startBossIn() {
   const b = L.boss;
   G.bossIn = { t: 0, how: BOSS_ENTRY[b.kind] || 'drop', hx: b.x, hy: b.y };
@@ -10591,7 +10606,7 @@ function update() {
     if (mode === 'play' && G.demo) demoTick();   // a ghost Kai shows a new feature; everything else waits
     else if (mode === 'play') { demoCheck(); updatePlayer(); missPicTick(); if (!(G.freezeT > 0)) updateEnemies(); }   // (the Wise owl's Time freeze stops enemies)
     else if (mode === 'win') { updateWin(); updateEnemies(); }
-    if (mode === 'play' || mode === 'win') { updateBoss(); if (L.boss) { updateArena(); updateOrbs(); updateShotsAndProjectiles(); } }
+    if (mode === 'play' || mode === 'win') { updateBoss(); if (L.boss && L.world.key === 'island') broTick(); if (L.boss) { updateArena(); updateOrbs(); updateShotsAndProjectiles(); } }
   }
   if (mode === 'play' || mode === 'win') { gearFxTick(); if (L.fe) paradeTick(); }   // (The Feast: everyone walking with Kai)
   updateGates();
@@ -13496,6 +13511,10 @@ function drawProjectiles() {
       ctx.fillStyle = `rgba(90,40,20,${0.35 * k})`; ctx.beginPath(); ctx.ellipse(p.x + p.vx * lt, GR * T - 2, 12 * k, 4 * k, 0, 0, 7); ctx.fill();
       ctx.fillStyle = '#e8b070'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); ctx.fillStyle = '#c98a4a'; ctx.fillRect(p.x - 5, p.y - 2, 4, 4); ctx.fillRect(p.x + 2, p.y + 3, 3, 3);
     }
+    else if (p.k === 'coco' || p.k === 'cocoroll') {   // a coconut, with its shadow where it will land
+      if (p.k === 'coco') { const k = clamp(1 - (GR * T - p.y) / 300, 0.3, 1), d = Math.max(0, GR * T - p.y), lt = (-p.vy + Math.sqrt(p.vy * p.vy + 2 * p.g * d)) / p.g; ctx.fillStyle = `rgba(60,30,50,${0.4 * k})`; ctx.beginPath(); ctx.ellipse(p.x + p.vx * lt, GR * T - 2, 13 * k, 4 * k, 0, 0, 7); ctx.fill(); }
+      ctx.save(); ctx.translate(p.x, p.y); ctx.scale(1.7, 1.7); coconut(0, 0, tick * 0.2 * Math.sign(p.vx || 1)); ctx.restore();
+    }
     else if (p.k === 'weed') {   // a rolling tumbleweed
       ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(-tick * 0.25 * Math.sign(p.vx || 1)); ctx.strokeStyle = '#a8864a'; ctx.lineWidth = 2;
       for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.ellipse(0, 0, p.r, p.r * (0.35 + i * 0.13), i * 1.25, 0, 7); ctx.stroke(); }
@@ -14224,17 +14243,7 @@ function drawSwings() {
     if (g && g.ph === 'ask' && g.q) {
       const mx = anchors[g.half], y = (GR - 7.3) * T;
       g.tiles = g.opts.map((v, j) => ({ x: mx + (j - 1) * 1.9 * T - 26, y, w: 52, h: 40 }));
-      g.tiles.forEach((t, j) => {
-        const [c1, c2] = ansCol(j), right = g.opts[j] === g.q.ans, done = g.wait > 0;
-        ctx.globalAlpha = done && j !== g.pick && !right ? 0.35 : 1;
-        ctx.fillStyle = c2; rrect(t.x, t.y + 3, t.w, t.h, 10); ctx.fill();
-        ctx.fillStyle = done && right ? '#c4ffd8' : done && j === g.pick ? '#ffc9d4' : '#ffffff'; rrect(t.x, t.y, t.w, t.h, 10); ctx.fill();
-        ctx.strokeStyle = c1; ctx.lineWidth = 3; ctx.stroke();
-        ctx.fillStyle = '#22224a'; ctx.font = `${String(g.opts[j]).length > 3 ? 17 : 21}px "Lilita One", "Trebuchet MS", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(g.opts[j], t.x + t.w / 2, t.y + t.h / 2 + 1);
-        if (!isTouch) keyTag(ANS_KEYS(3)[j], t.x + t.w - 4, t.y + 2);
-        ctx.globalAlpha = 1;
-      });
+      drawAskTiles(g);
     }
   }
 }
@@ -14245,10 +14254,10 @@ function updateRafts() {
   const p = P, cx = p.x + p.w / 2;
   for (const rf of L.rafts || []) {
     if (!(p.onGround && Math.abs(p.y + p.h - GR * T) < 4 && cx > (rf.c0 - 1.2) * T && cx < rf.c0 * T + 4)) continue;   // at the end of the dock
-    if (rf.x > rf.c0 * T + 4) rf.x = rf.c0 * T + 2;   // (it drifted back up the river while he was away)
+    if (rf.surf) rf.x = rf.c0 * T + SURF_X0; else if (rf.x > rf.c0 * T + 4) rf.x = rf.c0 * T + 2;   // (it drifted back up the river while he was away)
     G.raft = { rf, ph: 'board', t: 0, v: 0, slow: 0, wob: 0, k: 0, hop: { x0: cx, y0: p.y + p.h }, tiles: null };
     p.vx = p.vy = 0; p.face = 1; p.inv = 0; sfx.jump();
-    if (!rf.told) { rf.told = true; floatText(cx + 4 * T, GR * T - 3 * T, rf.done ? 'All aboard!' : 'Right answers open the river gates!', '#ffd23f', 24); }
+    if (!rf.told && !rf.surf) { rf.told = true; floatText(cx + 4 * T, GR * T - 3 * T, rf.done ? 'All aboard!' : 'Right answers open the river gates!', '#ffd23f', 24); }
     return;
   }
 }
@@ -14256,6 +14265,7 @@ function raftNext(g) { g.q = L.gen(); g.opts = choices(g.q, 3); g.shownAt = G.ti
 function raftTick() {
   const g = G.raft, rf = g.rf, p = P; g.t++;
   keys.jumpPressed = false; p.jbuf = 0;
+  if (rf.surf) { surfTick(g); return; }   // Aloha Island: on the wave
   if (g.wob > 0) g.wob--;
   const stand = () => { p.x = rf.x + RAFT_W / 2 - p.w / 2 + (g.wob ? Math.sin(g.wob * 0.7) * 3 : 0); p.y = raftTop() - p.h; p.vx = p.vy = 0; p.onGround = true; };
   if (g.ph === 'board') {   // a hop onto the raft
@@ -14301,11 +14311,12 @@ function raftPick(g, i) {
     G.solved++; if (fast) G.fastN++; g.k++;
     payGems(x, y - 20, 1); sfx.correct(); streakUp(x, y); gotIt();
     floatText(x, y - 56, `${qSolved(q)}!`, '#3ae374', 24);
+    if (g.rf.surf) { surfRight(g); return; }
     g.gate.opening = true; g.ph = 'go'; g.q = null; g.boost = 70; g.v = 5.5; g.slow = 0;   // fast water!
     floatText(x + 60, y - 20, 'Fast water!', '#7df9ff', 22); splashAt(g.gate.c * T + T / 2); tone(300, 0.3, 'sine', 0.04, 700);
   } else {
     G.mistakes++; G.streak = 0; remember(q); missed(q); sfx.wrong(); g.k++;
-    g.wob = 30; g.wait = 90;
+    if (g.rf.surf) surfSlip(g); else { g.wob = 30; g.wait = 90; }
     floatText(x, y - 56, `Oops! ${qSolved(q)}`, '#ff6b6b', 24);
   }
 }
@@ -14317,13 +14328,27 @@ function raftCatch(p) {
   if (!rf) return false;
   const back = rf.done && cx > (rf.c0 + rf.c1) / 2 * T;   // after the ride: the nearer dock
   p.x = (back ? rf.c1 + 1.2 : rf.c0 - 1.6) * T - p.w / 2; p.y = GR * T - p.h; p.vx = p.vy = 0; p.inv = 30;
-  splashAt(cx); tone(300, 0.25, 'sine', 0.06, 700); floatText(p.x + p.w / 2, p.y - 30, 'Splash! Take the raft!', '#9be7ff', 22);
+  splashAt(cx); tone(300, 0.25, 'sine', 0.06, 700); if (!rf.surf) floatText(p.x + p.w / 2, p.y - 30, 'Splash! Take the raft!', '#9be7ff', 22);
   return true;
+}
+function drawAskTiles(g) {   // the three answers of a ride's question (raft, surfboard); after a miss the right one turns green
+  g.tiles.forEach((t, j) => {
+    const [c1, c2] = ansCol(j), right = g.opts[j] === g.q.ans, done = g.wait > 0;
+    ctx.globalAlpha = done && j !== g.pick && !right ? 0.35 : 1;
+    ctx.fillStyle = c2; rrect(t.x, t.y + 3, t.w, t.h, 10); ctx.fill();
+    ctx.fillStyle = done && right ? '#c4ffd8' : done && j === g.pick ? '#ffc9d4' : '#ffffff'; rrect(t.x, t.y, t.w, t.h, 10); ctx.fill();
+    ctx.strokeStyle = c1; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = '#22224a'; ctx.font = `${String(g.opts[j]).length > 3 ? 17 : 21}px "Lilita One", "Trebuchet MS", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(g.opts[j], t.x + t.w / 2, t.y + t.h / 2 + 1);
+    if (!isTouch) keyTag(ANS_KEYS(3)[j], t.x + t.w - 4, t.y + 2);
+    ctx.globalAlpha = 1;
+  });
 }
 function drawRafts() {
   for (const rf of L.rafts || []) {
     const x0 = rf.c0 * T, x1 = rf.c1 * T;
     if (x1 < cam - 60 || x0 > cam + VW + 60) continue;
+    if (rf.surf) { drawSurf(rf); continue; }
     const wy = GR * T + 10, g = G && G.raft && G.raft.rf === rf ? G.raft : null;
     const gr = ctx.createLinearGradient(0, wy, 0, VH); gr.addColorStop(0, '#3fa8b8'); gr.addColorStop(1, '#1a5a6a');   // the river
     ctx.fillStyle = gr; ctx.fillRect(x0, wy, x1 - x0, VH - wy);
@@ -14427,6 +14452,103 @@ function bgIsland() {
   ctx.fillStyle = 'rgba(255,255,255,.85)'; const off = cam * 0.4; for (let x = -(off % 24) - 24; x < VW + 24; x += 24) { const n = Math.round((x + off) / 24), y = b - 36 + Math.round(Math.sin(tick * 0.025 + n * 0.7) * 3); ctx.fillRect(Math.round(x), y, 24, 5); }
   repeat(0.5, 430, (x, i) => palmTree(x, b, 130 + hash(i + 6) * 60, i % 2 ? 1 : -1, false, [pt, pf]), 15);
 }
+// ---- surfing: the island's own way of moving. It runs on the raft's rails (L.rafts with surf: true, G.raft, raftTarget,
+// raftPick), so everything that waits for the raft ride waits for this too. Kai hops on the board by himself and the wave
+// carries him along; it never stops while he thinks, it only gets slower. A right answer: the wave swells, he shoots
+// ahead near the top, past gems. A miss: he slips off into chest-deep water, the right answer shows, he climbs back on.
+// Never a heart lost. Kuro surfs right behind him. Phases: board -> ride <-> ask (-> slip) -> off.
+const SURF_SEA = () => GR * T + 8;   // the flat water's surface
+function surfY(rf, g, x) {   // the water's surface at x: small ripples, plus the wave under the board
+  const x0 = rf.c0 * T, x1 = rf.c1 * T, edge = clamp((x - x0) / 80, 0, 1) * clamp((x1 - x) / 80, 0, 1);
+  let y = SURF_SEA() + Math.sin(x * 0.03 - tick * 0.05) * 3 * edge;
+  if (g && g.amp > 0) { const u = x - (rf.x - g.off), w = u < 0 ? 130 : 52; y -= g.amp * edge * Math.exp(-0.5 * (u / w) ** 2); }
+  return y;
+}
+function surfTick(g) {
+  const rf = g.rf, p = P, X0 = rf.c0 * T, X1 = rf.c1 * T;
+  if (g.amp == null) { g.amp = 0; g.ampTo = 46; g.off = 34; g.offTo = 34; g.good = 0; }
+  g.amp += (g.ampTo - g.amp) * 0.06; g.off += (g.offTo - g.off) * 0.06;
+  if (p.flipT > 0) p.flipT--;
+  if (p.squash > 0) p.squash--; else if (p.squash < 0) p.squash++;
+  const top = () => surfY(rf, g, rf.x) - 5, stand = () => { p.x = rf.x - p.w / 2; p.y = top() - p.h; p.vx = p.vy = 0; p.face = 1; p.onGround = !(g.boost > 24); };
+  const hop = (n, h, x1, y1) => {   // from g.hop to (x1, y1) in n frames
+    const u = Math.min(1, g.t / n); p.x = g.hop.x0 + (x1 - g.hop.x0) * u - p.w / 2; p.y = g.hop.y0 + (y1 - g.hop.y0) * u - Math.sin(u * Math.PI) * h - p.h; p.onGround = false; return u >= 1;
+  };
+  if (g.ph === 'board') { if (hop(22, 46, rf.x, top())) { g.ph = 'ride'; g.t = 0; g.v = 1; stand(); p.squash = 6; splashAt(rf.x); } return; }
+  if (g.ph === 'off') {   // a last hop onto the sand (all three right: a flip)
+    if (hop(g.good === 3 ? 34 : 24, g.good === 3 ? 120 : 56, (rf.c1 + 1.4) * T, GR * T)) {
+      G.raft = null; p.onGround = true; p.squash = 6; p.flipT = 0;
+      if (!rf.done) { rf.done = true; sfx.win(); if (g.good === 3) payGems(p.x + p.w / 2, p.y - 20, 2); }
+    }
+    return;
+  }
+  if (g.ph === 'slip') {   // off the board into the shallow water, a moment to see the right answer, then back on
+    rf.x += 0.6;
+    if (g.t < 24) hop(24, 26, rf.x - 46, surfY(rf, g, rf.x - 46) + 20);
+    else if (g.t < 100) { if (g.t === 24) { splashAt(p.x + p.w / 2); tone(300, 0.25, 'sine', 0.05, 700); } p.x = rf.x - 46 - p.w / 2; p.y = surfY(rf, g, rf.x - 46) + 20 + Math.sin(g.t * 0.12) * 2 - p.h; p.onGround = true; p.face = 1; if (g.t === 99) { g.hop = { x0: p.x + p.w / 2, y0: p.y + p.h }; sfx.jump(); } }
+    else if (g.t < 122) { const t0 = g.t; g.t -= 100; hop(22, 34, rf.x, top()); g.t = t0; }
+    else { g.ph = 'ride'; g.t = 0; g.q = null; g.wait = 0; g.v = 0.8; g.ampTo = 46; stand(); p.squash = 6; splashAt(rf.x); }
+    return;
+  }
+  // riding, with or without a question
+  const asking = g.ph === 'ask', stop = asking ? Math.min(X0 + (SURF_ASK[g.k] + 12) * T, X1 - 3 * T) : Infinity;
+  if (g.boost > 0 && --g.boost === 0) { g.ampTo = 46; g.offTo = 34; }
+  const want = g.boost > 0 ? 6.4 : asking ? clamp((stop - rf.x) / 70, rf.x < stop ? 0.3 : 0, 2.3) : rf.done ? 4 : 2.3;   // (while he thinks: slower and slower, but the wave keeps rolling)
+  g.v += (want - g.v) * (g.boost > 0 ? 0.2 : 0.06); rf.x += g.v;
+  if (!asking && !rf.done && g.k < 3 && !(g.boost > 0) && rf.x >= X0 + SURF_ASK[g.k] * T) { g.ph = 'ask'; raftNext(g); }
+  stand();
+  if (rf.x >= X1 - 44) { g.ph = 'off'; g.t = 0; g.hop = { x0: p.x + p.w / 2, y0: p.y + p.h }; if (g.good === 3) p.flipT = 34; sfx.jump(); return; }
+  if (tick % (g.boost > 0 ? 1 : 4) === 0) G.parts.push({ k: 'bit', x: rf.x - 26 - Math.random() * 10, y: top() + 4, vx: -0.8 - Math.random(), vy: g.boost > 0 ? -2.5 - Math.random() * 2 : -0.8, life: 22, col: Math.random() < 0.6 ? '#ffffff' : '#bff4f4', s: 3 + Math.random() * 3 });
+  for (const c of L.coins) if (!c.taken && !c.gold && Math.abs(c.x - rf.x) < 28 && c.y > p.y - 24 && c.y < p.y + p.h + 12) { c.taken = true; G.coins += c.v; G.score += 100 * c.v; gemSound(); flyGem(c.x, c.y, c.v); }
+}
+function surfRight(g) {   // the wave swells under him and he shoots ahead near the top, along a row of gems
+  const rf = g.rf; g.ph = 'ride'; g.q = null; g.good++; g.boost = 76; g.ampTo = 108; g.offTo = 10;
+  for (let i = 0; i < 4; i++) { const x = rf.x + 150 + i * 62; if (x < rf.c1 * T - 60) L.coins.push({ x, y: SURF_SEA() - 104 - 26, v: 1, taken: false }); }
+  tone(260, 0.5, 'sine', 0.05, 900); splashAt(rf.x - 20);
+}
+function surfSlip(g) {
+  g.ph = 'slip'; g.t = 0; g.wait = 999; g.ampTo = 8; g.v = 0; g.hop = { x0: P.x + P.w / 2, y0: P.y + P.h };
+}
+function surfboard(x, y, a, col, stripe) {
+  ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(a);
+  ctx.fillStyle = '#16121f'; ctx.fillRect(-32, -3, 64, 8); ctx.fillRect(-36, -5, 10, 7); ctx.fillRect(28, -6, 10, 7);
+  ctx.fillStyle = col; ctx.fillRect(-30, -2, 60, 5); ctx.fillRect(-34, -4, 8, 4); ctx.fillRect(28, -5, 8, 5); ctx.fillStyle = stripe; ctx.fillRect(-20, -2, 6, 5); ctx.fillRect(14, -2, 6, 5);
+  ctx.restore();
+}
+function surfWater(rf, g, x0, x1) {   // the water body from x0 to x1 (steps of 6 px, so the wave is made of blocks)
+  ctx.beginPath(); ctx.moveTo(x0, VH);
+  for (let x = x0; x < x1; x += 6) { const y = Math.round(surfY(rf, g, x + 3) / 3) * 3; ctx.lineTo(x, y); ctx.lineTo(Math.min(x1, x + 6), y); }
+  ctx.lineTo(x1, VH); ctx.closePath(); ctx.fill();
+}
+function surfColor() { const gr = ctx.createLinearGradient(0, SURF_SEA() - 110, 0, VH); gr.addColorStop(0, '#a4f4e8'); gr.addColorStop(0.45, '#52cfd6'); gr.addColorStop(1, '#2396b4'); return gr; }
+function drawSurf(rf) {
+  const g = G && G.raft && G.raft.rf === rf ? G.raft : null, X0 = rf.c0 * T, X1 = rf.c1 * T;
+  const a = Math.max(X0, Math.floor((cam - 12) / 6) * 6), b = Math.min(X1, cam + VW + 12); if (b <= a) return;
+  if (!g) surfboard(rf.done ? X1 - 44 : X0 + SURF_X0, surfY(rf, null, rf.done ? X1 - 44 : X0 + SURF_X0) - 1, 0, '#ff7f6a', '#ffffff');   // the board waits (behind the water's edge)
+  ctx.fillStyle = surfColor(); surfWater(rf, g, a, b);
+  ctx.fillStyle = 'rgba(255,255,255,.4)';   // streaks on the water; on the wave they run up its face
+  for (let i = Math.floor(a / 54); i * 54 < b; i++) { const x = i * 54 + hash(i) * 30 - (tick * 0.6) % 54, x2 = x + 18; if (x < X0 + 4 || x2 > X1 - 4) continue; const y = surfY(rf, g, x + 9); for (let k = 1; k < 4; k++) if (y + k * 20 < VH - 8) ctx.fillRect(Math.round(x + k * 9), Math.round(y + k * 20 - 2), 18 - k * 3, 2); }
+  for (let x = a; x < b; x += 6) {   // foam: a thin line on flat water, thick and tumbling along the wave's top
+    const y = Math.round(surfY(rf, g, x + 3) / 3) * 3, lift = SURF_SEA() - y, u = g ? x - (rf.x - g.off) : 999;
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, 6, lift > 20 && u > -90 && u < 26 ? 6 + Math.round(4 * Math.abs(Math.sin(x * 0.2 + tick * 0.12))) : 3);
+    if (g && g.amp > 60 && u > -60 && u < -6 && (x / 6 + (tick >> 2)) % 3 === 0) { ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillRect(x, y - 5 - (x * 7 + tick) % 9, 4, 4); }
+  }
+  if (g) {
+    const slope = x => clamp(Math.atan2(surfY(rf, g, x + 16) - surfY(rf, g, x - 16), 32), -0.4, 0.4);
+    const kx = rf.x - 84, al = g.ph === 'board' ? g.t / 22 : g.ph === 'off' ? Math.max(0, 1 - g.t / 18) : 1;   // Kuro, one board behind
+    if (kx > X0 + 20) { const ky = surfY(rf, g, kx) - 4; ctx.globalAlpha = clamp(al * (kx - X0 - 20) / 60, 0, 1); surfboard(kx, ky, slope(kx), '#ffd23f', '#e63946'); drawBaked(brotherSpr(), g.boost > 24 ? 'jump' : 'stand', false, { x: kx - 12, y: ky - 48, w: 24, h: 44 }); ctx.globalAlpha = 1; }
+    const wob = g.ph === 'slip' && g.t < 30 ? Math.sin(g.t * 0.5) * 0.2 : 0;
+    surfboard(rf.x, surfY(rf, g, rf.x) - 1, slope(rf.x) + wob, '#ff7f6a', '#ffffff');
+  }
+}
+function drawSurfFront(g) {   // over Kai: the water he stands in after a slip, and the three answers just ahead of him
+  const rf = g.rf;
+  if (g.ph === 'slip' && g.t >= 18 && g.t < 108) { ctx.fillStyle = surfColor(); ctx.globalAlpha = 0.72; const x = Math.floor((P.x - 14) / 6) * 6, x1 = x + 54; ctx.beginPath(); ctx.rect(x, SURF_SEA() - 14, 54, 60); ctx.save(); ctx.clip(); surfWater(rf, g, x, x1); ctx.restore(); ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 6, Math.round(surfY(rf, g, x + 27)) + 2, 42, 3); }
+  g.tiles = null;
+  if (!g.q || (g.ph !== 'ask' && !(g.ph === 'slip' && g.t < 100))) return;
+  g.tiles = g.opts.map((v, j) => ({ x: rf.x + 46 + j * 62, y: GR * T - 4.6 * T, w: 52, h: 40 }));
+  drawAskTiles(g);
+}
 function islandTable(px, b) {   // a little bamboo table for the fruit
   ctx.fillStyle = '#7a5a22'; ctx.fillRect(px - 22, b - 1.15 * T, 6, 1.15 * T); ctx.fillRect(px + 16, b - 1.15 * T, 6, 1.15 * T); ctx.fillRect(px - 18, b - 16, 36, 4);
   ctx.fillStyle = '#9a7a32'; ctx.fillRect(px - 30, b - 1.3 * T, 60, 8); ctx.fillStyle = '#ecca62'; ctx.fillRect(px - 29, b - 1.3 * T + 1, 58, 4);
@@ -14447,6 +14569,22 @@ function drawBrotherWaiting(cx, b) {   // Kuro waits by the hut, waves when Kai 
   if (x > cx + 2.2 * T) return;
   const hop = won && G.winT > 40 && G.winT < 110 ? Math.abs(Math.sin(G.winT * 0.18)) * 12 : 0;
   drawBaked(brotherSpr(), x > x0 + 1 ? (Math.floor(tick / 6) % 2 ? 'walkA' : 'stand') : hop > 2 || (near && !won && tick % 70 < 18) ? 'jump' : 'stand', x <= x0 + 1, { x, y: b - 44 - hop, w: 24, h: 44 });
+}
+// The boss's beach: the feast he took lies on its mat behind him; Kuro stands at the other end, cheers each hit, and
+// comes along when Kai walks up and holds out his hand.
+function broTick() {
+  const o = L.bro || (L.bro = { x: 6, hop: 0, walk: false, say: null }), b = L.boss, go = G.hand || b.dying > 0 || b.outro;
+  if (o.say && --o.say.t <= 0) o.say = null;
+  if (o.hop > 0) o.hop--; if (b.flash === 35) o.hop = 28;
+  const to = go ? Math.max(6, P.x - 40) : 6, d = to - o.x; o.walk = Math.abs(d) > 2.5; if (o.walk) o.x += Math.sign(d) * Math.min(3.2, Math.abs(d));
+}
+function drawCrabArena() {
+  const mx = L.w * T - 3.9 * T, b = GR * T;
+  ctx.fillStyle = '#7a5a22'; ctx.fillRect(mx - 6, b - 6, 128, 6); ctx.fillStyle = '#c9a24f'; ctx.fillRect(mx - 4, b - 6, 124, 4); ctx.fillStyle = '#8a6a2a'; for (let i = 0; i < 12; i++) ctx.fillRect(mx + i * 10, b - 5, 5, 2);   // the woven mat
+  ['pineapple', 'coconut', 'mango', 'coconut'].forEach((f, i) => drawPix(f, mx - 2 + i * 30, b - 34, 2.1));
+  const o = L.bro; if (!o) return;
+  const up = o.hop > 0 ? Math.sin(o.hop / 28 * Math.PI) * 16 : 0;
+  drawBaked(brotherSpr(), up > 2 ? 'jump' : o.walk && Math.floor(tick / 6) % 2 ? 'walkA' : 'stand', false, { x: o.x, y: b - 44 - up, w: 24, h: 44 });
 }
 function bayTurtle(pl) {   // Turtle Bay: a big sea turtle, its shell is the way across
   const x = Math.round(pl.x), y = Math.round(pl.y), w = pl.w, f = pl.dir, pd = Math.floor(tick / 14) % 2 * 3;
@@ -15155,9 +15293,11 @@ function render() {
   for (const e of L.enemies) { if (e.forgiven) { ctx.globalAlpha = Math.min(1, e.forgiven / 40); drawEnemy(e); ctx.globalAlpha = 1; heart(e.x + e.w / 2, e.y - 14 - (100 - e.forgiven) * 0.2, 8, '#ff5a8a'); } else drawEnemy(e); }
   drawPits(c0, c1);   // after enemies, so lava blobs rise out of the lava
   drawRainbowBridge();   // (the Rainbow suit's bridge, over the pit)
+  if (L.boss && G && L.world.key === 'island') drawCrabArena();
   drawBoss();
   if (L.boss) { drawOrbs(); }
   if (G) { drawTeamGhost(); drawTeamTwin(); drawDolphin(); drawRunner(); drawShopPow(); drawOwlEyes(); drawClone(); drawGifts(); drawHelpers(); drawDemo(); drawStripeFx(); if (L.fe) drawFeastFront(); drawPet(); drawPlayer(); if (L.xs) drawKaiLantern(); drawRunQ(); drawTeamFx(); drawGearFx(); drawCarriedScroll(); drawProjectiles(); drawParticles(); }
+  if (G && G.raft && G.raft.rf.surf) drawSurfFront(G.raft);
   if (L.twist && G) drawTwistFront();
   if (L.flavor && G) drawFlavorFront();
   if (L.water && !L.room) drawWaterFront();
