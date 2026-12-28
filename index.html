@@ -2546,7 +2546,7 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
     if (bay) [...L.mboxes].forEach((m, k, a) => { if (a.length > 3 && k % 2) L.mboxes.delete(m); });   // (three ? box questions here: the race has three)
     // The finale: the sand slopes up out of the water to a beach with the scroll and a little beach hut.
     // Deep sea: the scroll waits on an old anchor on the sea floor, by a little diving bell with lit windows.
-    if (bay) flat(6);
+    if (bay) { const c = flat(12); L.isle.push({ k: 'castle', coral: true, c0: c + 3, c1: c + 9, x: (c + 6.5) * T, n: 0, w: 0, pop: 0 }); }   // the coral garden that grows (ISLE.castle)
     const s = flat(26);
     if (L.abyss) { L.flagC = s + 12; L.castleC = s + 17; L.goalB = GR * T; }
     else if (bay) {   // and the sand climbs back up to a beach at the surface
@@ -2989,6 +2989,7 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
   [1, 2, 3, 4, 5, 6, 6].forEach((h, i) => { for (let k = 0; k < h; k++) map[GR - 1 - k][s + 2 + i] = 'S'; });
   coin(s + 8, GR - 8, 10);   // a red gem for climbing to the top
   L.flagC = s + 13; L.castleC = s + 17;
+  if (W.key === 'island') { L.isle.push({ k: 'castle', c0: s + 9, c1: s + 12, x: (s + 10.7) * T, n: 0, w: 0, pop: 0 }); L.decor = L.decor.filter(d => d < s + 7 || d > s + 13); }   // the sandcastle (ISLE.castle)
   addFlavor(L);
   addFriend(L);
   return L;
@@ -14986,6 +14987,45 @@ ISLE.bowl = {
 };
 function drawPin(x, y, a) { ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(a); ctx.fillStyle = '#6e5a44'; ctx.fillRect(-7, -17, 14, 34); ctx.fillStyle = '#c4ae8e'; ctx.fillRect(-5, -15, 10, 30); ctx.fillStyle = '#e2d2b6'; ctx.fillRect(-5, -15, 3, 30); ctx.fillStyle = '#ff7f6a'; ctx.fillRect(-5, -9, 10, 4); ctx.restore(); }
 function bigNut(x, y, a) { ctx.save(); ctx.translate(x, y); ctx.scale(1.7, 1.7); coconut(0, 0, a); ctx.restore(); }
+// What he built (owner's list: every right answer adds to it): a sandcastle by the hut at the end of the level, in Turtle Bay a coral
+// garden near the shore. It rises piece by piece as Kai comes near: one piece for every two right answers; no misses at all: a golden
+// flag and a little crab who moves in (under water: a baby turtle). Only drawn.
+const SAND = ['#f3dba4', '#e2bf7e', '#c39a58'];
+ISLE.castle = {
+  tick(o, p) {
+    const want = o.coral ? Math.min(20, G.solved) : Math.min(9, 1 + Math.floor(G.solved / 2));
+    if (Math.abs(p.x - o.x) < 8 * T && o.n < want && --o.w <= 0) { o.n++; o.pop = 12; o.w = o.coral ? 6 : 11; tone(420 + o.n * 46, 0.1, 'triangle', 0.03); if (!o.coral) burst(o.x + (Math.random() - 0.5) * 60, GR * T - 20, '#f3dba4', 5, 2); }
+    if (o.n >= want && !o.top && o.n > 1 && G.mistakes === 0 && G.solved > 5 && Math.abs(p.x - o.x) < 8 * T && --o.w < -14) { o.top = 1; sfx.win(); }
+    if (o.top && o.top < 60) o.top++; if (o.pop > 0) o.pop--;
+  },
+  back(o) {
+    const b = GR * T, x = Math.round(o.x);
+    if (o.coral) {
+      for (let k = 0; k < o.n; k++) {   // a round reef: low pieces outside, tall ones in the middle
+        const j = (k * 7) % 20, u = (j - 9.5) / 9.5, kind = ['branch', 'fan', 'brain', 'tube', 'tall', 'pillar', 'anemone'][k % 7], sz = kind === 'anemone' ? 5 : 3 + Math.round((1 - Math.abs(u)) * 3), rows = GARDEN_PIX[kind === 'anemone' ? 'branch' : kind], [c1, c2] = GARDEN_COLS[(k * 3) % 5], g = k === o.n - 1 && o.pop ? 1 - o.pop / 14 : 1;
+        ctx.save(); ctx.translate(x + u * 104, b - 10 - (1 - u * u) * 26); ctx.scale(1, g); seaPix(rows, -rows[0].length * sz / 2, -rows.length * sz + 6, sz, { x: c1, d: c2 }); ctx.restore();
+      }
+      if (o.n) for (let c = -2; c < 2; c++) bayCoral(x + c * T, b - T, 12, c + 40, false, (c + 9) % 5);
+      if (o.top) { const a = tick * 0.025; bayPic('honu' + (Math.floor(tick / 14) % 2), x + Math.cos(a) * 88, b - 150 + Math.sin(a) * 22, 2, Math.sin(a) < 0 ? 1 : -1, { a: Math.min(1, o.top / 20) }); }
+      return;
+    }
+    const n = o.n, pc = (i, f) => { if (n < i) return; const k = n === i && o.pop ? 1 - o.pop / 14 : 1; ctx.save(); ctx.translate(x, b); ctx.scale(1, k); f(); ctx.restore(); };
+    const R = (dx, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(dx, -y - h, w, h); };
+    const tower = (cx, w, h) => { R(cx - w / 2, 0, w, h, SAND[1]); R(cx - w / 2, 0, 5, h, SAND[0]); R(cx + w / 2 - 5, 0, 5, h, SAND[2]); R(cx - w / 2 - 4, h, w + 8, 7, SAND[0]); R(cx - w / 2 - 4, h, w + 8, 2, SAND[2]); for (let i = 0; i < 3; i++) R(cx - w / 2 - 4 + i * (w + 2) / 3 + 1, h + 7, (w + 8) / 5, 7, SAND[1]); R(cx - 3, h * 0.6, 6, 10, '#8a6236'); };
+    const flag = (cx, y, col, big) => { R(cx - 1, y, 3, big ? 34 : 22, '#8a5a2a'); const wv = Math.round(Math.sin(tick * 0.1) * 2); R(cx + 2, y + (big ? 18 : 10) + wv / 2, big ? 24 : 14, big ? 14 : 10, col); };
+    pc(7, () => tower(0, 34, 96)); pc(3, () => tower(-42, 28, 56)); pc(4, () => tower(42, 28, 56));
+    pc(1, () => { R(-62, 0, 124, 10, SAND[1]); R(-54, 10, 108, 5, SAND[0]); if (n < 2) R(-16, 10, 32, 14, SAND[0]); });
+    pc(2, () => { R(-44, 10, 88, 26, SAND[1]); R(-44, 32, 88, 5, SAND[0]); for (let i = 0; i < 6; i++) R(-40 + i * 15, 37, 8, 7, SAND[1]); R(-44, 20, 88, 2, SAND[2]); });
+    pc(5, () => { R(-11, 8, 22, 22, '#8a6236'); R(-8, 30, 16, 5, '#8a6236'); R(-11, 8, 3, 22, SAND[2]); });
+    pc(6, () => { for (const [dx, y, c] of [[-34, 14, '#ff9fb0'], [-22, 24, '#ffe3ea'], [22, 24, '#ffd23f'], [32, 14, '#ff9fb0'], [0, 38, '#ffe3ea']]) { R(dx - 4, y, 9, 5, c); R(dx - 2, y + 5, 5, 3, c); } });
+    pc(8, () => { flag(-42, 70, '#ff7f6a'); flag(42, 70, '#4cc0d8'); });
+    pc(9, () => { R(-74, 0, 14, 6, '#7fd8e0'); R(60, 0, 14, 6, '#7fd8e0'); R(-72, 6, 3, 18, '#4fa85a'); R(-78, 20, 14, 5, '#5fc06a'); R(68, 6, 3, 18, '#4fa85a'); R(62, 20, 14, 5, '#5fc06a'); });
+    if (o.top) {   // not one miss: a golden flag and a crab at the door
+      ctx.save(); ctx.translate(x, b); flag(0, n >= 7 ? 110 : 44, '#ffd23f', true); ctx.restore(); glowAt(x + 14, b - (n >= 7 ? 135 : 68), 30, 'rgba(255,220,100,.5)');
+      const w = Math.floor(tick / 14) % 2 * 2, cx = x + Math.min(24, o.top) + Math.sin(tick * 0.02) * 5; ctx.fillStyle = '#e8502e'; ctx.fillRect(cx - 9, b - 13, 18, 9); ctx.fillRect(cx - 14, b - 17 + w, 5, 6); ctx.fillRect(cx + 9, b - 17 + (2 - w), 5, 6); for (const d of [-8, -3, 2, 7]) ctx.fillRect(cx + d, b - 5, 2, 5); ctx.fillStyle = '#ffffff'; ctx.fillRect(cx - 5, b - 18, 4, 5); ctx.fillRect(cx + 1, b - 18, 4, 5); ctx.fillStyle = '#16121f'; ctx.fillRect(cx - 4, b - 17, 2, 3); ctx.fillRect(cx + 2, b - 17, 2, 3);
+    }
+  },
+};
 // ---- end of the island's things
 // No Jetpack flying over the crossings that are crossed with math: stepping stones, number bridges, swings and the ski lift.
 function noFlyHere(p) {
