@@ -40,3 +40,5 @@ About 20-22 problems: 6 gates (Palm Beach) or 7, 4 stepping stones, an animal, 6
 ## Testing
 
 A save with `best` for 0-27 opens it. A bot can step `update()` by hand: right, jump at walls and gaps, answer with `answerTarget()` / `tapAnswer`.
+
+**Kuro follows the whole level (owner, Dec 28 2026):** on the island `drawGifts` draws the cloak's follower (`followAt(34)`) for every player, cloak or not (the Brother's boost still needs the cloak); not during a surf ride (`G.raft`: he has his own board) or the boss fight (`L.bro`). He no longer waits by the hut (`drawBrotherWaiting` is unused).
