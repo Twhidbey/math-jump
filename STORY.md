@@ -75,8 +75,8 @@ Right answers put right what Kuro spoiled: Village bandits drop their Kuro signs
 
 ## After the story: Aloha Island (bonus world, once Kuro is home)
 
-- **Intro:** "A trip for two brothers! But a big crab took the beach feast. Grab a surfboard!" Pictures: "Two brothers, one trip!", "The Crab took the feast."
-- **The Big Grumpy Crab:** "Nobody asked ME to the feast!" After Kai holds out his hand: Kai "Come and eat with us." / Crab "Me? But I took it all." / Kuro "I ran off once. They saved me a place." / Crab "Then we share!"
+- **Intro:** "A trip for two brothers! But Captain Crab and his pirates took the beach feast. Grab a surfboard!" Pictures: "Two brothers, one trip!", "The pirates took the feast."
+- **Captain Crab (a pirate captain's hat; his crew of beach pirates comes to the feast at the end too):** "Nobody asked ME to the feast!" After Kai holds out his hand: Kai "Come and eat with us." / Crab "Me? But I took it all." / Kuro "I ran off once. They saved me a place." / Crab "Then we share!"
 - **Win card ("Everyone eats!"):** "The Crab has a place at the feast now." Pictures: "Come and eat with us.", "Me? But I took it all.", "There is a place for him."
 - **On the map:** "A sunny beach across the sea. The two brothers went there together."
 
