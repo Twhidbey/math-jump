@@ -2845,6 +2845,7 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
     for (let r = 0; r < GR; r++) { map[r][s + 13] = 'G'; map[r][s + 14] = 'G'; }
     L.stations.push({ s, q, answers, gate: [s + 13, s + 14], solved: false, opening: null, openT: 0, need: 1, got: 0 });   // one answer opens a gate; more math comes from number critters and math ? boxes
   }
+  if (W.key === 'island' && !goldSpots.length) chunk('stairs');   // always a place for the golden gem
   // A steady number of ? boxes: 3 in the first world up to 6 in the last. Extra ones become bricks;
   // missing ones turn bricks over solid ground into ? boxes, then go over open flat ground.
   {
@@ -8320,7 +8321,7 @@ function bossAttack(b) {
   sfx.attack();
 }
 
-const PAUSE_SAY = { kage: 'Sword stuck!', golem: 'Overheated!', bot: 'RECHARGING...', yeti: 'Ah-CHOO! Stuck!', octo: 'Arms all tangled!', scorpion: 'Tail in a knot!', crab: 'Claw stuck in the sand!', shogun: 'Catching his breath...' };
+const PAUSE_SAY = { kage: 'Sword stuck!', golem: 'Overheated!', bot: 'RECHARGING...', yeti: 'Ah-CHOO! Stuck!', octo: 'Arms all tangled!', scorpion: 'Tail in a knot!', crab: 'Claw stuck!', shogun: 'Catching his breath...' };
 // little bits of show while the boss is open
 function pauseFx(b) {
   const cx = b.x + b.w / 2;
@@ -9295,7 +9296,7 @@ function openMap() {
     [{ label: 'Back', fn: toMenu, primary: true }, { label: `Kuro's journal ${pagesFound()}/${JOURNAL.length}`, fn: () => { hide('msg'); openJournal(); }, alt: true }]);
   [...$('scrollRow').children].forEach(orig => { const b = orig.cloneNode(true); if (!orig.disabled) b.onclick = () => { hide('msg'); orig.click(); }; $('storyScrolls').appendChild(b); });
   const cv = $('mapCv'), c = cv.getContext('2d'), open = unlockedCount(), home = !!prog.best[bossOf(STORY_W - 1)];
-  const here = Math.min(STORY_W - 1, STAGES[Math.min(open - 1, STAGES.length - 1)].w), reached = w => open > w * PER_WORLD;
+  const here = Math.min(STORY_W - 1, STAGES[newestStage()].w), reached = w => open > w * PER_WORLD;
   const small = document.createElement('canvas'); small.width = MAP_W; small.height = MAP_H;
   drawWorldMap(small.getContext('2d'), reached, home);
   c.imageSmoothingEnabled = false; c.drawImage(small, 0, 0, 1000, 640);
@@ -15448,6 +15449,8 @@ function begin() {
   }
 }
 
+// Where Kai stands on the home screen. (With Unlock all levels on, he stays in the story until it is finished.)
+function newestStage() { return Math.min(unlockedCount() - 1, prog.best[bossOf(STORY_W - 1)] ? STAGES.length - 1 : STORY_N - 1); }
 function unlockedCount() {
   if (prog.allOpen) return STAGES.length;
   let n = 1;
@@ -15546,7 +15549,7 @@ function buildMenu() {
     STAR_NAMES.forEach((_, p) => { const b = $('starBtn' + (p + 1)); if (b && starOpenPart(p)) b.onclick = () => { audio(); startStar(p); }; });
   }
   const box = $('worlds'); box.innerHTML = '';
-  const open = unlockedCount(), here = Math.min(open - 1, STAGES.length - 1);
+  const open = unlockedCount(), here = newestStage();
   const DECOR = [['blossom', 'torii', 'blossom'], ['volcano', 'flame', 'volcano'], ['gear', 'bolt', 'gear'], ['flake', 'pine', 'flake'], ['fish', 'gem', 'fish'], ['cactus', 'arch', 'cactus'], ['moon', 'pagoda', 'star'], ['palm', 'pineapple', 'palm']];
   WORLDS.forEach((W, w) => {
     const won = !!prog.best[bossOf(w)], found = [0, 1, 2].filter(j => prog.best[w * PER_WORLD + j]).length;
@@ -15896,7 +15899,7 @@ function badgeHow(bd) {
 }
 function renderShop() {
   $('bank').textContent = prog.bank;
-  if (stallI == null) { const open = unlockedCount(); stallI = Math.min(6, STAGES[Math.min(open - 1, STAGES.length - 1)].w); }   // start at the newest world's stall
+  if (stallI == null) { stallI = Math.min(6, STAGES[newestStage()].w); }   // start at the newest world's stall
   renderStallCards(); drawRoad();
 }
 function shopItem(grid, it) {
@@ -15957,7 +15960,7 @@ function toMenu() {
   if (updateBeforeLeaving(null)) return;
   puff();
   mode = 'menu'; G = null; P = null; RC = null; document.body.classList.remove('racing'); playMusic('menu');
-  const newest = Math.min(unlockedCount() - 1, STAGES.length - 1);
+  const newest = newestStage();
   L = buildLevel(STAGES[newest].w * PER_WORLD);   // menu backdrop shows the newest world
   ambient.length = 0;
   hide('msg'); hide('shop'); hide('skills'); hide('settings'); hide('badges'); hide('raceSetup'); hide('pauseBtn'); showTouch(false); buildMenu(); show('menu');
