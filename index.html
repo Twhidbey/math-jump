@@ -1767,6 +1767,9 @@ const friendOf = def => (def.boss ? null : FRIENDS.find(f => f.w === def.w && f.
 const FLAVORS = ['sakura', 'grove', 'frogs', 'vents', 'bubbles', 'shrooms', 'steam', 'boxes', 'lab', 'snowmen', 'chimes', 'wind', 'lanterns', 'owls', 'bats', 'anemones', 'otters', 'glowjelly', 'arches', 'cactus', 'sunbeams', 'palms', null, 'blowholes'];   // addFlavor (the last three: the sea)
 const TWISTS = ['kite', 'spring', 'koi', 'rocks', 'chase', 'dark', 'gears', 'conveyor', 'lasers', 'ice', 'icicles', 'avalanche', 'walljump', 'ladders', 'sneak', 'drift', 'kelp', 'barrels', 'crumble', 'devil', 'quicksand', null, 'turtles', null];   // (…, the desert's three, then the bonus world: surfing is what makes it different; Turtle Bay is under water: hold on to a turtle)
 // Turtle Bay (island level 2, all under water): its reef fish, and the swoop a sea turtle takes Kai on (x, y at 0..1).
+// Which of the island's own things comes before which gate (level: gate).
+const ISLE_PLAN = [{ 0: 'bowl', 5: 'bowl' }, {}, {}];
+const ISLE_LOG = 3.5 * 36;   // how high the bowling log lies over the sand (px)
 const BAY_TOP = 3, BAY_BANK = [4, 5, 7, 9, 11];   // the surface's row (never moves), and the rows of the steep sand bank under each beach
 const BAY_FISH = ['tang', 'butter', 'idol', 'humu', 'parrot'];
 const honuPath = (t, u) => [t.x + u * 11 * T, t.y + Math.sin(u * Math.PI) * 3.6 * T];
@@ -2660,6 +2663,14 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
     flat(4); const c0 = addCols(SURF_LEN); flat(4);
     (L.rafts || (L.rafts = [])).push({ surf: true, feel: def.k, c0, c1: c0 + SURF_LEN, booms: [], done: false, x: c0 * T + SURF_X0 });
   }
+  // Aloha Island's own things (ISLE), one or two between the gates; each on plain flat sand of its own.
+  function isleChunk(k) {
+    const add = o => { L.isle.push(o); return o; };
+    if (k === 'bowl') {   // coconut bowling: three coconuts on a high log, driftwood pins further along
+      const s = flat(24), q = L.gen();
+      add({ k, c0: s, c1: s + 23, q, x: (s + 7.5) * T, pins: (s + 18) * T, st: 'ask', t: 0, nuts: choices(q, 3).map((val, j) => ({ val, x: (s + 5.5 + j * 2) * T, y: GR * T - ISLE_LOG - 14, vx: 0, vy: 0, a: 0, st: 'log' })) });
+    }
+  }
   // The snow world's crossing is a classic ski lift instead: a boarding station on the ground, open ground under the
   // cable with a tower halfway, a 6-block cliff with the top station, and stairs back down.
   function liftChunk() {
@@ -2834,7 +2845,7 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
       for (let c = s0 + 2; c < s0 + 14; c += 7) fe.lamps.push({ x: c * T + T / 2, lit: 0 });
     }
   }
-  L.squads = []; L.steps = [];
+  L.squads = []; L.steps = []; if (W.key === 'island') L.isle = [];
   // Bridges and stepping stones take turns, level by level (each is in about half the levels). Kindergarten math never
   // gets a number-stone bridge (carrying stones to an exact sum is the trickiest thing in the game): stones every level.
   const young = shared ? true : skill.tier === 1, useBridge = !young && (star ? spart === 1 || spart === 4 : slotOf(def) % 2 === 1 && W.key !== 'desert' && W.key !== 'island');   // (the desert always has stones: Hoodoo Trail's are the hoodoo hop; The Star Road: stones in the dark part)
@@ -2852,13 +2863,15 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
   const wk = def.boss || shared ? [] : wallKinds(skill), wallGate = wk.length && def.n >= 3 ? (feast ? 3 : star ? (spart === 1 ? 3 : -1) : feedAt) : -1;   // older players: the middle gate is a pattern wall
   for (let i = 0; i < def.n; i++) {
     const gi = feast ? fpart * FEAST_PER + i : i;   // (The Feast: this gate's number along the whole road)
+    const own = W.key === 'island' && ISLE_PLAN[def.k][gi];   // Aloha Island: this gate's own thing (ISLE_PLAN)
+    if (own) isleChunk(own);
     if (gi === feedAt) {   // one hungry animal per level, mid-way, with three numbered foods floating ahead of it
       const s0 = flat(11), [kind, food] = feast ? ['turkey', 'acorn'] : star && spart === 1 ? ['lamb', 'hay'] : ANIMALS[slotOf(def)] || ANIMALS[0], q = wordQ(L.gen(), kind, food);
       L.squads.push({ s: s0, q, done: false, kind, food, ax: (s0 + 9) * T + T / 2, foods: choices(q, 3).map((val, j) => ({ x: (s0 + 3 + j * 2) * T + T / 2, y: GR * T - 2.1 * T, val })) });
       run();
     }
     const shore = feast && gi === FEAST_PER;   // (the travellers' gate comes straight after the shore)
-    const n = shore ? 0 : ri(rng, 1, 2);   // short runs between gates: more math, less walking
+    const n = shore ? 0 : own ? 1 : ri(rng, 1, 2);   // short runs between gates: more math, less walking
     for (let k = 0; k < n; k++) chunk(kinds[ri(rng, 0, kinds.length - 1)]);
     if (useBridge && (i === 2 || (i === 5 && def.w >= 2 && !star))) { bridgeChunk(); run(); }
     if (gi === doorAt) doorChunk();
@@ -2881,7 +2894,7 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
   // missing ones turn bricks over solid ground into ? boxes, then go over open flat ground.
   {
     const want = feast || star ? 3 : { japan: 3, lava: 4, robot: 5, snow: 5, sea: 5, desert: 5, castle: 6 }[W.key] || 5, boxes = [], spare = [];
-    const nearGate = c => (W.key === 'island' && (L.rafts || []).some(r => c >= r.c0 - 5 && c <= r.c1 + 5)) || (L.swings || []).some(w => c >= w.s - 2 && c <= w.e + 2) || L.steps.some(z => c >= z.c0 - 6 && c <= z.c0 + z.w + 2) || L.squads.some(q => c >= q.s && c <= q.s + 10) || L.stations.some(st => c >= st.s - 1 && c <= st.gate[1] + 1) || L.walls.some(w => c >= w.s - 1 && c <= w.gate[1] + 1) || L.bridges.some(b => c >= b.signC - 1 && c <= b.altarC + 1) || L.doors.some(d => Math.abs(c - d.c) <= 2);
+    const nearGate = c => (L.isle || []).some(o => c >= o.c0 - 1 && c <= o.c1 + 1) || (W.key === 'island' && (L.rafts || []).some(r => c >= r.c0 - 5 && c <= r.c1 + 5)) || (L.swings || []).some(w => c >= w.s - 2 && c <= w.e + 2) || L.steps.some(z => c >= z.c0 - 6 && c <= z.c0 + z.w + 2) || L.squads.some(q => c >= q.s && c <= q.s + 10) || L.stations.some(st => c >= st.s - 1 && c <= st.gate[1] + 1) || L.walls.some(w => c >= w.s - 1 && c <= w.gate[1] + 1) || L.bridges.some(b => c >= b.signC - 1 && c <= b.altarC + 1) || L.doors.some(d => Math.abs(c - d.c) <= 2);
     for (let c = 0; c < L.w; c++) for (let r = 0; r < GR; r++) {
       if (map[r][c] === '?') boxes.push([r, c]);
       else if (map[r][c] === 'B' && r === GR - 4 && map[GR][c] === '#') spare.push([r, c]);
@@ -2902,8 +2915,10 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
   // Every other ? box asks a quick question before giving its prize.
   L.mboxes = new Set();
   { let k = 0; for (let c = 0; c < L.w; c++) for (let r = 0; r < GR; r++) if (map[r][c] === '?' && !L.stations.some(st => c > st.s - 9 && c <= st.gate[1]) && (L.gen.fx || k++ % 2 === 0)) L.mboxes.add(c + ',' + r); }   // not right before a gate
+  if (W.key === 'island') [...L.mboxes].forEach((m, k) => { if (k > 1) L.mboxes.delete(m); });   // (two ? box questions: the island has its own math too)
+  if (L.isle) L.decor = L.decor.filter(d => !L.isle.some(o => d >= o.c0 - 1 && d <= o.c1));
   // Gems mostly come from right answers now, so only every other small loose gem stays.
-  { let k = 0; L.coins = L.coins.filter(c => c.v >= 10 || k++ % 2 === 0); }
+  { let k = 0; L.coins = L.coins.filter(c => c.v >= 10 || c.one || k++ % 2 === 0); }
   // One flaming golden gem: about four tiles above a pillar or stair top, so you have to climb up and jump for it.
   if (!def.boss && goldSpots.length) {
     const g = goldSpots[Math.floor(rng() * goldSpots.length)];
@@ -7436,7 +7451,7 @@ function addFlavor(L) {
   L.flavor = L.def.boss ? null : FLAVORS[slotOf(L.def)]; L.fl = []; L.chimeN = 0; L.windT = 0;
   if (!L.flavor) return;
   const rng = mulberry32(777 + L.def.si * 131), map = L.map, end = L.flagC - 14, Y = GR * T;
-  const busy = c => (L.rafts || []).some(r => r.surf && c >= r.c0 - 4 && c <= r.c1 + 5) || (L.swings || []).some(w => c >= w.s - 2 && c <= w.e + 2) || (L.steps || []).some(z => c >= z.c0 - 6 && c <= z.c0 + z.w + 2) || (L.squads || []).some(q => c >= q.s && c <= q.s + 10) || L.stations.some(st => c >= st.s - 1 && c <= st.gate[1] + 1) || (L.walls || []).some(w => c >= w.s - 1 && c <= w.gate[1] + 1) || L.bridges.some(b => c >= b.signC - 1 && c <= b.c0 + b.w + 1) || L.doors.some(d => Math.abs(c - d.c) <= 2)
+  const busy = c => (L.isle || []).some(o => c >= o.c0 - 1 && c <= o.c1 + 1) || (L.rafts || []).some(r => r.surf && c >= r.c0 - 4 && c <= r.c1 + 5) || (L.swings || []).some(w => c >= w.s - 2 && c <= w.e + 2) || (L.steps || []).some(z => c >= z.c0 - 6 && c <= z.c0 + z.w + 2) || (L.squads || []).some(q => c >= q.s && c <= q.s + 10) || L.stations.some(st => c >= st.s - 1 && c <= st.gate[1] + 1) || (L.walls || []).some(w => c >= w.s - 1 && c <= w.gate[1] + 1) || L.bridges.some(b => c >= b.signC - 1 && c <= b.c0 + b.w + 1) || L.doors.some(d => Math.abs(c - d.c) <= 2)
     || L.water && ((L.currents || []).some(cu => c >= cu.c0 - 2 && c <= cu.c0 + 16) || (L.counts || []).some(ct => c * T >= ct.xs[0] - 3 * T && c * T <= ct.xs[ct.n - 1] + T) || (L.clams || []).some(cl => Math.abs(c * T - cl.x) < 2 * T)
     || (L.gearChest && Math.abs(c * T - L.gearChest.x) < 3 * T) || (L.ship && c >= L.ship.c - 2 && c <= L.ship.c + L.ship.w + 1) || (L.leaps || []).some(l => c >= l.c - 3 && c <= l.c + 5) || (L.vents || []).some(v => Math.abs(c * T - v.x) < 2 * T) || L.fx.some(f => c * T >= f.x - T && c * T <= f.x + (f.w || T) + T));   // (the sea only: land levels unchanged)
   const clear = (c, h) => { if (c < 1 || c >= L.w - 1 || map[GR][c] !== '#') return false; for (let r = GR - h; r < GR; r++) if (map[r][c] !== '.') return false; return true; };
@@ -14901,6 +14916,54 @@ function drawRing(x, y, front, on) {   // a ring of light bubbles to swim throug
     const s = 6 + (i % 3) * 2; ctx.fillStyle = on ? '#fff3a8' : '#e6fbff'; ctx.fillRect(Math.round(x + Math.cos(a) * 24 - s / 2), Math.round(y + Math.sin(a) * 62 - s / 2), s, s); ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(x + Math.cos(a) * 24 - s / 2), Math.round(y + Math.sin(a) * 62 - s / 2), 3, 3);
   }
 }
+// Coconut bowling (Palm Beach): three numbered coconuts on a high log. Bonk one from below (or use the buttons): the right one
+// hops down, rolls along the sand and knocks over the driftwood pins, gems fly out. A wrong one drops with a thud and the right
+// one lights up. Walking past without answering is fine.
+const headHit = (p, x, y, w) => p.vy < 0 && Math.abs(p.x + p.w / 2 - x) < w && p.y < y + 4 && p.y > y - 18;
+ISLE.bowl = {
+  tick(o, p) {
+    o.t++; const Y = GR * T - 13;
+    if (o.st === 'ask' && o.on) for (let i = 0; i < 3 && o.st === 'ask'; i++) if (headHit(p, o.nuts[i].x, GR * T - ISLE_LOG + 6, 34)) { p.vy = 1; ISLE.bowl.pick(o, i); }
+    for (const n of o.nuts) {
+      if (n.st !== 'roll' && n.st !== 'drop') continue;
+      n.vy += 0.5; n.x += n.vx; n.y += n.vy; n.a += n.vx * 0.075;
+      if (n.y > Y) { n.y = Y; if (n.vy > 3) { sfx.bump(); burst(n.x, GR * T - 2, '#e8d2a0', 6, 2); } n.vy = n.vy > 4 ? -n.vy * 0.35 : 0; if (n.st === 'drop') n.vx *= 0.7; else if (!o.hit) n.vx = Math.min(8.4, n.vx + 0.5); }
+      if (n.st === 'roll' && !o.hit && n.x > o.pins - 26) {   // strike!
+        o.hit = o.t; n.vx = 4; shake(8, 4); sfx.brick(); sfx.win(); payGems(o.pins, GR * T - 50, 5);
+        o.logs = [0, 1, 2, 3, 4, 5].map(i => ({ x: o.pins + [-24, 0, 24, -12, 12, 0][i], y: GR * T - 18 - [0, 0, 0, 34, 34, 68][i], vx: 2 + Math.random() * 4, vy: -5 - Math.random() * 6, a: 0, va: (Math.random() - 0.3) * 0.4 }));
+      }
+      if (n.st === 'roll' && o.hit) n.vx *= 0.95;
+    }
+    for (const l of o.logs || []) { l.vy += 0.45; l.x += l.vx; l.y += l.vy; l.a += l.va; if (l.y > GR * T - 5) { l.y = GR * T - 5; l.vy *= -0.3; l.vx *= 0.7; l.a = Math.PI / 2; l.va = 0; } }
+  },
+  target(o) {
+    const cx = P.x + P.w / 2; o.on = o.st === 'ask' && cx > o.x - 7 * T && cx < o.x + 5 * T; if (!o.on) return null;
+    if (o.shownAt == null) o.shownAt = G.time; return { q: o.q, vals: o.nuts.map(n => n.val) };
+  },
+  pick(o, i) {
+    if (o.st !== 'ask') return; const n = o.nuts[i], right = n.val === o.q.ans; isleMark(o.q, right, o.shownAt, n.x, n.y - 20);
+    o.st = right ? 'right' : 'wrong'; n.st = right ? 'roll' : 'drop'; n.vy = -4; n.vx = right ? 2.5 : -0.8;
+  },
+  back(o) {
+    const b = GR * T, y = b - ISLE_LOG, x0 = o.x - 3.1 * T, w = 6.2 * T;
+    for (const x of [x0 + 10, x0 + w - 24]) { ctx.fillStyle = '#5a3f22'; ctx.fillRect(x, y + 8, 14, ISLE_LOG - 8); ctx.fillStyle = '#7a5630'; ctx.fillRect(x + 3, y + 8, 4, ISLE_LOG - 8); }
+    ctx.fillStyle = '#4a321a'; ctx.fillRect(x0, y - 2, w, 14); ctx.fillStyle = '#8a6236'; ctx.fillRect(x0 + 2, y - 2, w - 4, 10); ctx.fillStyle = '#a87c48'; ctx.fillRect(x0 + 2, y - 2, w - 4, 3); ctx.fillStyle = '#d9b47c'; ctx.fillRect(x0 + w - 6, y, 6, 9);
+    if (!o.hit) {   // the pins: a little pile of driftwood with gems behind
+      drawGem(o.pins - 12, b - 48, 5, tick * 0.05); drawGem(o.pins + 13, b - 48, 5, 1 + tick * 0.05);
+      [[-24, 0], [0, 0], [24, 0], [-12, 34], [12, 34], [0, 68]].forEach(([dx, dy], i) => drawPin(o.pins + dx, b - 18 - dy, i % 2 ? 0.05 : -0.05));
+    } else for (const l of o.logs) drawPin(l.x, l.y, l.a);
+    o.nuts.forEach((n, i) => {
+      const lit = o.st === 'wrong' && n.val === o.q.ans; if (n.st === 'log' && (o.on || lit)) glowAt(n.x, n.y, 30, lit ? 'rgba(120,255,160,.7)' : 'rgba(255,240,170,.5)');
+      bigNut(n.x, n.y - (o.on && n.st === 'log' ? Math.abs(Math.sin(tick * 0.08 + i)) * 2 : 0), n.a);
+      if (n.st !== 'log') return;
+      const [c1] = ansCol(i); ctx.globalAlpha = o.st !== 'ask' && !lit ? 0.4 : 1; ctx.fillStyle = lit ? '#2ecc71' : c1; rrect(n.x - 25, n.y - 48, 50, 32, 8); ctx.fill(); ctx.fillStyle = lit ? '#d4ffe2' : '#ffffff'; rrect(n.x - 22, n.y - 45, 44, 26, 6); ctx.fill();   // its number, on a white plate
+      ctx.font = `${String(n.val).length > 3 ? 16 : 20}px "Lilita One", "Trebuchet MS", sans-serif`; ctx.fillStyle = '#1a1426'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.on || o.st !== 'ask' ? n.val : '?', n.x, n.y - 31); ctx.globalAlpha = 1;
+      if (!isTouch && o.on) keyTag(ANS_KEYS(3)[i], n.x + 24, n.y - 46);
+    });
+  },
+};
+function drawPin(x, y, a) { ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(a); ctx.fillStyle = '#6e5a44'; ctx.fillRect(-7, -17, 14, 34); ctx.fillStyle = '#c4ae8e'; ctx.fillRect(-5, -15, 10, 30); ctx.fillStyle = '#e2d2b6'; ctx.fillRect(-5, -15, 3, 30); ctx.fillStyle = '#ff7f6a'; ctx.fillRect(-5, -9, 10, 4); ctx.restore(); }
+function bigNut(x, y, a) { ctx.save(); ctx.translate(x, y); ctx.scale(1.7, 1.7); coconut(0, 0, a); ctx.restore(); }
 // ---- end of the island's things
 // No Jetpack flying over the crossings that are crossed with math: stepping stones, number bridges, swings and the ski lift.
 function noFlyHere(p) {
