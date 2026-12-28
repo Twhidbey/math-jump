@@ -286,6 +286,7 @@
   .z-castle { background: linear-gradient(#0d1033, #4b2a8a); color: #fff; }
   .z-sea { background: linear-gradient(#7ad8ff, #1f6aa8); color: #fff; }
   .z-desert { background: linear-gradient(#ffd9a8, #c2562c); color: #fff; }
+  .z-island { background: linear-gradient(#6cc8f5, #eccb8c); color: #fff; }
   .zone .wname { position: relative; z-index: 2; margin: 0 2px; }
   .zmap { position: relative; height: 160px; }
   .zmap svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -304,6 +305,7 @@
   .z-castle .node:not(.boss) { background: #a678ff; color: #fff; }
   .z-sea .node:not(.boss) { background: #ff7aa8; color: #fff; }
   .z-desert .node:not(.boss) { background: #ff9f43; color: #3a1a0a; }
+  .z-island .node:not(.boss) { background: #ff7f6a; color: #fff; }
   .node.won { border-color: #ffd23f; }
   .node .xmk { position: absolute; top: -12px; right: -10px; width: 24px; height: auto; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(0 1px 0 rgba(0,0,0,.45)); }
 
@@ -388,7 +390,7 @@
   .node:disabled { filter: saturate(.45) brightness(.62); border-color: rgba(255,255,255,.6); cursor: not-allowed; }
   .z-japan .node:disabled:not(.boss) { background: #ff7eb6 !important; } .z-lava .node:disabled:not(.boss) { background: #ff8c1a !important; }
   .z-robot .node:disabled:not(.boss) { background: #4cc9f0 !important; } .z-snow .node:disabled:not(.boss) { background: #3aa0dc !important; }
-  .z-castle .node:disabled:not(.boss) { background: #a678ff !important; } .node.boss:disabled { background: #6a1a2a !important; }
+  .z-castle .node:disabled:not(.boss) { background: #a678ff !important; } .z-island .node:disabled:not(.boss) { background: #ff7f6a !important; } .node.boss:disabled { background: #6a1a2a !important; }
   .node.boss:disabled .bossimg { filter: brightness(0) opacity(.75); }
   .node .boss-lock { position: absolute; right: -6px; bottom: -6px; width: 26px !important; height: 26px !important; }
   .homebar { display: grid; grid-template-columns: auto 1fr auto auto; grid-template-areas: "player rank race dojo"; gap: 8px; align-items: center; margin: 4px 0 2px; width: min(720px, 100%); }
@@ -1087,6 +1089,15 @@ const WORLDS = [
     gate: ['#4b2a6b', '#22113a', '#a678ff', '#ffd23f'], dojo: ['#2a3152', '#141830', '#ffd23f'],
     intro: `Kuro made himself king of this castle. Sensei says: <i>"Love him anyway."</i>`,
     boss: { kind: 'shogun', name: 'The Shadow Shogun', hp: 8, taunt: 'Go home, little brother!' } },
+  // The bonus world (added Dec 2026): the two brothers' trip together after the story. It sits AFTER the seven story
+  // worlds (STORY_W), so nothing in the story, the saves or the stage numbers moved. Slot 21-23, stages 28-31. No scrolls:
+  // each level wins back a fruit for the beach feast. Notes in docs/island.md.
+  { key: 'island', name: 'Aloha Island', scroll: 'Beach feast', slot: 21, walker: 'crab', pit: 'lagoon', flag: '#ff7f6a',
+    skies: [['#6cc8f5', '#e4f8f2'], ['#58bdf0', '#d6f4ee'], ['#ff9464', '#ffe3a6'], ['#5a4488', '#ff9f80']],   // morning, midday, sunset; the boss: just after sunset
+    brick: ['#d29a58', '#85562a'], pipe: ['#8d8a86', '#5c5956', '#b5b1ab'], stair: ['#e0b878', '#9a7038', '#f6dca6'],
+    gate: ['#c9a24f', '#7a5a22', '#f0d48a', '#ffd23f'], dojo: ['#f0d9a8', '#8a5a2a', '#ff7f6a'],
+    intro: `A trip for two brothers! But a big crab took the beach feast. Grab a surfboard!`,
+    boss: { kind: 'crab', name: 'The Big Grumpy Crab', hp: 7, taunt: 'Nobody asked ME to the feast!' } },
 ];
 
 // ---------------------------------------------------------------- math skills
@@ -1390,8 +1401,12 @@ const STAGES = [
   { w: 4, name: 'Coral Reef', n: 8, enemy: 0.3, pit: 0, si: 20 }, { w: 4, name: 'Kelp Forest', n: 8, enemy: 0.35, pit: 0, si: 21 }, { w: 4, name: 'Sunken Ship', n: 9, enemy: 0.4, pit: 0, si: 22 }, { w: 4, boss: true, si: 23 },
   { w: 5, name: 'Arch Canyon', n: 8, enemy: 0.36, pit: 3, si: 24 }, { w: 5, name: 'Hoodoo Trail', n: 9, enemy: 0.4, pit: 3, si: 25 }, { w: 5, name: 'Slot Canyon', n: 9, enemy: 0.44, pit: 3, si: 26 }, { w: 5, boss: true, si: 27 },
   { w: 6, name: 'Lantern Roofs', n: 8, enemy: 0.4, pit: 3, si: 16 }, { w: 6, name: 'Moon Tower', n: 9, enemy: 0.45, pit: 3, si: 17 }, { w: 6, name: 'Shadow Walls', n: 9, enemy: 0.48, pit: 3, si: 18 }, { w: 6, boss: true, si: 19 },
+  { w: 7, name: 'Palm Beach', n: 7, enemy: 0.25, pit: 2, si: 28, spd: 1.2 }, { w: 7, name: 'Turtle Bay', n: 7, enemy: 0.3, pit: 3, si: 29, spd: 1.3 }, { w: 7, name: 'Sunset Surf', n: 8, enemy: 0.34, pit: 3, si: 30, spd: 1.4 }, { w: 7, boss: true, si: 31 },   // the bonus world (spd = its walkers' own speed)
 ];
 const PER_WORLD = 4, bossOf = w => w * PER_WORLD + 3;
+// The story is the first seven worlds; world 8 (Aloha Island) is a bonus that opens once Kuro is home. Everything that
+// means "the whole story" (the ending, "all scrolls", every-world badges, team play) counts to STORY_W / STORY_N.
+const STORY_W = 7, STORY_N = STORY_W * PER_WORLD;
 STAGES.forEach((s, i) => { s.k = i % PER_WORLD; s.label = s.boss ? 'BOSS' : `${s.w + 1}-${s.k + 1}`; if (s.si === undefined) s.si = i; });
 // si = the stage's original number (the castle kept its own when the sea world went in before it), so level layouts
 // and speeds stay the same. slotOf = the level's index in the per-level lists (TWISTS, MOVES, ANIMALS...): the first
@@ -1704,18 +1719,19 @@ const ANIMALS = [['rabbit', 'carrot'], ['panda', 'bamboo'], ['duck', 'bread'], [
   ['robodog', 'bolt'], ['robocat', 'battery'], ['drone', 'spark'], ['penguin', 'fish'], ['seal', 'fish'], ['fox', 'berries'],
   ['cat', 'riceball'], ['moonrabbit', 'dango'], ['raccoon', 'apple'],
   ['turtle', 'jelly'], ['otter', 'clam'], ['seahorse', 'shrimp'],   // the sea (slots 15–17): Coral Reef, Kelp Forest, Sunken Ship
-  ['roadrunner', 'bug'], ['tortoise', 'pear'], ['coyote', 'bone']];   // the desert (slots 18–20): Arch Canyon, Hoodoo Trail, Slot Canyon
+  ['roadrunner', 'bug'], ['tortoise', 'pear'], ['coyote', 'bone'],   // the desert (slots 18–20): Arch Canyon, Hoodoo Trail, Slot Canyon
+  ['seal', 'fish'], ['turtle', 'leaf'], ['nene', 'berries']];   // Aloha Island (slots 21–23): Palm Beach, Turtle Bay, Sunset Surf
 // One short story per level at the hungry animal (shown to readers, 2nd grade and up): same numbers, same answer,
 // so choosing the operation is practised without touching the Fact Book. Think skills and missing numbers stay plain.
-const WORD_ANIMAL = { coyote: 'coyote pup', robodog: 'robot dog', robocat: 'robot cat', moonrabbit: 'moon rabbit', turtle: 'sea turtle', otter: 'sea otter' };
+const WORD_ANIMAL = { coyote: 'coyote pup', robodog: 'robot dog', robocat: 'robot cat', moonrabbit: 'moon rabbit', turtle: 'sea turtle', otter: 'sea otter', nene: 'goose' };
 const WORD_FOOD = { hay: ['bundle of hay', 'bundles of hay'], carrot: ['carrot', 'carrots'], bamboo: ['bamboo', 'bamboo'], bread: ['bread', 'bread'], bug: ['bug', 'bugs'], chili: ['chili', 'chilis'],
   mushroom: ['mushroom', 'mushrooms'], bolt: ['bolt', 'bolts'], battery: ['battery', 'batteries'], spark: ['spark', 'sparks'], fish: ['fish', 'fish'],
   berries: ['berry', 'berries'], riceball: ['rice ball', 'rice balls'], dango: ['dango', 'dango'], apple: ['apple', 'apples'],
-  jelly: ['jellyfish', 'jellyfish'], clam: ['clam', 'clams'], shrimp: ['shrimp', 'shrimp'], pear: ['cactus pear', 'cactus pears'], bone: ['bone', 'bones'], acorn: ['acorn', 'acorns'] };
+  jelly: ['jellyfish', 'jellyfish'], clam: ['clam', 'clams'], shrimp: ['shrimp', 'shrimp'], pear: ['cactus pear', 'cactus pears'], bone: ['bone', 'bones'], acorn: ['acorn', 'acorns'], leaf: ['leaf', 'leaves'] };
 function wordQ(q, animal, food) {
   if (!q || q.missing || q.step || q.puzzle || !['+', '−', '×', '÷'].includes(q.op)) return q;
   const an = WORD_ANIMAL[animal] || animal, [one, many] = WORD_FOOD[food] || [food, food + 's'], f = n => (n === 1 ? one : many);
-  const ans = /(s|x|sh|ch)$/.test(an) ? an + 'es' : an + 's', { a, b } = q;
+  const ans = an === 'goose' ? 'geese' : /(s|x|sh|ch)$/.test(an) ? an + 'es' : an + 's', { a, b } = q;
   const story = q.op === '+' ? `The ${an} has ${a} ${f(a)} and finds ${b} more. How many?`
     : q.op === '−' ? `The ${an} had ${a} ${f(a)} and ate ${b}. How many left?`
     : q.op === '×' ? `The ${an} finds ${a} piles of ${b} ${f(b)}. How many?`
@@ -1746,13 +1762,13 @@ const FRIENDS = [
   { id: 'mei', name: 'Mei', w: 6, k: 1, way: 'ladder', dir: -1, power: 'vanish', pname: 'Ninja vanish', ptip: 'Vanish for 5 seconds. Nothing can hurt you!' },
 ];
 const friendOf = def => (def.boss ? null : FRIENDS.find(f => f.w === def.w && f.k === def.k) || null);
-const FLAVORS = ['sakura', 'grove', 'frogs', 'vents', 'bubbles', 'shrooms', 'steam', 'boxes', 'lab', 'snowmen', 'chimes', 'wind', 'lanterns', 'owls', 'bats', 'anemones', 'otters', 'glowjelly', 'arches', 'cactus', 'sunbeams'];   // addFlavor (the last three: the sea)
-const TWISTS = ['kite', 'spring', 'koi', 'rocks', 'chase', 'dark', 'gears', 'conveyor', 'lasers', 'ice', 'icicles', 'avalanche', 'walljump', 'ladders', 'sneak', 'drift', 'kelp', 'barrels', 'crumble', 'devil', 'quicksand'];   // (the last three: the desert)
+const FLAVORS = ['sakura', 'grove', 'frogs', 'vents', 'bubbles', 'shrooms', 'steam', 'boxes', 'lab', 'snowmen', 'chimes', 'wind', 'lanterns', 'owls', 'bats', 'anemones', 'otters', 'glowjelly', 'arches', 'cactus', 'sunbeams', 'palms', 'palms', 'blowholes'];   // addFlavor (the last three: the sea)
+const TWISTS = ['kite', 'spring', 'koi', 'rocks', 'chase', 'dark', 'gears', 'conveyor', 'lasers', 'ice', 'icicles', 'avalanche', 'walljump', 'ladders', 'sneak', 'drift', 'kelp', 'barrels', 'crumble', 'devil', 'quicksand', null, 'turtles', null];   // (…, the desert's three, then the bonus world: surfing is what makes it different, so only Turtle Bay has one more)
 // ---------------------------------------------------------------- level builders
 function newMap() { const m = []; for (let r = 0; r < ROWS; r++) m.push([]); return m; }
 
 function walkerFor(kind, c, speed) {
-  const size = { ninja: [24, 44], shadow: [24, 44], rock: [34, 30], robot: [30, 36], penguin: [28, 32], bear: [38, 41], scorpion: [36, 26], snake: [38, 24] }[kind];
+  const size = { ninja: [24, 44], shadow: [24, 44], rock: [34, 30], robot: [30, 36], penguin: [28, 32], bear: [38, 41], scorpion: [36, 26], snake: [38, 24], crab: [34, 24] }[kind];
   return { kind, x: c * T + 4, y: GR * T - size[1], w: size[0], h: size[1], vx: -speed, vy: 0, onGround: false, dead: null, t: R(0, 60) };
 }
 
@@ -2107,10 +2123,10 @@ function xmasEarn() {   // (finishDojo) a Daily Dojo round is done: open the nex
   if (x.open.every(Boolean)) award('advent');
   return n;
 }
-const GIFT_N = () => STAGES.filter(s => !s.boss).length;
+const GIFT_N = () => STAGES.filter(s => !s.boss && s.w < STORY_W).length;   // (the story's levels: the bonus world has no presents)
 function placePresent(L, i) {   // (startStage) one small present a little off the path: on top of a raised block (2-3 tiles up), never near a gate, crossing, door, the golden gem or a lost friend
   L.gift = null;
-  if (!xmasOpen() || STAGES[i].boss || L.fe || xmasProg().gifts[i]) return;
+  if (!xmasOpen() || STAGES[i].boss || STAGES[i].w >= STORY_W || L.fe || xmasProg().gifts[i]) return;
   const map = L.map, gold = L.coins.find(c => c.gold), end = (L.flagC || L.w) - 8;
   const busy = c => (L.swings || []).some(w => c >= w.s - 3 && c <= w.e + 3) || (L.steps || []).some(z => c >= z.c0 - 6 && c <= z.c0 + z.w + 3) || (L.squads || []).some(q => c >= q.s - 2 && c <= q.s + 12)
     || L.stations.some(st => c >= st.s - 3 && c <= st.gate[1] + 2) || (L.walls || []).some(w => c >= w.s - 3 && c <= w.gate[1] + 2) || L.bridges.some(b => c >= b.signC - 2 && c <= b.altarC + 2)
@@ -2372,7 +2388,7 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
   };
   const goldSpots = [];   // pillar and stair tops: the golden gem floats high above one of them
   const coin = (c, r, v = 1) => L.coins.push({ x: c * T + T / 2, y: r * T + T / 2, v, taken: false });
-  const speed = (0.9 + def.si * 0.05) * (easy ? 0.7 : 1);
+  const speed = (def.spd || 0.9 + def.si * 0.05) * (easy ? 0.7 : 1);
   const walker = W.key === 'snow' && def.k === 2 ? 'bear' : W.key === 'desert' && def.k === 2 ? 'snake' : W.walker;   // Blizzard Peak: polar bear ninjas instead of penguins (owner)
   const maybeEnemy = c => { if (rng() < def.enemy * (easy ? 0.4 : 1)) L.enemies.push(walkerFor(walker, c, speed)); };
   if (W.key === 'sea') return seaBuild();
@@ -2722,6 +2738,12 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
         for (let i = 0; i < 4; i++) coin(s + 3 + i * 2, GR - 3 - (i % 2));
         break;
       }
+      case 'turtles': {   // Turtle Bay: a wide pool; a big sea turtle swims to and fro and carries Kai on its shell
+        flat(2); const pw = easy ? 4 : 6, s = addCols(pw);
+        L.plats.push({ k: 'turtle', x: (s + pw / 2 - 0.9) * T, y0: GR * T - 4, y: GR * T - 4, x0: (s + 0.4) * T, x1: (s + pw - 2.2) * T, dir: 1, w: 1.8 * T, dx: 0, dy: 0 });
+        coin(s + pw / 2 - 1, GR - 4); coin(s + pw / 2, GR - 5, 5); coin(s + pw / 2 + 1, GR - 4); flat(2);
+        break;
+      }
       case 'sneak': {   // a guard with a flashlight; barrels to hide in
         const s = flat(14);
         fx({ k: 'guard', x: (s + 10) * T, min: (s + 3) * T, max: (s + 12) * T, dir: -1, seen: false });
@@ -2733,7 +2755,7 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
 
   const kinds = easy ? ['coins', 'bricks', 'pipe', 'stairs'] : ['coins', 'pit', 'bricks', 'pipe', 'stairs', 'float'];
   if (twist === 'koi' && !easy) kinds.push('pit', 'pit');
-  const doorAt = feast ? FEAST_PER + 1 : star ? (spart === 2 ? 3 : -1) : def.n > 6 ? 4 : 3;   // (The Feast: gate numbers count along the whole road, see gi; The Star Road: the door is in part 3)
+  const doorAt = feast ? FEAST_PER + 1 : star ? (spart === 2 ? 3 : -1) : W.key === 'island' ? -1 : def.n > 6 ? 4 : 3;   // (The Feast: gate numbers count along the whole road, see gi; The Star Road: the door is in part 3)
   const fe = feast || star ? (L.fe = { part: star ? spart : fpart, parts: [], guests: [], line: [], trail: [], lamps: [], travGate: -1, boat: 0, table: null }) : null;
   if (feast) L.feast = true;
   if (feast || star) L.special = true;   // (not a stage: no stars, golden gem, story marks or Animal Friend for the stage underneath)
@@ -2778,7 +2800,7 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
   L.squads = []; L.steps = [];
   // Bridges and stepping stones take turns, level by level (each is in about half the levels). Kindergarten math never
   // gets a number-stone bridge (carrying stones to an exact sum is the trickiest thing in the game): stones every level.
-  const young = shared ? true : skill.tier === 1, useBridge = !young && (star ? spart === 1 || spart === 4 : slotOf(def) % 2 === 1 && W.key !== 'desert');   // (the desert always has stones: Hoodoo Trail's are the hoodoo hop; The Star Road: stones in the dark part)
+  const young = shared ? true : skill.tier === 1, useBridge = !young && (star ? spart === 1 || spart === 4 : slotOf(def) % 2 === 1 && W.key !== 'desert' && W.key !== 'island');   // (the desert always has stones: Hoodoo Trail's are the hoodoo hop; The Star Road: stones in the dark part)
   const feedAt = feast ? 2 : star ? [3, 2, 2, 3, -1][spart] : Math.floor(def.n / 2), stepsAt = useBridge ? [] : feast ? [1, FEAST_PER + 2, 2 * FEAST_PER + 1] : [1];   // one set of stepping stones in a stones level (The Feast: one in each part)
   const allN = feast ? FEAST_GATES : def.n;   // (The Feast: the whole road's gates)
   // Breathing room: after each big moment a long stretch of plain running. The first two also get a pair of ledges
@@ -2804,7 +2826,7 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
     if (useBridge && (i === 2 || (i === 5 && def.w >= 2 && !star))) { bridgeChunk(); run(); }
     if (gi === doorAt) doorChunk();
     if (stepsAt.includes(gi)) { const k0 = L.steps.length; stepsChunk(); if (feast && gi < FEAST_PER) L.steps[k0].pumpkin = true; run(); }   // (The Feast's first part: pumpkins)
-    if (gi === allN - 2) { if (W.key === 'snow') liftChunk(); else if (W.key === 'desert' && def.k === 2) raftChunk(); else swingChunk(); run(); }   // one swing crossing per level (a ski lift in the snow)
+    if (gi === allN - 2) { if (W.key === 'snow') liftChunk(); else if (W.key === 'desert' && def.k === 2) raftChunk(); else if (W.key !== 'island') swingChunk(); run(); }   // one swing crossing per level (a ski lift in the snow)
     if ((feast && gi >= 2 * FEAST_PER) || (star && spart === 3)) { const c = L.w; flat(2); fe.lamps.push({ x: c * T + T, lit: 0 }); }   // the dojo road (and the dark road): a lantern on a post before each gate
     if (twist && !shore && (feast ? gi % 4 === 0 && gi < allN - 3 : i % 2 === 0 || twist === 'walljump')) twistChunk();   // wall-jump levels get one before every gate
     if (gi === wallGate) { wallChunk(wk[slotOf(def) % wk.length]); run(); continue; }
@@ -3246,6 +3268,7 @@ const BOSS_SPECS = {
   shogun: { w: 74, h: 94, speed: 1.4, hop: 170, every: 90,  attack: 'mix' },
   octo:   { w: 88, h: 92, speed: 0.9, hop: 0,   every: 105, attack: 'ink' },
   scorpion: { w: 96, h: 88, speed: 1.2, hop: 0, every: 105, attack: 'sand' },
+  crab: { w: 96, h: 84, speed: 1.5, hop: 0, every: 110, attack: 'coco' },
 };
 
 // Boss stage: one screen-wide arena, answer blocks on the left, the boss on the right.
@@ -3506,7 +3529,7 @@ const ITEM = Object.fromEntries(SHOP.map(i => [i.id, i]));
 // The Road Home: one shelf per world in story order, then Home (after the ending), then Sensei's prizes (math badges).
 const SHELF_HOME = 7;
 const shelfOf = it => (it.badge ? 'prize' : it.w ?? 0);
-function shelfOpen(w) { if (w === 'prize') return true; if (w === SHELF_HOME) return !!prog.best[bossOf(WORLDS.length - 1)]; return unlockedCount() > w * PER_WORLD; }
+function shelfOpen(w) { if (w === 'prize') return true; if (w === SHELF_HOME) return !!prog.best[bossOf(STORY_W - 1)]; return unlockedCount() > w * PER_WORLD; }
 function giftLock(it) {   // why this item can't be bought yet ('' = it can)
   const w = shelfOf(it); if (w === 'prize') return '';
   if (!shelfOpen(w)) return w === SHELF_HOME ? 'Finish the story' : `Reach ${WORLDS[w].name}`;
@@ -3644,6 +3667,17 @@ const BOSS_SPR = {
     R(4, 18, 2, 2, 'w'); P(4, 19, 'e'); R(8, 18, 2, 2, 'w'); P(8, 19, 'e');   // eyes
     L(3, 17, 5, 18, 'd'); L(10, 17, 8, 18, 'd');   // an angry brow
   }, 2), ['a', 'b'], 4),
+  crab: bake(makeFrames(26, 26, { r: '#e8502e', R: '#ff8a64', d: '#a8321c', b: '#ffd9a8', w: '#ffffff', e: '#16121f' }, ({ P, R, E, L }, f) => {
+    const s = f ? 1 : 0;
+    for (let i = 0; i < 3; i++) for (const o of [0, 1]) { const t = (i + s) % 2; L(6 + i * 2 + o, 20, 3 + i * 2.6 + o - t, 24, 'd'); L(18 - i * 2 + o, 20, 21 - i * 2.6 + o + t, 24, 'd'); }   // legs, stepping in turns
+    for (const o of [0, 1]) { L(6 + o, 16, 3 + o, 12 - s, 'd'); L(19 + o, 16, 22 + o, 13 + s, 'd'); }   // arms
+    E(4, 8 - s, 4, 4.4, 'r'); E(3, 6.5 - s, 1.6, 1.8, 'R'); R(4, 3 - s, 1, 5, 'e'); P(5, 3 - s, 'e');   // the big claw, open
+    E(22, 10 + s, 2.9, 3.2, 'r'); P(21, 9 + s, 'R'); R(22, 7 + s, 1, 3, 'e');   // the small one
+    E(13, 17, 9, 5.6, 'r'); E(10.5, 14, 4, 1.6, 'R'); E(13, 20.4, 6, 1.8, 'b');   // shell and belly
+    R(10, 9, 1, 4, 'd'); R(16, 9, 1, 4, 'd'); E(10, 8, 2.1, 2.1, 'w'); E(16, 8, 2.1, 2.1, 'w'); R(9, 8, 1, 2, 'e'); R(15, 8, 1, 2, 'e');   // eyes on stalks
+    L(8, 5, 11, 6.4, 'd'); L(18, 5, 15, 6.4, 'd');   // a grumpy brow
+    R(11, 18, 4, 1, 'e'); P(10, 19, 'e'); P(15, 19, 'e');   // and a grumpy mouth
+  }, 2), ['a', 'b'], 4),
   octo: bake(makeFrames(26, 26, { p: '#c2507a', P: '#e88ab0', d: '#8a2a52', w: '#ffffff', e: '#16121f', s: '#ffd0e0' }, ({ P, R, E, L }, f) => {
     for (let i = 0; i < 8; i++) {   // eight arms, wiggling in turns
       const bx = 5 + i * 2.3, ex = 1 + i * 3.3, mx = (bx + ex) / 2 + ((i + f) % 2 ? 1.5 : -1.5);
@@ -3755,6 +3789,11 @@ const SONGS = {
               B5 . . A5 F#5 . E5 . D5 . E5 . F#5 . A5 .   E5 . . D5 B4 . D5 . D5 . . . . . . .`),
     bass: seq(`D2 . . . A2 . . . D2 . . . A2 . . .   G2 . . . D3 . . . G2 . . . D3 . . .
                B1 . . . F#2 . . . G2 . . . D3 . . .   A1 . . . E2 . . . D2 . . . . . . .`) },
+  island: { bpm: 100, lead: 'triangle', vol: 0.05, drum: 'k..h..h.s..h..h.',   // an easy, sunny stroll
+    mel: seq(`G5 . . E5 G5 . A5 . G5 . E5 . C5 . . .   F5 . . A5 C6 . A5 . G5 . . . E5 . . .
+              F5 . . D5 F5 . A5 . G5 . E5 . C5 . D5 .   E5 . . D5 C5 . B4 . C5 . . . . . . .`),
+    bass: seq(`C3 . . G2 . . C3 . G2 . . C3 . . G2 .   F2 . . C3 . . F2 . C3 . . G2 . . C3 .
+               D3 . . A2 . . D3 . C3 . . G2 . . C3 .   G2 . . D3 . . G2 . C3 . . G2 C3 . . .`) },
   castle: { bpm: 92, lead: 'triangle', vol: 0.05, drum: 'k.......s...h...',
     mel: seq(`D5 . . . F5 . E5 . D5 . . . A4 . . .   Bb4 . . . D5 . C5 . A4 . . . . . . .
               D5 . . . F5 . G5 . A5 . . . G5 . F5 .   E5 . . . C#5 . . . D5 . . . . . . .`),
@@ -4300,6 +4339,7 @@ const ANS_COLS = {
   snow:   [['#bdf0ff', '#3a8fc0'], ['#d6c8ff', '#6a58b5'], ['#8ff0e0', '#2a9a88'], ['#ffc8e0', '#b5587f'], ['#f4f9ff', '#7a95b0']],
   sea:    [['#ffb3c7', '#c2185b'], ['#ffe066', '#a8860a'], ['#8ff0e0', '#2a9a88'], ['#ffb38a', '#a8501f'], ['#d6c8ff', '#6a58b5']],
   desert: [['#ffb38a', '#b3501f'], ['#ffe066', '#a8860a'], ['#9be5d0', '#2a8a78'], ['#ffb3c7', '#c2185b'], ['#e8dcc8', '#7a6a52']],
+  island: [['#ff9fb0', '#c2304f'], ['#ffe066', '#a8860a'], ['#8fe0f2', '#1f7f9a'], ['#b6ec8a', '#4a8a2a'], ['#ffc08a', '#a8501f']],
   castle: [['#c9a8ff', '#6a3fb5'], ['#fff2a8', '#a8960a'], ['#8fb0ff', '#3a4fb5'], ['#ff9ec4', '#a83a6a'], ['#d8dfe8', '#5a6472']],
 };
 const ansCol = i => (ANS_COLS[L.world.key] || ANS_COLS.japan)[i % 5];
@@ -4519,7 +4559,7 @@ function openBossPad() {
 const stat = (k, d = 1) => { prog.stats[k] = (prog.stats[k] || 0) + d; return prog.stats[k]; };
 const statOf = k => prog.stats[k] || 0;
 const nKeys = o => Object.keys(o || {}).length;
-const GOLD_N = STAGES.filter(s => !s.boss).length;   // one flaming golden gem per level
+const GOLD_N = STAGES.filter(s => !s.boss && s.w < STORY_W).length, goldN = () => Object.keys(prog.golden || {}).filter(i => +i < STORY_N).length;   // one flaming golden gem per level
 const TABLE_PRIZE = { 2: 'trail-petal', 3: 'band-bolt', 4: 'trail-bubble', 5: 'suit-ocean', 6: 'trail-snow', 7: 'suit-lava', 8: 'pet-octo', 9: 'band-rainbow', 10: 'pet-owl' };
 const tableProg = n => { const pr = skillProgressRaw(SKILL['x' + n]); return [pr.gold, pr.n]; };
 const ADDSUB = [['add5', '+ to 5', 'adding to 5', 'Adding to 5', 'trail-star'], ['add10', '+ to 10', 'adding to 10', 'Adding to 10', 'band-mint'],
@@ -4565,7 +4605,7 @@ const BADGES = [
   { id: 'vault', pix: 'gi', sec: 'adv', name: 'Sensei\'s Student', text: 'Learn a move in a training room.' },
   { id: 'moves-all', pix: 'dragon', sec: 'adv', name: 'Master\'s Student', text: `Learn all ${MOVES.length} moves from Sensei.`, prog: () => [nKeys(prog.moves), MOVES.length] },
   { id: 'golden', pix: 'gem', swap: { c: '#ffd23f', b: '#e8452c', w: '#fff6c8' }, sec: 'adv', name: 'Golden Gem', text: 'Grab a flaming golden gem.' },
-  { id: 'golden-all', pix: 'chest', sec: 'adv', name: 'Golden Hunter', text: `Grab all ${GOLD_N} golden gems.`, prog: () => [nKeys(prog.golden), GOLD_N], prize: 'suit-gold' },
+  { id: 'golden-all', pix: 'chest', sec: 'adv', name: 'Golden Hunter', text: `Grab all ${GOLD_N} golden gems.`, prog: () => [goldN(), GOLD_N], prize: 'suit-gold' },
   { id: 'boss-nohit', pix: 'shield', sec: 'adv', name: 'Untouchable', text: 'Beat a boss without getting hit.' },
   { id: 'boss-all', pix: 'scroll', sec: 'adv', name: 'Scroll Keeper', text: 'Win back all seven scrolls.' },
   { id: 'race-win', pix: 'trophy', sec: 'adv', name: 'Champion Rider', text: 'Win a race.' },
@@ -4576,8 +4616,8 @@ const BADGES = [
   { id: 'black-belt', pix: 'belt', swap: { b: '#26262e' }, sec: 'adv', name: 'Black Belt', text: 'Reach the Black Belt rank.' },
   // Story badges (owner, Nov 23 2026: tie the badges to the story; the general ones marked `old` are being phased out:
   // kept by the kids who earned them, never shown or given to anyone else).
-  { id: 'helped-all', pix: 'kite', sec: 'adv', name: 'Helping Hands', text: 'Help someone with your gear in every world.', prog: () => [nKeys(prog.helped || {}), WORLDS.length], gems: 50 },
-  { id: 'memories', pix: 'blossom', sec: 'adv', name: 'Two Brothers', text: 'Find the memory of Kai and Kuro in every world.', prog: () => [nKeys(prog.mems || {}), WORLDS.length], gems: 50 },
+  { id: 'helped-all', pix: 'kite', sec: 'adv', name: 'Helping Hands', text: 'Help someone with your gear in every world.', prog: () => [nKeys(prog.helped || {}), STORY_W], gems: 50 },
+  { id: 'memories', pix: 'blossom', sec: 'adv', name: 'Two Brothers', text: 'Find the memory of Kai and Kuro in every world.', prog: () => [nKeys(prog.mems || {}), STORY_W], gems: 50 },
   { id: 'journal-all', pix: 'book', sec: 'adv', name: "Kuro's Journal", text: "Find every page of Kuro's journal.", prog: () => [pagesFound(), JOURNAL.length], gems: 50 },
   { id: 'made-new', pix: 'ring', sec: 'adv', name: 'Made New', text: 'Polish three pieces of gear until they are gold.', prog: () => [Object.values(prog.gearShine || {}).filter(v => v >= 2).length, 3], gems: 50 },
   { id: 'walk-home', pix: 'sandals', sec: 'adv', name: 'Welcome Home', text: 'Walk home with your brother.', prog: () => [prog.walked ? 1 : 0, 1] },
@@ -4654,7 +4694,7 @@ function badgeInfo(id) {
 function openBadges() {
   hide('menu'); statBadges();
   const LIVE = liveBadges(), got = LIVE.filter(b => prog.badges[b.id]).length, titles = TITLES();
-  $('badgeCount').innerHTML = `${got} / ${LIVE.length} · ${pixImg('gem', 'pix sm', { c: '#ffd23f', b: '#e8452c', w: '#fff6c8' })} ${nKeys(prog.golden)} / ${GOLD_N}`;
+  $('badgeCount').innerHTML = `${got} / ${LIVE.length} · ${pixImg('gem', 'pix sm', { c: '#ffd23f', b: '#e8452c', w: '#fff6c8' })} ${goldN()} / ${GOLD_N}`;
   const tile = b => { const on = !!prog.badges[b.id], r = on ? 0 : badgeRatio(b); return `<button type="button" class="bst${on ? ' on' : ''}" data-b="${b.id}">${badgeImg(b)}${b.tier ? `<i class="tpips t${b.tier}">${'<b></b>'.repeat(b.tier)}</i>` : ''}${r > 0 ? `<i class="ttbar"><i style="width:${Math.round(r * 100)}%"></i></i>` : ''}</button>`; };
   const open = LIVE.filter(b => !prog.badges[b.id]), next = [...open].sort((a, b) => badgeRatio(b) - badgeRatio(a)).slice(0, 3);
   $('badgeGrid').innerHTML = (next.length ? `<h3 class="bsec">Next up</h3><div class="bstgrid nextup">${next.map(tile).join('')}</div>` : '')
@@ -7154,6 +7194,9 @@ const ANIMAL_SPR = {
   coyote: { pal: { W: '#d9b27a', P: '#f6e0bc', T: '#a8804a', e: '#1a1426', w: '#ffffff', p: '#ffb3c8', k: '#2d3436' }, eyes: [[4, 5], [10, 5]], mouth: [7, 8], face: 'W', rows: [
     '..W..........W..', '..WW........WW..', '..WPW......WPW..', '..WWWWWWWWWWWW..', '.WWWWWWWWWWWWWW.', '.WWWeeWWWWeeWWW.', '.WWWewWWWWewWWW.', '..WpWWWkkWWWpW..',
     '...WWWWWWWWWW...', '....WWWWWWWW.TT.', '...WWWWWWWWWTTTT', '...WWWWWWWWWTTT.', '...WW.WW.WW.....'] },
+  nene: { pal: { K: '#2f2b30', B: '#e8cf9a', G: '#8f8272', g: '#6e6356', O: '#4a4048', e: '#ffffff', w: '#16121f', p: '#ffb3a0', L: '#3a3436' }, eyes: [[5, 3], [9, 3]], mouth: [7, 6], face: 'K', rows: [   // Aloha Island: a nene, the island's own wild goose
+    '.....KKKKKK.....', '....KKKKKKKK....', '...KKKKKKKKKK...', '...KKeeKKeeKK...', '...KKewKKewKK...', '...BpBOOOOBpB...', '....BBOOOOBB....', '.....BBBBBB.....',
+    '....BGGGGGGB....', '..GGGGgGGgGGGG..', '.gGGgGGGGGGgGGg.', '.ggGGGgGGgGGGgg.', '..GGGGGGGGGGGG..', '.....LL..LL.....'] },
   turtle: { pal: { G: '#7bd36a', S: '#3a8a4a', s: '#2a6a3a', e: '#1a1426', w: '#ffffff', p: '#ffb3a0' }, eyes: [[5, 3], [9, 3]], mouth: [7, 6], face: 'G', rows: [
     '.....GGGGGG.....', '....GGGGGGGG....', '...GGGGGGGGGG...', '...GGeeGGeeGG...', '...GGewGGewGG...', '...GpGGGGGGpG...', '....GGGGGGGG....', '..SSSSSSSSSSSS..',
     '.SSsSSsSSsSSsSS.', 'GSSSSSSSSSSSSSSG', 'GSsSSsSSsSSsSSSG', '.SSSSSSSSSSSSSS.', '..SSSSSSSSSSSS..', '..GG........GG..'] },
@@ -7217,6 +7260,7 @@ const FOOD_SPR = {
   bone: { pal: { w: '#f4f0e0', d: '#c9c0a8' }, rows: ['.ww....ww.', 'wwww..wwww', '.wwwwwwww.', '.wwddddww.', 'wwww..wwww', '.ww....ww.'] },
   jelly: { pal: { p: '#ff9ccf', P: '#c8609a', w: '#ffffff' }, rows: ['...pppp...', '..pwpppp..', '.pppppppp.', '.PPPPPPPP.', '..p.p.p...', '..p..p.p..', '...p...p..'] },
   clam: { pal: { c: '#c58aff', d: '#8a52c8', w: '#ffffff' }, rows: ['..cccccc..', '.cdcdcdcc.', 'cccccccccc', 'cdcdcdcdcc', '.cccccccc.', '..wwwwww..'] },
+  leaf: { pal: { g: '#5fb85a', d: '#2f7a3a', l: '#a8e08a' }, rows: ['.......gg.', '....ggggg.', '..gglgggd.', '.gglggdgg.', '.glggdggg.', '.gggdggg..', '..gdgggg..', '.dd.......', 'd.........'] },
   shrimp: { pal: { o: '#ff8a6a', d: '#d8603a', e: '#1a1426' }, rows: ['.......oo.', '..oooooeo.', '.oodoodooo', 'oooooooo..', '.o.o.o....', 'oo........'] },
   carrot: { pal: { g: '#3ae374', o: '#ff8a1a', d: '#d8661a' }, rows: ['....g.g...', '....ggg...', '...ooooo..', '...oodoo..', '...ooooo..', '....odo...', '....ooo...', '.....o....'] },
   bamboo: { pal: { g: '#7cc142', d: '#3f7a22', l: '#c5e1a5' }, rows: ['.....d.d..', '....gdd...', '....gl....', '....gg....', '...dddd...', '....gl....', '....gg....', '...dddd...'] },
@@ -7387,6 +7431,10 @@ function addFlavor(L) {
     case 'arches': spots(22, 6, 4).forEach(c => { add({ k: 'arch', x: X(c) + 2 * T }); L.coins.push({ x: X(c) + 2 * T, y: Y - 3.4 * T, v: 5, taken: false }); }); break;
     case 'cactus': spots(13, 5).filter((c, i) => i % 2 === 0).forEach(c => add({ k: 'cactus', x: X(c), fl: null })); break;
     case 'sunbeams': L.echo = true; spots(9, 7, 1).forEach((c, i) => add({ k: 'beam', x: X(c), ph: rng() * 6, s: 0.7 + rng() * 0.7, pour: i % 2 === 0 })); break;   // (owner: more light; sand pours through every other beam)
+    // Aloha Island: palm trees (brush past the trunk: a coconut drops and out comes a gem) and, at Sunset Surf, blowholes
+    // in the black rock that spout water and lift Kai up.
+    case 'palms': spots(13, 6).forEach((c, i) => add({ k: 'palm', x: X(c), lean: i % 2 ? -1 : 1, nut: null })); break;
+    case 'blowholes': spots(14, 7).forEach((c, i) => add(i % 3 === 1 ? { k: 'palm', x: X(c), lean: 1, nut: null } : { k: 'blow', x: X(c), t: Math.floor(rng() * 150) })); break;
     case 'bats':
       spots(9, 4).forEach(c => add({ k: 'torch', x: X(c) }));
       spots(14, 7).forEach(c => [-14, 0, 14].forEach((d, i) => add({ k: 'bat', x: X(c) + d, y: Y - 5.2 * T + (i % 2) * 8, fly: false, vx: 0, vy: 0, t: i * 20 })));
@@ -7430,6 +7478,15 @@ function updateFlavor() {
     if (f.k === 'fly') f.t++;
     if (f.k === 'shroom' && !f.lit && Math.abs(cx - f.x) < 20 && feet > Y - 30) { f.lit = true; tone(660 + Math.random() * 220, 0.3, 'sine', 0.05, 990); burst(f.x, Y - 16, '#5effd0', 8, 2); }   // touch to light up
     if (f.k === 'beam') { const [bx, w] = beamAt(f, p.y + p.h / 2); if (Math.abs(cx - bx) < w) G.inBeam = true; }
+    if (f.k === 'blow') {   // a blowhole: a spout of sea water, a gentle lift
+      f.t = (f.t + 1) % 150; f.on = f.t > 90;
+      if (f.on && tick % 2 === 0 && near(f.x, VW)) G.parts.push({ k: 'bit', x: f.x + (Math.random() - 0.5) * 14, y: Y - 10, vx: (Math.random() - 0.5) * 1.6, vy: -7 - Math.random() * 3, life: 32, col: ['#ffffff', '#bfefff', '#7fd8e8'][R(0, 2)], s: 5 });
+      if (f.on && Math.abs(cx - f.x) < 0.7 * T && feet > Y - T && p.vy >= 0) { p.vy = -14; p.onGround = false; p.bounce = true; tone(300, 0.3, 'sine', 0.04, 800); }
+    }
+    if (f.k === 'palm' && !f.nut && Math.abs(cx - f.x) < 18 && feet > Y - 60) {   // brush past the trunk: a coconut drops, a gem pops out
+      f.nut = { x: f.x + f.lean * 20, y: Y - 4.3 * T, vx: (p.vx >= 0 ? 1 : -1) * 1.4, vy: -2, a: 0 }; tone(420, 0.12, 'triangle', 0.05, 300); payGems(f.x, Y - 4.4 * T, 1);
+    }
+    if (f.k === 'palm' && f.nut) { const h = f.nut; if (h.y < Y - 7) { h.x += h.vx; h.vy += 0.35; h.y += h.vy; h.a += 0.15; } else h.y = Y - 7; }
     if (f.k === 'vent') {
       f.t = (f.t + 1) % 150; f.on = f.t > 100;
       if (f.on && tick % 3 === 0) G.parts.push({ k: 'bit', x: f.x + (Math.random() - 0.5) * 18, y: Y - 8, vx: (Math.random() - 0.5), vy: -6 - Math.random() * 3, life: 30, col: ['#8a8a8a', '#bbb', '#ff8a3a'][R(0, 2)], s: 6 });
@@ -7637,6 +7694,14 @@ function drawFlavor() {
       poly([[f.x - 24, Y], [f.x - 14, Y - 14], [f.x + 14, Y - 14], [f.x + 24, Y]], '#4b3a36');
       ctx.fillStyle = f.on ? '#ffd23f' : warn && tick % 8 < 4 ? '#ff6a00' : '#2a1d1a'; ctx.fillRect(f.x - 10, Y - 16, 20, 5);
       if (f.on) glowAt(f.x, Y - 20, 30, 'rgba(255,160,40,.5)');
+    } else if (f.k === 'palm') {
+      palmTree(f.x, Y, 4.6 * T, f.lean, !!f.nut);
+      if (f.nut) coconut(f.nut.x, f.nut.y, f.nut.a);
+    } else if (f.k === 'blow') {   // low black shore rock with a hole
+      const wet = f.t > 70 && !f.on;
+      poly([[f.x - 28, Y], [f.x - 20, Y - 10], [f.x - 8, Y - 15], [f.x + 10, Y - 14], [f.x + 22, Y - 8], [f.x + 28, Y]], '#4a4a52'); poly([[f.x - 20, Y - 10], [f.x - 8, Y - 15], [f.x + 10, Y - 14], [f.x + 4, Y - 10]], '#6a6a74');
+      ctx.fillStyle = f.on ? '#dff8ff' : wet && tick % 8 < 4 ? '#9fe6f2' : '#22222a'; ctx.fillRect(f.x - 9, Y - 16, 18, 5);
+      if (f.on) { ctx.fillStyle = 'rgba(225,248,255,.75)'; const h = 60 + (tick * 7) % 24; ctx.fillRect(f.x - 5, Y - 14 - h, 10, h); ctx.fillRect(f.x - 9, Y - 14 - h * 0.6, 18, h * 0.6); }
     } else if (f.k === 'shroom') {
       const s = f.s, glow = f.lit ? 0.75 + 0.25 * Math.sin(tick * 0.08 + f.x) : 0.35;
       glowAt(f.x, Y - 14 * s, 40 * s, `rgba(120,255,220,${glow * 0.5})`);
@@ -7714,13 +7779,13 @@ const TWIST_HINT = {
   ice: 'Slippery ice! Slide carefully', icicles: 'Icicles fall when you run under them!', avalanche: 'Giant snowballs! Jump over them',
   walljump: 'Wall jump: jump again while touching a wall', ladders: 'Hold jump to climb ladders', sneak: 'Sneak past the guards. Hide in barrels!',
   drift: 'Currents pull you down and lift you up. Ride them to gems!', kelp: 'Swim through the thick kelp. Gems hide inside!', barrels: 'Barrels sink from the ship! Dive on top to crack them',
-  crumble: 'These ledges crumble! Hop up quick', devil: 'Step into the dust devil. It lifts you up!', quicksand: 'Soft sand! Hop to get through faster',
+  turtles: 'Ride the sea turtle', crumble: 'These ledges crumble! Hop up quick', devil: 'Step into the dust devil. It lifts you up!', quicksand: 'Soft sand! Hop to get through faster',
 };
 // the pixel icon in front of each hint (pix name, optional recolour)
 const TWIST_PIX = {
   kite: ['kite'], spring: ['bamboo'], koi: ['fish'], rocks: ['rock'], chase: ['volcano'], dark: ['gem', { c: '#c9a8ff', b: '#6a3fb5' }],
   gears: ['gear'], conveyor: ['crate'], lasers: ['bolt'], ice: ['flake'], icicles: ['icicle'], avalanche: ['snowball'],
-  walljump: ['bricks'], ladders: ['ladder'], sneak: ['barrel'], drift: ['fish'], kelp: ['bamboo'], barrels: ['barrel'], crumble: ['rock'], devil: ['kite'], quicksand: ['cactus'],
+  walljump: ['bricks'], ladders: ['ladder'], sneak: ['barrel'], drift: ['fish'], kelp: ['bamboo'], barrels: ['barrel'], turtles: ['fish'], crumble: ['rock'], devil: ['kite'], quicksand: ['cactus'],
 };
 // no rolling snowballs while the ninja is working out a gate
 function currentStationNear() { const cs = currentStation(); return cs && cs.s && Math.abs(P.x - (cs.s + 6) * T) < 9 * T; }
@@ -7802,6 +7867,7 @@ function updateTwist() {
       if (pl.gone > 0) { if (--pl.gone === 0) { pl.y = pl.y0; pl.sink = 0; } else pl.y = 9999; }
       else { pl.y = pl.y0 + Math.max(0, pl.sink - 30) * 0.7; if (pl.sink > 85) { pl.gone = 180; splash(pl.x + pl.w / 2); } if (!pl.on) pl.sink = Math.max(0, pl.sink - 1); }
     }
+    if (pl.k === 'turtle') { pl.x += pl.dir * 0.55; if (pl.x > pl.x1) pl.dir = -1; if (pl.x < pl.x0) pl.dir = 1; pl.y = pl.y0 + Math.sin(tick * 0.05) * 2; }   // Turtle Bay
     if (pl.k === 'crumb') {   // stands for a moment, shakes, then drops; it grows back after a while
       if (pl.gone > 0) { if (--pl.gone === 0) { pl.y = pl.y0; pl.sink = 0; } else pl.y = 9999; }
       else if (pl.sink > 50) { pl.gone = 200; burst(pl.x + pl.w / 2, pl.y0 + 8, '#c2562c', 10, 3); burst(pl.x + pl.w / 2, pl.y0 + 8, '#f2c48a', 6, 3); sfx.stomp(); }
@@ -8098,6 +8164,7 @@ function updatePlayer() {
   if (stepsCatch(p)) return;
   if (swingCatch(p)) return;
   if (raftCatch(p)) return;
+  if (L.world.key === 'island' && islandCatch(p)) return;   // shallow water: a splash, never a heart
   if (p.y > VH + 60) fell();
 
   if (G.power && --G.power.t <= 0) { G.power = null; floatText(p.x + p.w / 2, p.y - 20, 'Power faded', '#cccccc', 20); }
@@ -8143,7 +8210,7 @@ function updatePlayer() {
   if (L.prize && overlap(p, L.prize)) {
     L.prize = null; mode = 'win'; G.winT = 0; stopMusic(); sfx.win(); hide('pauseBtn'); showTouch(false); petSay('dance');
     G.score += G.hearts * 300; confetti(p.x + p.w / 2, p.y);
-    floatText(p.x + p.w / 2, p.y - 20, 'Scroll recovered!', '#ffd23f', 30);
+    floatText(p.x + p.w / 2, p.y - 20, L.world.key === 'island' ? 'Time to eat!' : 'Scroll recovered!', '#ffd23f', 30);
   }
   if (L.suit && !L.suit.got && p.x + p.w > L.suit.c * T + 6) {   // Kelp Forest beach: Kai puts on the diving suit for the deep sea
     L.suit.got = true; G.suit = true; sfx.correct(); confetti(p.x + p.w / 2, p.y);
@@ -8559,6 +8626,7 @@ function openGate(st) {
   if (k === 'lava') for (let i = 0; i < 16; i++) bits.push({ x: x0 + Math.random() * w, y: Math.random() * GR * T, vx: (Math.random() - 0.5) * 3, vy: -2 - Math.random() * 3, va: 0.2 });
   if (k === 'japan') for (let i = 0; i < 30; i++) bits.push({ x: x0 + w / 2, y: Math.random() * GR * T, vx: (Math.random() - 0.2) * 5, vy: -Math.random() * 2, a: Math.random() * 6 });
   if (k === 'desert') { for (let i = 0; i < 26; i++) bits.push({ x: x0 + Math.random() * w, y: Math.random() * GR * T, vx: (Math.random() - 0.5) * 4, vy: -2 - Math.random() * 3, s: 8 + Math.random() * 10, a: Math.random() * 6, va: (Math.random() - 0.5) * 0.3 }); sfx.stomp(); shake(5, 3); }
+  if (k === 'island') for (let i = 0; i < 24; i++) bits.push({ x: x0 + Math.random() * w, y: Math.random() * GR * T, vx: (Math.random() - 0.4) * 4, vy: -Math.random() * 2, s: 7 + Math.random() * 7, a: Math.random() * 6 });
   if (k === 'castle') for (let i = 0; i < 9; i++) bits.push({ x: x0 + Math.random() * w, y: 80 + Math.random() * (GR * T - 140), vx: 1 + Math.random() * 2, vy: -1.5 - Math.random() * 1.5, a: Math.random() * 6 });
   st.gfx = { t: 0, x0, w, k, bits };
   if (k === 'robot') sfx.attack();
@@ -8570,7 +8638,7 @@ function tickGateFx(st) {   // the opening effect of a gate (also used by patter
     b.x += b.vx; b.y += b.vy; b.a += b.va || 0.15;
     if (g.k === 'snow') { b.vx *= 0.99; b.vy += 0.05; }
     if (g.k === 'lava' && b.tx !== undefined) { const f = Math.min(1, g.t / 24); b.x += (b.tx - b.x) * f * 0.25; b.y += (b.ty - b.y) * f * 0.25; }
-    if (g.k === 'japan') { b.vy += 0.03; b.vx *= 0.99; }
+    if (g.k === 'japan' || g.k === 'island') { b.vy += 0.03; b.vx *= 0.99; }
     if (g.k === 'castle') b.vy -= 0.01;
     if (g.k === 'sea') { b.vx *= 0.97; b.vy -= 0.02; }
     if (g.k === 'ash') b.vy += 0.35;
@@ -8758,17 +8826,17 @@ function finishLevel() {
   if (!L.special && (!prog.best[i] || pts > prog.best[i].pts)) prog.best[i] = { pts, dots, tier: sk.tier };   // (The Feast is not a stage: no stars for Cherry Path)
   prog.mastery[sk.id] = Math.max(prog.mastery[sk.id] || 0, dots);
   save();
-  const after = currentBelt(), last = i === STAGES.length - 1;
+  const after = currentBelt(), last = i === STORY_N - 1, isle = st.w >= STORY_W;   // (last: the story's last boss)
   // Kept short for kids: a big picture, the medal, two numbers, and at most a couple of highlights.
   const found = [0, 1, 2].filter(k => prog.best[st.w * PER_WORLD + k]).length;
   const fz = L.fe && !L.xs ? L.fe : null, fpart = fz ? fz.part : -1, feastEnd = fpart === 2, feastN = fz ? feastDishes() : 0, partN = fz ? feastGates() : 0;
   const spart = L.xs ? L.xs.part : -1, starEnd = spart === 4, snext = spart >= 0 && spart < 4 ? spart + 1 : -1;
   if (L.xs) { const r = starProg(); r.done[spart] = true; if (L.fe.lamb) r.lamb = true; save(); }   // The Star Road: this part is finished (the next one opens on its day)
   if (fz) { const f = feastProg(); f.done[fpart] = true; f.dishes[fpart] = Math.max(f.dishes[fpart] || 0, partN); save(); }   // The Feast: this part is finished (the next one opens)
-  const title = starEnd ? 'Merry Christmas!' : L.xs ? (spart === 3 ? 'Lights ahead' : 'The star goes on') : feastEnd ? 'Happy Thanksgiving!' : L.fe ? 'The road goes on' : st.boss ? 'Scroll won!' : G.mistakes === 0 ? 'Perfect!' : 'Level complete!';
+  const title = starEnd ? 'Merry Christmas!' : L.xs ? (spart === 3 ? 'Lights ahead' : 'The star goes on') : feastEnd ? 'Happy Thanksgiving!' : L.fe ? 'The road goes on' : isle && st.boss ? 'Everyone eats!' : st.boss ? 'Scroll won!' : G.mistakes === 0 ? 'Perfect!' : 'Level complete!';
   if (feastEnd) award('thankful');
   if (starEnd) award('starroad');
-  let body = st.boss ? `<div class="bigicon">${pixImg('scroll', 'pix big')}</div>` : `<div class="bigicon">${pixImg('piece', 'pix big')}<small>${found}/3</small></div>`;
+  let body = st.boss ? `<div class="bigicon">${pixImg('scroll', 'pix big')}</div>` : `<div class="bigicon">${pixImg(isle ? FRUIT[st.k] : 'piece', 'pix big')}<small>${found}/3</small></div>`;
   // Each boss's win card (the Shogun's is the ending).
   if (st.boss && BOSS_CARD[W.boss.kind]) body = sceneHTML(W.boss.kind) + `<p class="freed">${BOSS_CARD[W.boss.kind]}</p>`;
   if (feastEnd) body = '<canvas id="feastCv" class="feastcv" width="340" height="150"></canvas>';   // the table is the picture
@@ -8782,7 +8850,7 @@ function finishLevel() {
   if (prog.dolphinLeft && prog.dolphinLeft[i] && !L.special) { delete prog.dolphinLeft[i]; save(); }   // Dolphin swim used up here
   if (prog.runnerLeft && prog.runnerLeft[i] && !L.special) { delete prog.runnerLeft[i]; save(); }   // Roadrunner ride used up here
   if (st.boss && !G.hit) award('boss-nohit');
-  if (WORLDS.every((_, w) => prog.best[bossOf(w)])) award('boss-all');
+  if (WORLDS.slice(0, STORY_W).every((_, w) => prog.best[bossOf(w)])) award('boss-all');
   if (prog.stats.gems >= 500) award('gems500');
   if (currentBelt().name === 'Black') award('black-belt');
   if (dots === 3) award('gold-medal');
@@ -8802,13 +8870,14 @@ function finishLevel() {
   const wolfOffer = i === 0 && !L.special && !prog.owned.includes('pet-wolf');
   if (wolfOffer) body += `<div class="promo">${petImg('pet-wolf')} Wolf pup: just <b>5</b> ${pixImg('gem', 'pix sm')}</div>`;
   if (last) btns.push({ label: 'The end ▶', fn: showEnding, primary: true });
+  else if (isle && st.boss) btns.push({ label: 'Levels', fn: toMenu, primary: true });
   else if (st.boss) btns.push({ label: `Ride to ${WORLDS[st.w + 1].name} ▶`, fn: () => travelRace(st.w + 1), primary: true });
   else if (L.xs) btns.push(snext > 0 && starOpenPart(snext) ? { label: 'Next ▶', fn: () => startStar(snext), primary: true } : { label: 'Levels', fn: toMenu, primary: true });   // The Star Road: on to the next part, if it is open yet
   else if (feastEnd) btns.push({ label: 'Levels', fn: toMenu, primary: true });
   else if (fz) btns.push({ label: 'Next ▶', fn: () => startFeast(fpart + 1), primary: true });   // The Feast: on to the next part
   else btns.push({ label: 'Next ▶', fn: () => startStage(i + 1), primary: true });
   btns.push({ label: 'Replay', fn: L.xs ? () => startStar(spart) : fz ? () => startFeast(fpart) : () => startStage(i), alt: true });
-  if (!feastEnd && !(L.xs && btns[0].fn === toMenu)) btns.push({ label: 'Levels', fn: toMenu, alt: true });
+  if (!feastEnd && btns[0].fn !== toMenu) btns.push({ label: 'Levels', fn: toMenu, alt: true });
   if (wolfOffer) btns.push({ label: '🐺 Adopt the wolf', fn: () => { hide('msg'); openShop(); } });
   if (team && team.run && team.room && i === team.lvl) { tmRunDone(); body += `<div class="tmrunbox" id="tmRunBox">${tmRunBoxHTML()}</div>`; }   // team run: the partner / the team chest
   showMsg(title, body, btns);
@@ -8827,6 +8896,7 @@ const BOSS_CARD = {
   octo: 'Kai shared first. Now the Octopus shares too.',
   scorpion: 'Kai forgave him. The Scorpion puts his stinger down.',
   shogun: '',
+  crab: 'The Crab has a place at the feast now.',
 };
 
 // The lost friends who are home wait with Sensei on the last page.
@@ -8852,7 +8922,7 @@ const WH_G = 440;   // the road's height on screen
 function startWalk() {
   hide('msg'); hide('menu'); stopReading();
   const who = [], add = o => who.push(o);
-  for (let w = WORLDS.length - 1; w >= 0; w--) {   // from the castle back toward home
+  for (let w = STORY_W - 1; w >= 0; w--) {   // from the castle back toward home
     const key = WORLDS[w].key, fr = FRIENDS.find(f => f.w === w), won = !!prog.best[bossOf(w)];
     if ((prog.helped || {})[key]) add({ k: 'help', key });
     if (fr && (prog.friends || {})[fr.id]) add({ k: 'friend', id: fr.id });
@@ -9016,7 +9086,7 @@ function journalHTML() {   // the end-of-level card: the page just found
 const SENSEI_NOTE = 'My son, I never stopped watching the road for you. Welcome home.';
 function openJournal() {
   hide('menu');
-  const got = prog.journal || {}, home = !!prog.best[bossOf(WORLDS.length - 1)];
+  const got = prog.journal || {}, home = !!prog.best[bossOf(STORY_W - 1)];
   const cards = JOURNAL.map((p, j) => {
     const st = STAGES[pageStage(p)];
     return got[j] ? `<div class="jpage"><div class="jw">${WORLDS[p.w].name}</div><p>"${p.text}"</p></div>`
@@ -9048,6 +9118,7 @@ const MAP_GLYPH = {   // tiny pixel drawings; k ink, g light side, G shade side,
   stack: ['.g..', 'g.g.', '....', 'kk..', 'kk..', 'kk.k', 'kkkk'],
   gear: ['.k.k.', 'kkkkk', '.k.k.', 'kkkkk', '.k.k.'],
   dune: ['..kkk...', '.k...kk.', 'k......k'],
+  isle: ['.nn.nn.', 'nNnkNnn', '..k....', '..k....', '.yyyyy.', 'yyyyyyy'],
   arch: ['.kkkkkk.', 'ks....sk', 'k......k', 'k......k'],
   cactus: ['.n.', 'nnn', '.n.', '.n.'],
   castle: ['k.k...k.k', 'kkk.k.kkk', 'kdk.k.kdk', 'kddkkkddk', 'kdddydddk', 'kdddddddk', 'kkkkkkkkk'],
@@ -9077,6 +9148,7 @@ const MAP_SPOTS = [
   { x: 206, y: 34, g: 'ship', w: 4, name: 'Sunken Ship', text: "Nami was lost in the old ship. The Octopus's treasure lies near it." },
   { x: 220, y: 120, g: 'house', w: 5, name: "Suna's Cliff House", text: 'Suna lives up in the red rock cliffs.' },
   { x: 140, y: 92, g: 'tower', w: 6, name: 'Moon Tower', text: 'The tallest tower of Kuro\'s castle.' },
+  { x: 236, y: 66, g: 'isle', w: 7, name: 'Aloha Island', text: 'A sunny beach across the sea. The two brothers went there together.' },
   { x: 46, y: 148, g: 'lookout', name: "Sensei's Lookout", text: 'Every night Sensei stood here with his lamp, watching the road for Kuro.' },
   { x: 14, y: 94, g: 'kite', name: 'Kite Hill', text: 'Kai and Kuro flew their kites here when they were small.' },
   { x: 58, y: 86, g: 'sign', name: 'The Crossroads', text: 'Here Kuro turned off the road home.' },
@@ -9207,8 +9279,8 @@ function openMap() {
   showMsg('Story', `<canvas id="mapCv" width="1000" height="640" class="mapcv"></canvas><div id="mapInfo" class="mapinfo">Tap a land.</div>${friendsRowHTML()}<div class="scrollrow" id="storyScrolls"></div>`,
     [{ label: 'Back', fn: toMenu, primary: true }, { label: `Kuro's journal ${pagesFound()}/${JOURNAL.length}`, fn: () => { hide('msg'); openJournal(); }, alt: true }]);
   [...$('scrollRow').children].forEach(orig => { const b = orig.cloneNode(true); if (!orig.disabled) b.onclick = () => { hide('msg'); orig.click(); }; $('storyScrolls').appendChild(b); });
-  const cv = $('mapCv'), c = cv.getContext('2d'), open = unlockedCount(), home = !!prog.best[bossOf(WORLDS.length - 1)];
-  const here = STAGES[Math.min(open - 1, STAGES.length - 1)].w, reached = w => open > w * PER_WORLD;
+  const cv = $('mapCv'), c = cv.getContext('2d'), open = unlockedCount(), home = !!prog.best[bossOf(STORY_W - 1)];
+  const here = Math.min(STORY_W - 1, STAGES[Math.min(open - 1, STAGES.length - 1)].w), reached = w => open > w * PER_WORLD;
   const small = document.createElement('canvas'); small.width = MAP_W; small.height = MAP_H;
   drawWorldMap(small.getContext('2d'), reached, home);
   c.imageSmoothingEnabled = false; c.drawImage(small, 0, 0, 1000, 640);
@@ -9217,7 +9289,7 @@ function openMap() {
   for (const [, , name, at] of MAP_RANGES) if (name) label(name, at[0] * 4, at[1] * 4, 16, '#5a4632', true);   // the features' names, small
   for (const [, name, at] of MAP_RIVERS) if (name) label(name, at[0] * 4, at[1] * 4, 16, '#3f6f84', true);
   for (const [x, y, , , name] of MAP_WOODS) if (name) label(name, x * 4, (y + 13) * 4, 16, '#3f6a34', true);
-  WORLDS.forEach((W, w) => {
+  WORLDS.slice(0, STORY_W).forEach((W, w) => {
     const [x, y] = MAP_LAND[w].at, on = reached(w);
     label(W.name.toUpperCase(), x * 4, y * 4 + 34, 24, on ? '#3a2a1a' : 'rgba(58,42,26,.45)');
     if ((prog.journal || {})[w]) { const im = new Image(); im.onload = () => { c.imageSmoothingEnabled = false; c.drawImage(im, x * 4 + 40, y * 4 - 44, 26, 26); }; im.src = pixURL('book', 4); }
@@ -9420,6 +9492,9 @@ function placeStory(i) {   // (startStage)
   L.help = null; L.mem = null;
   L.marks = []; L.note = null; L.kuro = null; G.helper = null; G.pengs = 0; G.feastFish = 0;
   const st = STAGES[i]; if (!st || st.boss || L.boss || L.vault || L.special) return;   // (The Feast, The Star Road: no story marks, notes or glimpses of Kuro)
+  if (st.w >= STORY_W) {   // the bonus world: Kuro is home, so nothing to put right and no notes; the bosses Kai won over still help
+    const can = HELPERS.filter((k, w) => k && prog.best[bossOf(w)]); if (can.length) G.helper = { kind: can[i % can.length], done: false, show: null }; return;
+  }
   const kind = MARK_KIND[L.world.key];
   for (const s of L.stations.slice(0, 5)) {
     const c = groundCol(s.gate[0] - 3); if (c < 0 || L.marks.some(m => Math.abs(m.c - c) < 3)) continue;
@@ -9427,7 +9502,7 @@ function placeStory(i) {   // (startStage)
   }
   // Healed worlds (owner, Nov 23 2026): once this world's boss is won over, what Kuro spoiled here is already put right.
   if (prog.best[bossOf(st.w)]) L.marks.forEach((m, n) => { m.healed = true; m.fixed = 2; m.t = 999; m.n = n; });
-  const home = !!prog.best[bossOf(WORLDS.length - 1)];   // Kuro is home: no more notes from him, no glimpse of him running off
+  const home = !!prog.best[bossOf(STORY_W - 1)];   // Kuro is home: no more notes from him, no glimpse of him running off
   // A memory (first level of each world): the two brothers when they were small, glowing faintly where Kuro stops to look.
   const mc = st.k === 0 ? (L.water ? groundCol(Math.round(L.w * 0.78) + 3) : openCol(Math.round(L.w * 0.78) + 3)) : -1; if (mc > 0) L.mem = { x: mc * T + T / 2, kind: L.world.key };
   if (!L.water && !home) {
@@ -9673,7 +9748,7 @@ function drawFeastBack() {   // (render, behind the blocks) the dojo's wall behi
 function drawFeastFront() {   // (render, before Kai) the table and the ones sitting at it, the walkers, the ones still waiting
   const fe = L.fe, g0 = GR * T, tb = fe.table, hid = feastHidden();
   if (tb && tb.x1 > cam - 120 && tb.x0 < cam + VW + 160) {
-    const home = !!prog.best[bossOf(WORLDS.length - 1)], top = g0 - 30;
+    const home = !!prog.best[bossOf(STORY_W - 1)], top = g0 - 30;
     for (const g of fe.guests) if (g.state === 'sit') feastGuest(g, g.x, g0 - 16 - (g.sitT < 14 ? Math.sin(g.sitT / 14 * Math.PI) * 10 : 0), mode === 'win' && G.winT > 20 && Math.floor((G.winT + g.t) / 16) % 2 === 0);   // (on a bench behind the table)
     const kx = tb.kuro + T / 2;   // Kuro's place, by his father
     if (home) { if (!KURO_SPR) KURO_SPR = bakeNinja({ r: '#e63946', R: '#a91d2b', n: '#1c1a24', N: '#3d3a52', b: '#1c1a24' }); drawBaked(KURO_SPR, 'stand', false, { x: kx - 12, y: g0 - 16 - 44, w: 24, h: 44 }); }
@@ -9721,7 +9796,7 @@ function feastPicture(cv, n) {   // the end card: the long table by the dojo; Se
   c.fillStyle = D[2]; c.fillRect(0, g - 96, W, 96); c.fillStyle = D[0]; c.fillRect(0, g - 90, W, 90); c.fillStyle = D[2]; for (let x = 20; x < W; x += 70) c.fillRect(x, g - 90, 5, 90); c.fillStyle = D[1]; c.fillRect(0, g - 104, W, 10);
   c.fillStyle = '#7ec850'; c.fillRect(0, g, W, 6); c.fillStyle = '#b0794a'; c.fillRect(0, g + 6, W, H - g - 6);
   const put = (img, x, y) => c.drawImage(img, Math.round(x), Math.round(y - img.height));
-  const x0 = 22, w = W - 60, home = !!prog.best[bossOf(WORLDS.length - 1)], got = FRIENDS.filter(f => (prog.friends || {})[f.id]);
+  const x0 = 22, w = W - 60, home = !!prog.best[bossOf(STORY_W - 1)], got = FRIENDS.filter(f => (prog.friends || {})[f.id]);
   const fe = L && L.fe, turkey = !fe || fe.turkey;   // (the turkey only if it came along)
   const row = [...[0, 1, 2].map(k => ({ img: travSpr(k).stand[0] })), ...(turkey ? [{ turkey: true }] : []), ...got.map(f => ({ img: kidSpr(f.id).stand[0] })), { img: SPR.stand[0], kai: true }, { kuro: true }];   // everyone on the bench, in the order they came
   const kx = x0 + w - 28, seat = g - 19, gap = (kx - 36 - x0 - 20) / Math.max(1, row.length - 2);   // (Kai sits by his brother's place)
@@ -10023,7 +10098,7 @@ function drawAngels(c, ag, cx, base) {   // (drawStarNight) part 2: a few bright
 function starGuestFrame(g) { return g.state === 'sit' || g.kneel ? 'kneel' : g.look ? 'look' : g.walk && Math.floor(g.t / 7) % 2 ? 'step' : 'stand'; }
 function drawStarFront() {   // (drawFeastFront) round the stable: the ones in their places, the gifts set down, Kuro or his footprints
   const fe = L.fe, sb = fe.stable, g0 = GR * T; if (!sb || sb.mx < cam - VW || sb.mx > cam + 2 * VW) return;
-  const home = !!prog.best[bossOf(WORLDS.length - 1)], [, right] = starSceneEnds(), kx = right - 14;
+  const home = !!prog.best[bossOf(STORY_W - 1)], [, right] = starSceneEnds(), kx = right - 14;
   if (home) { if (!KURO_SPR) KURO_SPR = bakeNinja({ r: '#e63946', R: '#a91d2b', n: '#1c1a24', N: '#3d3a52', b: '#1c1a24' }); drawBaked(KURO_SPR, 'stand', true, { x: kx - 12, y: g0 - 48, w: 24, h: 48 }); }
   else {   // a pair of small footprints in the snow, coming from the dark toward a place kept for him
     ctx.globalCompositeOperation = 'lighter'; glowAt(kx, g0 - 22, 34 + Math.sin(tick * 0.05) * 3, 'rgba(255,214,140,.22)'); ctx.globalCompositeOperation = 'source-over';
@@ -10118,7 +10193,7 @@ function starPicture(cv, part) {   // the end card: Kai and everyone walking wit
   warm(mx, g - 22, 100, 0.42);
   const sy = g - 116; c.fillStyle = 'rgba(255,240,190,.28)'; c.fillRect(mx - 1, sy, 2, g - 70 - sy); drawTheStar(c, mx, sy, 6, 1, 0);
   c.save(); c.translate(Math.round(mx - 111 * u), Math.round(g - 60 * u)); stableArt(c, u, 0, 1); c.restore();
-  const home = !!prog.best[bossOf(WORLDS.length - 1)], hp = heroPal(), q = 0.44;   // (the same places as in the level, scaled down)
+  const home = !!prog.best[bossOf(STORY_W - 1)], hp = heroPal(), q = 0.44;   // (the same places as in the level, scaled down)
   const kai = posedFigure({ set: SPR, ...KAI_LIMBS, near: hp.N, back: hp.n, inner: darkCol(hp.n, 0.5), cloth: [hp.n, hp.N], skin: KAI_PAL.s, foot: KAI_PAL.f }, KNEEL_POSE), kxx = mx - 56;
   const sbx = { mx: 0, x0: 0 }, pls = starPlaces(sbx, 0, got.length, lamb, true), back = pls.filter(o => o.role === 'kid'), front = pls.filter(o => o.role !== 'kid');
   back.forEach(o => img(kidSpr(got[pls.filter(p => p.role === 'kid').indexOf(o)].id).stand, mx + o.x * q, o.face < 0, g - (o.dy ? 3 : 0)));
@@ -10486,11 +10561,13 @@ function drawDemo() {   // the ghost Kai (world space)
 }
 function storyPages() {
   const pages = [['The Stolen Scrolls', `${sceneHTML('opening')}<p>${STORY}</p>`]];
-  WORLDS.forEach((W, w) => {
+  const world = (W, w) => {
     pages.push([`World ${w + 1}: ${W.name}`, `${sceneHTML(W.key)}<p>${W.intro}</p>`]);
     if (BOSS_CARD[W.boss.kind]) pages.push([W.boss.name, `${sceneHTML(W.boss.kind)}<p class="freed">${BOSS_CARD[W.boss.kind]}</p>`]);
-  });
+  };
+  WORLDS.slice(0, STORY_W).forEach(world);
   pages.push(['The Castle Falls', endBody.falls()], ['Morning', endBody.morning()], ['Welcome Home', endBody.home()]);
+  if (prog.best[bossOf(STORY_W - 1)]) world(WORLDS[STORY_W], STORY_W);   // the brothers' trip (only once Kuro is home: it would give the ending away)
   return pages;
 }
 function storyBook(i) {
@@ -11087,6 +11164,7 @@ function drawGem(x, y, v = 1, phase = 0) {
   poly([[x - ww * 0.5, y - h * 0.65], [x, y - h * 0.25], [x - ww, y - h * 0.25]], l);
 }
 function drawScroll(x, y, s = 1) {
+  if (L.world.key === 'island') { const k = Math.max(2, Math.round(s * 1.7)); drawPix(FRUIT[L.def.k] || 'basket', x - 6 * k, y - 6 * k, k); return; }   // the bonus world has no scrolls: fruit for the beach feast
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
   ctx.fillStyle = '#f3e2b8'; ctx.fillRect(-10, -7, 20, 14);
   ctx.fillStyle = '#d9c08a'; ctx.fillRect(-10, 3, 20, 2);
@@ -11101,7 +11179,7 @@ function drawBackground() {
   const g = ctx.createLinearGradient(0, 0, 0, VH);
   g.addColorStop(0, L.sky[0]); g.addColorStop(1, L.sky[1]);
   ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
-  ({ japan: bgJapan, lava: bgLava, robot: bgRobot, snow: bgSnow, sea: bgSea, desert: bgDesert, castle: bgCastle })[L.world.key]();
+  ({ japan: bgJapan, lava: bgLava, robot: bgRobot, snow: bgSnow, sea: bgSea, desert: bgDesert, castle: bgCastle, island: bgIsland })[L.world.key]();
   for (const p of ambient) {
     if (p.k === 'flake') { ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fillRect(p.x, p.y, 3, 3); continue; }
     if (p.k === 'bubble') { ctx.strokeStyle = 'rgba(225,245,255,.6)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, 7); ctx.stroke(); continue; }
@@ -11837,6 +11915,7 @@ function drawTwist() {
       if (pl.sink >= 12) { ctx.fillStyle = '#5e2412'; ctx.fillRect(pl.x + sh + pl.w * 0.3, pl.y + 3, 2, 9); ctx.fillRect(pl.x + sh + pl.w * 0.66, pl.y + 6, 2, 8); }
       continue;
     }
+    if (pl.k === 'turtle') { bayTurtle(pl); continue; }
     if (pl.k === 'lily') {
       ctx.fillStyle = '#2f8a3a'; ctx.beginPath(); ctx.ellipse(pl.x + pl.w / 2, pl.y + 6, pl.w / 2 + 4, 9, 0, 0.25, Math.PI * 2 - 0.25); ctx.lineTo(pl.x + pl.w / 2, pl.y + 6); ctx.fill();
       ctx.fillStyle = '#5cc463'; ctx.beginPath(); ctx.ellipse(pl.x + pl.w / 2, pl.y + 4, pl.w / 2, 6, 0, 0.3, Math.PI * 2 - 0.3); ctx.lineTo(pl.x + pl.w / 2, pl.y + 4); ctx.fill();
@@ -12263,6 +12342,12 @@ function drawGround(x, y, c, r, top) {
       if (top) { ctx.fillStyle = '#f0c080'; ctx.fillRect(x, y, T, 8); ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.fillRect(x, y + 8, T, 2); }
       break;
     }
+    case 'island': {   // warm beach sand, a small shell here and there
+      ctx.fillStyle = '#eccb8c'; ctx.fillRect(x, y, T, T);
+      ctx.fillStyle = '#d6ad6a'; const h = (c * 41 + r * 23) % 9; ctx.fillRect(x + 5 + h, y + 16, 4, 3); ctx.fillRect(x + 22 - h, y + 27, 5, 3);
+      if (top) { ctx.fillStyle = '#fbe9bb'; ctx.fillRect(x, y, T, 8); ctx.fillStyle = 'rgba(150,100,40,.18)'; ctx.fillRect(x, y + 8, T, 2); if (c % 7 === 3) { ctx.fillStyle = '#ff9fb0'; ctx.fillRect(x + 14, y + 2, 7, 4); ctx.fillStyle = '#ffd6de'; ctx.fillRect(x + 16, y + 2, 1, 4); ctx.fillRect(x + 19, y + 2, 1, 4); } }
+      break;
+    }
     case 'castle': {
       ctx.fillStyle = '#283055'; ctx.fillRect(x, y, T, T);
       ctx.fillStyle = '#1c2240'; ctx.fillRect(x, y + T / 2, T, 2); ctx.fillRect(x + (r % 2 ? 0 : T / 2), y, 2, T);
@@ -12312,6 +12397,9 @@ function drawPillar(k, x, y, c, r) {
   } else if (k === 'desert') {   // banded sandstone with a darker cap rock (a little hoodoo)
     rockBands(x, y, T, T); ctx.fillStyle = 'rgba(94,36,18,.25)'; ctx.fillRect(left ? x : x + T - 5, y, 5, T);
     if (top) { ctx.fillStyle = '#8a3a1e'; ctx.fillRect(x - 3, y - 4, T + 6, 9); ctx.fillStyle = '#b5512a'; ctx.fillRect(x - 3, y - 4, T + 6, 3); }
+  } else if (k === 'island') {   // smooth black shore stones, moss on top
+    ctx.fillStyle = '#55555e'; ctx.fillRect(x, y, T, T); ctx.fillStyle = '#74747e'; rrect(x + 2, y + 2, T - 4, T - 5, 7); ctx.fill(); ctx.fillStyle = '#90909a'; ctx.fillRect(x + 8, y + 6, 12, 3);
+    if (top) { ctx.fillStyle = '#5fae5a'; ctx.fillRect(x - 1, y - 2, T + 2, 7); ctx.fillRect(x + 6, y + 5, 5, 4); ctx.fillRect(x + 22, y + 5, 4, 5); }
   } else {   // castle stone with a gold cap
     ctx.fillStyle = '#3c4470'; ctx.fillRect(x, y, T, T); ctx.fillStyle = '#2a3058'; ctx.fillRect(x, y + T / 2, T, 2); ctx.fillRect(x + (r % 2 ? 8 : 24), y, 2, T / 2); ctx.fillRect(x + (r % 2 ? 24 : 8), y + T / 2, 2, T / 2);
     if (top) { ctx.fillStyle = '#c9a24f'; ctx.fillRect(x - 2, y, T + 4, 6); }
@@ -12371,6 +12459,11 @@ function drawGateTile(k, x, y, r, c) {
     if (left) ctx.fillRect(x, y, 2, T); else ctx.fillRect(x + T - 2, y, 2, T);
     return true;
   }
+  if (k === 'island') {   // yellow bamboo poles tied with rope
+    for (let i = 0; i < 3; i++) { ctx.fillStyle = '#8a6a22'; ctx.fillRect(x + i * 12, y, 12, T); ctx.fillStyle = i % 2 ? '#dcb84a' : '#ecca62'; ctx.fillRect(x + i * 12 + 1, y, 10, T); ctx.fillStyle = '#fae79a'; ctx.fillRect(x + i * 12 + 3, y, 2, T); ctx.fillStyle = '#a8842e'; ctx.fillRect(x + i * 12 + 1, y + (i * 11 + r * 17 + 6) % 30, 10, 3); }
+    if (r % 4 === 1) { ctx.fillStyle = '#9a5a34'; ctx.fillRect(x, y + 12, T, 10); ctx.fillStyle = '#c07a4a'; for (let i = 0; i < T; i += 8) ctx.fillRect(x + i, y + 13, 4, 8); }
+    return true;
+  }
   if (k === 'castle') {   // a wall of swirling shadow
     ctx.fillStyle = '#1d1033'; ctx.fillRect(x, y, T, T);
     ctx.fillStyle = `rgba(166,120,255,${0.25 + 0.2 * Math.sin(tick * 0.1 + r * 0.7)})`; ctx.beginPath(); ctx.arc(x + T / 2 + Math.sin(tick * 0.05 + r) * 6, y + T / 2, 12, 0, 7); ctx.fill();
@@ -12421,6 +12514,9 @@ function drawGateFx(st) {
     if (t < 50) for (let i = 0; i < 4; i++) { ctx.fillStyle = `rgba(226,150,96,${0.5 * (1 - t / 50)})`; ctx.beginPath(); ctx.arc(g.x0 + g.w / 2 + Math.sin(i * 2) * 24, H - 30 - i * 70, 30 + t, 0, 7); ctx.fill(); }
     ctx.globalAlpha = fade; for (const b of g.bits) { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.fillStyle = '#c2562c'; ctx.fillRect(-b.s / 2, -b.s / 2, b.s, b.s); ctx.fillStyle = '#f2c48a'; ctx.fillRect(-b.s / 2, -b.s / 2, b.s, 3); ctx.restore(); }
     ctx.globalAlpha = 1;
+  } else if (g.k === 'island') {   // the rope lets go: the bamboo poles drop into the sand, leaves and petals fly
+    const dn = Math.min(1, t / 34), off = dn * dn * H; if (t < 34) for (let i = 0; i < 6; i++) { const px = g.x0 + i * 12; ctx.fillStyle = '#8a6a22'; ctx.fillRect(px, off * (0.8 + (i % 3) * 0.12), 12, H - off * (0.8 + (i % 3) * 0.12)); ctx.fillStyle = i % 2 ? '#dcb84a' : '#ecca62'; ctx.fillRect(px + 1, off * (0.8 + (i % 3) * 0.12), 10, H - off * (0.8 + (i % 3) * 0.12)); }
+    ctx.globalAlpha = fade; for (const b of g.bits) { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.fillStyle = b.s > 11 ? '#ff7f8a' : '#5fb85a'; ctx.fillRect(-b.s / 2, -3, b.s, 6); ctx.restore(); } ctx.globalAlpha = 1;
   } else if (g.k === 'castle') {   // the shadow fades into white doves
     if (t < 40) { ctx.fillStyle = `rgba(29,16,51,${1 - t / 40})`; ctx.fillRect(g.x0, 0, g.w, H); }
     for (const b of g.bits) {
@@ -12617,6 +12713,9 @@ function drawPits(c0, c1) {
     const x = c * T, y = GR * T + 14 + Math.sin(tick * 0.08 + c) * 3;
     if (kind === 'canyon') {   // a deep crack in the red rock
       const y0 = GR * T, g = ctx.createLinearGradient(0, y0, 0, VH); g.addColorStop(0, '#8a3a1e'); g.addColorStop(1, '#3a140a'); ctx.fillStyle = g; ctx.fillRect(x, y0, T, VH - y0);
+    } else if (kind === 'lagoon') {   // shallow clear water over sand: a fall here is only a splash (islandCatch)
+      ctx.fillStyle = '#58cfd8'; ctx.fillRect(x, y, T, VH - y); ctx.fillStyle = 'rgba(20,120,150,.25)'; ctx.fillRect(x, y + 20, T, VH - y);
+      ctx.fillStyle = '#e6cf94'; ctx.fillRect(x, VH - 12 - (c % 2) * 3, T, 16); ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillRect(x + 4, y, T - 14, 3);
     } else if (kind === 'water' || kind === 'ice') {
       ctx.fillStyle = kind === 'ice' ? '#2a6a9a' : '#3a8fd6'; ctx.fillRect(x, y, T, VH - y);
       ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillRect(x + 4, y, T - 14, 3);
@@ -12854,6 +12953,17 @@ function drawDecor(c) {
         for (let i = -3; i <= 3; i++) { ctx.moveTo(x, y); ctx.lineTo(x + i * 6, y - 18 + Math.abs(i) * 3); } ctx.stroke();
       }
       break;
+    case 'island':
+      if (c % 3 === 0) {   // a low bush with red flowers
+        ctx.fillStyle = '#3f9a55'; ctx.beginPath(); ctx.arc(x - 14, y, 13, Math.PI, 0); ctx.arc(x, y - 3, 17, Math.PI, 0); ctx.arc(x + 14, y, 13, Math.PI, 0); ctx.fill();
+        for (const [dx, dy] of [[-13, -7], [2, -13], [13, -5]]) { ctx.fillStyle = '#ff5a6e'; ctx.fillRect(x + dx - 4, y + dy - 4, 8, 8); ctx.fillStyle = '#ffd23f'; ctx.fillRect(x + dx - 1, y + dy - 1, 3, 3); }
+      } else if (c % 3 === 1) {   // a surfboard stuck in the sand
+        const col = ['#ff7f6a', '#4cc0d8', '#ffd23f'][c % 9 % 3]; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(x, y - 30, 10, 34, 0.06, 0, 7); ctx.fill(); ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(x, y - 30, 7, 30, 0.06, 0, 7); ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 1, y - 58, 2, 56);
+        ctx.fillStyle = '#fbe9bb'; ctx.beginPath(); ctx.ellipse(x, y, 16, 6, 0, Math.PI, 0); ctx.fill();
+      } else {   // a starfish and a big shell
+        ctx.fillStyle = '#ff9f5a'; ctx.fillRect(x - 16, y - 5, 14, 4); ctx.fillRect(x - 11, y - 10, 4, 10); ctx.fillStyle = '#ffe3ea'; ctx.beginPath(); ctx.arc(x + 12, y, 10, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#e89ab0'; for (let i = -1; i <= 1; i++) ctx.fillRect(x + 11 + i * 5, y - 8 + Math.abs(i) * 3, 2, 7);
+      }
+      break;
     case 'castle':
       if (L.flavor !== 'lanterns') {   // a little pine in a pot (stone lanterns only on Lantern Roofs)
         ctx.fillStyle = '#5a3a2a'; ctx.fillRect(x - 12, y - 10, 24, 10); ctx.fillStyle = '#4a3020'; ctx.fillRect(x - 2, y - 22, 4, 12);
@@ -12869,7 +12979,7 @@ function drawDecor(c) {
 
 // ---------------------------------------------------------------- end of a level: scroll holder and home
 // Each level hangs its scroll piece from something of its own; each world ends at a fitting home.
-const SCROLL_AT = { desert: [[0, -3.9], [-30, -3.0]], sea: [[-32, -2.9], [0, -2.9]], snow: [[-30, -4.2], [-34, -4.0]], japan: [[-34, -4.1], [-30, -4.4]], lava: [[0, -3.7], [0, -3.2]], robot: [[-36, -3.1], [0, -3.4]], castle: [[-30, -3.2], [-28, -3.1]] };
+const SCROLL_AT = { island: [[0, -1.75], [0, -1.75]], desert: [[0, -3.9], [-30, -3.0]], sea: [[-32, -2.9], [0, -2.9]], snow: [[-30, -4.2], [-34, -4.0]], japan: [[-34, -4.1], [-30, -4.4]], lava: [[0, -3.7], [0, -3.2]], robot: [[-36, -3.1], [0, -3.4]], castle: [[-30, -3.2], [-28, -3.1]] };
 function scrollSpot() {
   const [dx, dy] = L.abyss ? [-30, -2.2] : SCROLL_AT[L.world.key][L.def.k % 2] || [0, -3];
   const bob = L.world.key === 'robot' && L.def.k % 2 === 1 ? Math.sin(tick * 0.06) * 6 : 0;
@@ -12891,6 +13001,7 @@ function roof(x, y, w, h, col, trim) {
   ctx.fillStyle = trim; ctx.fillRect(x + 8, y - 3, w - 16, 4);
 }
 const HOLDERS = {
+  island: [islandTable, islandTable],
   sea: [
     (px, b) => {   // a palm tree on the beach, the scroll hanging from a frond
       for (let k = 0; k < 8; k++) { ctx.fillStyle = k % 2 ? '#8a5a32' : '#a0703f'; ctx.fillRect(px - 6 + Math.round(Math.sin(k * 0.4) * 4), b - (k + 1) * 0.45 * T, 12, 0.45 * T + 1); }
@@ -13007,6 +13118,7 @@ const HOLDERS = {
     }],
 };
 const HOMES = {
+  island(cx, b) { beachHut(cx, b); },
   sea(cx, b) {   // a beach hut with a straw roof and a round window
     ctx.fillStyle = '#c99a5a'; ctx.fillRect(cx + 10, b - 2.3 * T, 5 * T - 20, 2.3 * T);
     ctx.fillStyle = '#b0844a'; for (let k = 0; k < 6; k++) ctx.fillRect(cx + 10, b - 2.3 * T + k * 14, 5 * T - 20, 2);
@@ -13123,6 +13235,7 @@ function drawGoal() {
   }
   const cx = L.castleC * T;
   if (cx < cam + VW + 60 && cx + 5 * T > cam - 60) (L.abyss ? divingBell : HOMES[L.world.key])(cx, b);
+  if (L.world.key === 'island') drawBrotherWaiting(cx, b);   // Kuro waits by the hut
   if (L.suit && !L.suit.got) {   // Kelp Forest: the diving suit on a little stand on the beach
     const sx = L.suit.c * T + T / 2;
     glowAt(sx, b - 22, 40, `rgba(255,230,140,${0.3 + 0.15 * Math.sin(tick * 0.1)})`);
@@ -13259,6 +13372,14 @@ function drawEnemy(e) {
       ctx.fillStyle = '#e63946'; ctx.fillRect(cx - 10, y + 8, 20, 3); ctx.fillRect(cx - f * 13, y + 9, 4, 6);   // headband
       ctx.fillStyle = '#fff'; ctx.fillRect(cx + f * 3 - 1, y + 12, 3, 3); ctx.fillRect(cx + f * 8 - 1, y + 12, 3, 3);
       ctx.fillStyle = '#111'; ctx.fillRect(cx + f * 3 + (f > 0 ? 0 : -1), y + 13, 2, 2); ctx.fillRect(cx + f * 8 + (f > 0 ? 0 : -1), y + 13, 2, 2);
+      break;
+    }
+    case 'crab': {   // a little red beach crab, walking sideways, claws up
+      const cx = x + 17, up = step ? 1 : -1;
+      ctx.fillStyle = '#a8321c'; for (let i = 0; i < 3; i++) { ctx.fillRect(cx - 14 + i * 3, y + 18 + ((i + step) % 2) * 2, 3, 6); ctx.fillRect(cx + 5 + i * 3, y + 18 + ((i + step + 1) % 2) * 2, 3, 6); }
+      ctx.fillRect(cx - 15, y + 8, 4, 8); ctx.fillRect(cx + 11, y + 8, 4, 8);
+      ctx.fillStyle = '#e8502e'; ctx.beginPath(); ctx.ellipse(cx, y + 15, 13, 8, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#ff8a64'; ctx.fillRect(cx - 7, y + 9, 12, 3);
+      for (const d of [-1, 1]) { ctx.fillStyle = '#e8502e'; ctx.beginPath(); ctx.arc(cx + d * 14, y + 5 + up * d, 6, 0, 7); ctx.fill(); ctx.fillStyle = '#5a1408'; ctx.fillRect(cx + d * 14 - 1, y - 1 + up * d, 2, 6); ctx.fillStyle = '#a8321c'; ctx.fillRect(cx + d * 4 - 1, y + 3, 2, 6); ctx.fillStyle = '#ffffff'; ctx.fillRect(cx + d * 4 - 3, y, 5, 5); ctx.fillStyle = '#16121f'; ctx.fillRect(cx + d * 4 - 1 + (e.vx > 0 ? 1 : -1), y + 1, 2, 3); }
       break;
     }
     case 'snake': {   // a rattlesnake: a striped coil, head up, rattle shaking
@@ -14241,6 +14362,100 @@ function drawRafts() {
     }
   }
 }
+// ---------------------------------------------------------------- Aloha Island (the bonus world; docs/island.md)
+const FRUIT = ['pineapple', 'coconut', 'mango'];   // what each level brings back for the beach feast (the boss: the whole basket)
+function brotherSpr() { return KURO_SPR || (KURO_SPR = bakeNinja({ r: '#e63946', R: '#a91d2b', n: '#1c1a24', N: '#3d3a52', b: '#1c1a24' })); }
+// A fall into the shallow water costs nothing: a splash, and Kai is back on the sand he came from.
+function islandCatch(p) {
+  if (p.y < GR * T + 8) return false;
+  const cx = p.x + p.w / 2; let c = clamp(Math.floor(cx / T), 0, L.w - 1);
+  while (c > 0 && !(L.map[GR][c] === '#' && L.map[GR - 1][c] === '.' && L.map[GR - 2][c] === '.')) c--;
+  splashAt(cx); tone(300, 0.25, 'sine', 0.06, 700);
+  p.x = c * T + T / 2 - p.w / 2; p.y = GR * T - p.h; p.vx = p.vy = 0; p.inv = 40; p.onGround = true;
+  return true;
+}
+// A palm: a leaning trunk of stacked blocks, fronds, two coconuts (one once Kai has shaken it).
+function palmTree(x, b, h, lean = 1, picked = false, far = null) {
+  const n = Math.max(4, Math.round(h / 16)), w = Math.max(6, h * 0.075), at = k => x + lean * (k / n) ** 2 * h * 0.16;
+  for (let k = 0; k < n; k++) { ctx.fillStyle = far ? far[0] : k % 2 ? '#8a5a32' : '#a0703f'; const ww = w * (1.25 - 0.35 * k / n); ctx.fillRect(Math.round(at(k) - ww / 2), Math.round(b - (k + 1) * h / n), Math.round(ww), Math.ceil(h / n) + 1); }
+  const tx = at(n), ty = b - h, s = h / 165, sw = Math.sin(tick * 0.02 + x * 0.01) * 2;
+  [[-62, 26, 1], [66, 24, 1], [-54, 2, 0], [58, 0, 0], [-30, -20, 1], [34, -20, 0], [4, -26, 1]].forEach(([dx, dy, dark]) => {   // each frond droops at its tip
+    const ex = tx + (dx + sw) * s, ey = ty + dy * s, mx = tx + dx * 0.5 * s, my = ty + (dy * 0.25 - 15) * s;
+    poly([[tx, ty - 3 * s], [mx, my - 5 * s], [ex, ey], [mx, my + 9 * s], [tx, ty + 5 * s]], far ? far[1] : dark ? '#3f9a55' : '#5cb868');
+  });
+  if (!far) for (const d of picked ? [-7] : [-7, 8]) { ctx.fillStyle = '#5a3a1e'; ctx.beginPath(); ctx.arc(tx + d * s, ty + 8 * s, 7 * s, 0, 7); ctx.fill(); }
+}
+function coconut(x, y, a = 0) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.fillStyle = '#4a2f18'; ctx.beginPath(); ctx.arc(0, 0, 8, 0, 7); ctx.fill(); ctx.fillStyle = '#7a4f28'; ctx.beginPath(); ctx.arc(0, 0, 6, 0, 7); ctx.fill();
+  ctx.fillStyle = '#2e1c0e'; ctx.fillRect(1, -3, 2, 2); ctx.fillRect(-2, -1, 2, 2); ctx.fillRect(2, 1, 2, 2); ctx.restore();
+}
+// One beach for the whole world: the sea with a green mountain far away over it, palms behind the sand. Small touches per
+// level: an outrigger canoe (Palm Beach), turtles in the bay (Turtle Bay), a low sun (Sunset Surf); the boss: dusk.
+function bgIsland() {
+  const b = GR * T, boss = !!(L.def && L.def.boss), k = boss ? 3 : L.def ? L.def.k : 0, hz = b - 150;   // hz = the horizon
+  const [sea0, sea1, m0, m1, m2, cl, pt, pf] = [
+    ['#2fa4d0', '#98e8e0', '#6cba80', '#4f9f6a', '#3f8a5a', 'rgba(255,255,255,.7)', '#9a7a52', '#5fae74'],
+    ['#22a0c8', '#8ff0dc', '#6cba80', '#4f9f6a', '#3f8a5a', 'rgba(255,255,255,.7)', '#9a7a52', '#5fae74'],
+    ['#e07a5c', '#ffd08a', '#8a6480', '#74506e', '#62425e', 'rgba(255,225,190,.6)', '#6a4048', '#7a5058'],
+    ['#4a4484', '#c8788a', '#4a3a6a', '#3c2e5a', '#30244a', 'rgba(255,190,190,.35)', '#2e2244', '#3a2c54']][k];
+  const halo = (x, y, r, c) => { const g = ctx.createRadialGradient(x, y, 2, x, y, r); g.addColorStop(0, `rgba(${c},.6)`); g.addColorStop(1, `rgba(${c},0)`); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); };   // (glowAt fades to black, which greys a bright sky)
+  if (k < 2) { halo(VW * 0.8, 84, 90, '255,250,210'); blob(VW * 0.8, 84, 30, '#fff8d0'); }
+  if (k === 2) { halo(VW * 0.68, hz - 20, 200, '255,240,170'); blob(VW * 0.68, hz - 14, 52, '#fff0b0'); }
+  if (boss) for (let i = 0; i < 30; i++) { ctx.fillStyle = `rgba(255,250,220,${0.4 + 0.35 * Math.sin(tick * 0.04 + i * 2.3)})`; ctx.fillRect(Math.round(hash(i + 3) * VW), Math.round(hash(i + 71) * 170), 2, 2); }
+  clouds(cl);
+  repeat(0.04, 1100, (x, i) => {   // the green mountain: steep folded ridges, a lit side and a shaded side
+    const w = 330, h = 190 + hash(i + 2) * 40, X = u => x + u * w, Y = v => hz + 2 - v * h;
+    poly([[X(-1), Y(0)], [X(-0.72), Y(0.3)], [X(-0.5), Y(0.42)], [X(-0.26), Y(0.8)], [X(-0.08), Y(1)], [X(0.1), Y(0.86)], [X(0.3), Y(0.62)], [X(0.52), Y(0.5)], [X(0.78), Y(0.22)], [X(1.05), Y(0)]], m1);
+    poly([[X(-1), Y(0)], [X(-0.72), Y(0.3)], [X(-0.5), Y(0.42)], [X(-0.26), Y(0.8)], [X(-0.08), Y(1)], [X(-0.16), Y(0.6)], [X(-0.3), Y(0.3)], [X(-0.36), Y(0)]], m0);
+    for (const [u, v, d] of [[0.06, 0.8, 0.16], [0.3, 0.58, 0.14], [0.52, 0.44, 0.12]]) poly([[X(u), Y(v)], [X(u + d * 0.5), Y(v * 0.5)], [X(u + d), Y(0)], [X(u + d * 0.1), Y(0)]], m2);
+  }, 5);
+  const g = ctx.createLinearGradient(0, hz, 0, b); g.addColorStop(0, sea0); g.addColorStop(1, sea1); ctx.fillStyle = g; ctx.fillRect(0, hz, VW, b - hz);   // the sea
+  if (k === 2) { ctx.fillStyle = 'rgba(255,244,190,.55)'; for (let i = 0; i < 9; i++) { const w = 30 + i * 9 + Math.sin(tick * 0.05 + i) * 8; ctx.fillRect(VW * 0.68 - w / 2, hz + 5 + i * 11, w, 3); } }   // the sun's path on the water
+  ctx.fillStyle = 'rgba(255,255,255,.55)';
+  for (let i = 0; i < 16; i++) { const y = hz + 8 + (i * 37) % 96, sp = 0.1 + (y - hz) / 400; ctx.fillRect(Math.round((((i * 173 - cam * sp + Math.sin(tick * 0.02 + i) * 10) % (VW + 60)) + VW + 60) % (VW + 60) - 30), y, 12 + (y - hz) * 0.2, 2); }
+  if (k === 0 || k === 2) repeat(0.14, 1300, (x, i) => {   // an outrigger canoe with a plain sail
+    const y = hz + 44 + Math.sin(tick * 0.03 + i) * 2, d = k === 2 ? '#4a2a34' : '#7a4a2a', sl = k === 2 ? '#8a4a4a' : '#fff4dc';
+    ctx.fillStyle = d; ctx.fillRect(x - 34, y, 68, 7); ctx.fillRect(x - 40, y - 4, 10, 7); ctx.fillRect(x + 30, y - 4, 10, 7); ctx.fillRect(x - 24, y + 12, 50, 4); ctx.fillRect(x - 16, y + 5, 3, 8); ctx.fillRect(x + 14, y + 5, 3, 8);
+    ctx.fillRect(x - 3, y - 48, 3, 48); poly([[x + 2, y - 46], [x + 30, y - 22], [x + 2, y - 6]], sl);
+  }, 9);
+  if (k === 1) repeat(0.2, 520, (x, i) => {   // turtles swimming in the bay
+    const X = Math.round(x + Math.sin(tick * 0.006 + i * 2) * 60), y = Math.round(hz + 40 + hash(i + 3) * 50), f = Math.cos(tick * 0.006 + i * 2) > 0 ? 1 : -1, pd = Math.floor(tick / 24 + i) % 2 * 2;
+    ctx.fillStyle = '#3a8a5a'; ctx.fillRect(X - 14, y - 6, 28, 8); ctx.fillRect(X - 9, y - 10, 18, 4); ctx.fillStyle = '#5fae74'; ctx.fillRect(X - 7, y - 8, 5, 4); ctx.fillRect(X + 2, y - 8, 5, 4);
+    ctx.fillStyle = '#8fd08a'; ctx.fillRect(X + (f > 0 ? 14 : -22), y - 7, 8, 6); ctx.fillRect(X - f * 12 - 3, y + 1 + pd, 7, 3); ctx.fillRect(X + f * 8 - 3, y + 1 + pd, 8, 3); ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(X - 20, y + 5, 40, 2);
+  }, 21);
+  ctx.fillStyle = k === 2 ? '#f0b880' : boss ? '#8a6080' : '#f2dca4'; ctx.fillRect(0, b - 34, VW, 34);   // wet sand and the last little wave
+  ctx.fillStyle = 'rgba(255,255,255,.85)'; const off = cam * 0.4; for (let x = -(off % 24) - 24; x < VW + 24; x += 24) { const n = Math.round((x + off) / 24), y = b - 36 + Math.round(Math.sin(tick * 0.025 + n * 0.7) * 3); ctx.fillRect(Math.round(x), y, 24, 5); }
+  repeat(0.5, 430, (x, i) => palmTree(x, b, 130 + hash(i + 6) * 60, i % 2 ? 1 : -1, false, [pt, pf]), 15);
+}
+function islandTable(px, b) {   // a little bamboo table for the fruit
+  ctx.fillStyle = '#7a5a22'; ctx.fillRect(px - 22, b - 1.15 * T, 6, 1.15 * T); ctx.fillRect(px + 16, b - 1.15 * T, 6, 1.15 * T); ctx.fillRect(px - 18, b - 16, 36, 4);
+  ctx.fillStyle = '#9a7a32'; ctx.fillRect(px - 30, b - 1.3 * T, 60, 8); ctx.fillStyle = '#ecca62'; ctx.fillRect(px - 29, b - 1.3 * T + 1, 58, 4);
+  ctx.fillStyle = '#4fa85a'; ctx.fillRect(px - 20, b - 1.3 * T - 3, 40, 4);   // a big leaf under it
+}
+function beachHut(cx, b) {   // an open hut: four posts, a roof of dry palm leaves, the feast's mat inside
+  const w = 5 * T, top = b - 2.5 * T;
+  ctx.fillStyle = '#5a3f22'; ctx.fillRect(cx + 14, top, w - 28, 2.5 * T); ctx.fillStyle = 'rgba(255,214,130,.35)'; ctx.fillRect(cx + 18, top, w - 36, 2.5 * T);
+  ctx.fillStyle = '#8a5a2a'; for (const d of [10, w * 0.36, w * 0.64 - 9, w - 19]) ctx.fillRect(cx + d, top, 9, 2.5 * T);
+  poly([[cx - 16, top + 10], [cx + w * 0.28, b - 4.1 * T], [cx + w * 0.72, b - 4.1 * T], [cx + w + 16, top + 10]], '#d9b25a');
+  ctx.fillStyle = '#b48a3a'; for (let r = 0; r < 4; r++) for (let i = 0; i < 9; i++) { const u = (i + (r % 2) * 0.5) / 9, half = w * 0.5 + 12 - (3 - r) * 15; ctx.fillRect(Math.round(cx + w / 2 - half + u * half * 2), Math.round(b - 3.9 * T + r * 15), 3, 10); }
+  for (const [i, f] of FRUIT.entries()) drawPix(f, cx + w * 0.34 + i * 20, b - 27, 1.7);
+  ctx.fillStyle = '#c9a24f'; ctx.fillRect(cx + w * 0.3, b - 5, w * 0.42, 5);
+}
+function drawBrotherWaiting(cx, b) {   // Kuro waits by the hut, waves when Kai is near, then walks in with him
+  if (!G || L.boss) return;
+  const won = mode === 'win' || mode === 'done', x0 = cx - 40, x = won && P.x > x0 ? Math.max(x0, P.x - 34) : x0, near = Math.abs(P.x - x0) < 9 * T;
+  if (x > cx + 2.2 * T) return;
+  const hop = won && G.winT > 40 && G.winT < 110 ? Math.abs(Math.sin(G.winT * 0.18)) * 12 : 0;
+  drawBaked(brotherSpr(), x > x0 + 1 ? (Math.floor(tick / 6) % 2 ? 'walkA' : 'stand') : hop > 2 || (near && !won && tick % 70 < 18) ? 'jump' : 'stand', x <= x0 + 1, { x, y: b - 44 - hop, w: 24, h: 44 });
+}
+function bayTurtle(pl) {   // Turtle Bay: a big sea turtle, its shell is the way across
+  const x = Math.round(pl.x), y = Math.round(pl.y), w = pl.w, f = pl.dir, pd = Math.floor(tick / 14) % 2 * 3;
+  ctx.fillStyle = '#7bc86a'; ctx.fillRect(f > 0 ? x + w - 4 : x - 16, y + 4, 20, 13); ctx.fillStyle = '#16121f'; ctx.fillRect(f > 0 ? x + w + 8 : x - 10, y + 7, 3, 4);
+  ctx.fillStyle = '#5aa850'; ctx.fillRect(x + 6, y + 16 + pd, 16, 7); ctx.fillRect(x + w - 22, y + 19 - pd, 16, 7);
+  ctx.fillStyle = '#1f5a34'; ctx.fillRect(x, y + 5, w, 14); ctx.fillRect(x + 5, y, w - 10, 6);
+  ctx.fillStyle = '#3a8a4a'; ctx.fillRect(x + 3, y + 7, w - 6, 9); ctx.fillRect(x + 8, y + 2, w - 16, 6);
+  ctx.fillStyle = '#6cba66'; for (let i = 0; i < 3; i++) ctx.fillRect(x + 11 + i * (w - 22) / 3, y + 4, 11, 7);
+}
 // No Jetpack flying over the crossings that are crossed with math: stepping stones, number bridges, swings and the ski lift.
 function noFlyHere(p) {
   const c = (p.x + p.w / 2) / T;
@@ -14838,8 +15053,8 @@ function drawHUD() {
   else if (br) txt = `Make ${br.target}!`;
   else if (miniTarget()) txt = qShow(miniTarget().q);
   else if (cur) txt = cur === L.arena || gateNear(cur) ? qShow(cur.q) : null;   // a boss's question always; a gate's only near it
-  else if (L.boss) txt = G.hand ? 'Take my hand?' : L.boss.outro && !L.boss.outro.done ? L.boss.name : L.boss.dead || L.boss.dying || L.boss.outro ? 'Grab the scroll!' : L.arena.wait ? 'Nice hit!' : `Dodge! ${Math.ceil(L.arena.phaseT / 60)}`;
-  else txt = L.fe ? null : 'Get the scroll piece!';   // (The Feast has no scroll)
+  else if (L.boss) txt = G.hand ? 'Take my hand?' : L.boss.outro && !L.boss.outro.done ? L.boss.name : L.boss.dead || L.boss.dying || L.boss.outro ? (L.world.key === 'island' ? 'Grab the basket!' : 'Grab the scroll!') : L.arena.wait ? 'Nice hit!' : `Dodge! ${Math.ceil(L.arena.phaseT / 60)}`;
+  else txt = L.fe ? null : L.world.key === 'island' ? 'Get the fruit!' : 'Get the scroll piece!';   // (The Feast has no scroll)
   if (txt) {
     ctx.font = '38px "Lilita One", "Trebuchet MS", sans-serif';
     const w = Math.max(240, ctx.measureText(txt).width + 50);
@@ -15096,7 +15311,9 @@ function begin() {
 function unlockedCount() {
   if (prog.allOpen) return STAGES.length;
   let n = 1;
-  for (let i = 0; i < STAGES.length; i++) if (prog.best[i]) n = i + 2;
+  for (let i = 0; i < STORY_N; i++) if (prog.best[i]) n = i + 2;
+  if (!prog.best[bossOf(STORY_W - 1)]) return Math.min(n, STORY_N);   // the bonus world opens when the story is finished (its own levels never open the story's)
+  for (let i = STORY_N; i < STAGES.length; i++) if (prog.best[i]) n = i + 2;
   return Math.min(n, STAGES.length);
 }
 
@@ -15108,7 +15325,7 @@ function worldScene(w) {
   const saved = { ctx, L, cam, VW }; ctx = big.getContext('2d'); VW = 960;
   L = { world: W, def: { k: 0, w }, sky: W.skies[0], map: [], w: 0 }; cam = 300 + w * 170;
   const g = ctx.createLinearGradient(0, 0, 0, 540); g.addColorStop(0, W.skies[0][0]); g.addColorStop(1, W.skies[0][1]); ctx.fillStyle = g; ctx.fillRect(0, 0, 960, 540);
-  try { ({ japan: bgJapan, lava: bgLava, robot: bgRobot, snow: bgSnow, sea: bgSea, desert: bgDesert, castle: bgCastle })[W.key](); } catch (e) { /* scenery is decoration */ }
+  try { ({ japan: bgJapan, lava: bgLava, robot: bgRobot, snow: bgSnow, sea: bgSea, desert: bgDesert, castle: bgCastle, island: bgIsland })[W.key](); } catch (e) { /* scenery is decoration */ }
   for (let c = 0; c < 27; c++) { L.map[GR - 1] = []; try { drawGround(c * T, GR * T, c, GR, true); drawGround(c * T, (GR + 1) * T, c, GR + 1, false); } catch (e) { /* decoration */ } }
   ({ ctx, L, cam, VW } = saved);
   const crop = document.createElement('canvas'); crop.width = 960; crop.height = 330;
@@ -15162,7 +15379,7 @@ function buildMenu() {
   $('bankMenu').textContent = `${prog.bank}`;
   // The scroll row: one slot per world, filled once its boss is beaten; tap to reread that part of the story.
   const sr = $('scrollRow'); sr.innerHTML = '';
-  WORLDS.forEach((W, w) => {
+  WORLDS.slice(0, STORY_W).forEach((W, w) => {
     const won = !!prog.best[bossOf(w)], b = document.createElement('button'); b.type = 'button';
     b.className = 'scrl' + (won ? ' on' : ''); b.disabled = !won; b.innerHTML = won ? pixImg('scroll', 'pix') : '';
     b.setAttribute('aria-label', won ? W.scroll : 'A scroll still to find');
@@ -15190,7 +15407,7 @@ function buildMenu() {
   }
   const box = $('worlds'); box.innerHTML = '';
   const open = unlockedCount(), here = Math.min(open - 1, STAGES.length - 1);
-  const DECOR = [['blossom', 'torii', 'blossom'], ['volcano', 'flame', 'volcano'], ['gear', 'bolt', 'gear'], ['flake', 'pine', 'flake'], ['fish', 'gem', 'fish'], ['cactus', 'arch', 'cactus'], ['moon', 'pagoda', 'star']];
+  const DECOR = [['blossom', 'torii', 'blossom'], ['volcano', 'flame', 'volcano'], ['gear', 'bolt', 'gear'], ['flake', 'pine', 'flake'], ['fish', 'gem', 'fish'], ['cactus', 'arch', 'cactus'], ['moon', 'pagoda', 'star'], ['palm', 'pineapple', 'palm']];
   WORLDS.forEach((W, w) => {
     const won = !!prog.best[bossOf(w)], found = [0, 1, 2].filter(j => prog.best[w * PER_WORLD + j]).length;
     const xs = [13, 37, 62, 87], ys = [48, 48, 48, 48];
@@ -15198,7 +15415,7 @@ function buildMenu() {
     const zone = document.createElement('div'); zone.className = `zone z-${W.key}${reached ? '' : ' fog'}`;
     zone.style.backgroundImage = `linear-gradient(rgba(0,0,0,.05), rgba(0,0,0,.35)), url(${worldScene(w)})`;
     const pathD = `M ${xs[0]} ${ys[0]} L ${xs[3]} ${ys[3]}`;
-    zone.innerHTML = `<div class="wname">${w + 1} · ${W.name}<span>${pixImg('scroll', 'pix sm')} ${won ? '✔' : `${found}/3`}</span></div>
+    zone.innerHTML = `<div class="wname">${w + 1} · ${W.name}<span>${pixImg(w < STORY_W ? 'scroll' : 'pineapple', 'pix sm')} ${won ? '✔' : `${found}/3`}</span></div>
       <div class="zmap"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${pathD}" /></svg>
       ${DECOR[w].map((e, k) => `<i class="deco" style="left:${[25, 50, 75][k]}%;top:${[18, 16, 20][k]}%">${pixImg(e, 'pix')}</i>`).join('')}</div>`;
     if (xmasOpen()) zone.insertAdjacentHTML('beforeend', '<div class="zlights"><i></i><i></i></div>');   // December: a string of lights hangs along the top of each world card (owner, Dec 3 2026)
@@ -15700,6 +15917,11 @@ const PIX = {
   volcano: ['....ryyr', '....ryyr', '.....rr', '....dddd', '...dddrdd', '...ddrrdd', '..dddrrddd', '..ddrrddddd', '.dddrddddddd', '.ddddddddddd', 'dddddddddddd'],
   bolt: ['......yyy', '.....yyy', '....yyy', '...yyy', '..yyyyyyy', '......yyy', '.....yyy', '....yyy', '...yy', '..y'],
   flake: ['.....c', '...c.c.c', '....ccc', '.c..ccc..c', '..c.ccc.c', 'ccccccccccc', '..c.ccc.c', '.c..ccc..c', '....ccc', '...c.c.c', '.....c'],
+  palm: ['..LL...LLL', '.LGGL.LGGGL', 'LG.LGLGL..GL', 'L..LGGGLL..L', '..LG.qLGGL', '..L..qq..GL', '.....qS...L', '....qq', '....qS', '....qq', '....qS', '..yyyyyyy'],
+  pineapple: ['..L..L..L', '...LGLGL', '..LLGGLL', '....GGL', '...yYyYy', '..yYyYyYy', '..YyYyYyY', '..yYyYyYy', '..YyYyYyY', '..yYyYyYy', '...yYyYy', '....yYy'],
+  coconut: ['', '....qqqq', '..qqqSqqqq', '.qqSqqqqqqq', '.qqqqqqqdqq', '.qSqqdqqqqq', '.qqqqqqqdqq', '.qqqqqqqqqq', '..qqqqqqqq', '...qqqqqq', '....qqqq'],
+  mango: ['', '.......GG', '......qGGG', '...nnnnn', '..nyynnnnn', '.nyynnnnnnr', '.nynnnnnnrr', '.nnnnnnnnrr', '.nnnnnnnrrr', '..nnnnnrrr', '...nnnrrr'],
+  basket: ['...L.L', '...yYy..nnn', '..yYyYynnnnn', '..YyYyYnnnrr', 'oooooooooooo', 'SoSoSoSoSoSo', 'oSoSoSoSoSoS', 'SoSoSoSoSoSo', '.SoSoSoSoSo', '.oSoSoSoSoS', '..oooooooo'],
   cactus: ['.....LL', '.....LL', '.L...LL', '.L...LL..L', '.L...LL..L', '.LLLLLL..L', '.....LLLLL', '.....LL', '.....LL', '.....LL', '.....LL', '....SSSS'],
   arch: ['', '..nnnnnnnn', '.nnnnnnnnnn', 'nnnSnnnnSnnn', 'nnn......nnn', 'nn........nn', 'nn........nn', 'nS........nn', 'nn........Sn', 'nn........nn', 'nn........nn'],
   pine: ['.....G', '....GGG', '...GwGGG', '..GGGGGwG', '....GGG', '...GGGGGG', '..GwGGGGwG', '.GGGGGGGGGG', '....GGG', '...GGGGGG', '..GGGGGGGG', '.....qq'],
@@ -15800,7 +16022,7 @@ const sceneHTML = name => `<div class="scenebox"><div class="scenepic"><canvas c
 let sceneSt = null;
 const SCENE_MOOD = {
   opening: [null, null], japan: ['petal', null], kage: ['ember', 'rgba(60,0,40,.10)'], lava: ['ember', 'rgba(255,90,0,.08)'], golem: ['ember', 'rgba(255,120,40,.06)'],
-  robot: ['spark', null], bot: ['spark', 'rgba(0,80,160,.08)'], snow: ['snow', null], yeti: ['snow', 'rgba(120,180,255,.08)'], sea: ['bubble', null], octo: ['bubble', 'rgba(0,60,120,.08)'], desert: ['mote', null], scorpion: ['mote', 'rgba(255,140,60,.08)'],
+  robot: ['spark', null], bot: ['spark', 'rgba(0,80,160,.08)'], snow: ['snow', null], yeti: ['snow', 'rgba(120,180,255,.08)'], sea: ['bubble', null], octo: ['bubble', 'rgba(0,60,120,.08)'], island: ['mote', null], crab: ['mote', null], desert: ['mote', null], scorpion: ['mote', 'rgba(255,140,60,.08)'],
   castle: ['star', 'rgba(20,0,60,.10)'], falls: ['star', 'rgba(20,0,60,.12)'], morning: ['mote', 'rgba(255,200,100,.10)'], home: ['mote', 'rgba(255,190,90,.10)'],
 };
 function sceneLife(a, name, t) {   // a few single pixels drifting over the picture (deterministic, so it never flickers)
@@ -16129,6 +16351,22 @@ function desertScene(c) {   // a big sky, a far mesa, a striped butte and a ston
   dot(c, 76, 52, 36, 34, '#b5512a'); dot(c, 76, 52, 36, 2, '#e0844a'); dot(c, 84, 62, 20, 24, '#ffe6c0'); dot(c, 86, 60, 16, 2, '#ffe6c0');
   ground(c, 86, '#d9925a', '#f0c080');
 }
+// Aloha Island: sky, a green mountain far off, the sea, a palm and warm sand.
+function islandScene(c, t) {
+  bands(c, ['#6cc8f5', '#9adcf5', '#c8eef2'], 0, 56);
+  for (let i = 0; i < 34; i++) { const h = Math.round(i < 20 ? i * 1.3 : (34 - i) * 1.9); dot(c, 96 + i * 2, 56 - h, 2, h, i < 20 ? '#5aa870' : '#478c5c'); }
+  bands(c, ['#2fa8d0', '#4cc0d8', '#8ce2e0'], 56, 86);
+  for (let i = 0; i < 9; i++) dot(c, Math.round((i * 41 + t * 6) % SW), 60 + (i * 7) % 24, 8, 1, '#ffffff');
+  ground(c, 86, '#eccb8c', '#fbe9bb');
+  for (let k = 0; k < 9; k++) dot(c, 20 + Math.round(k * k * 0.12), 82 - k * 5, 4, 6, k % 2 ? '#8a5a32' : '#a0703f');
+  for (const [dx, dy] of [[-16, 4], [-14, 0], [-12, -3], [12, -3], [15, 1], [16, 5], [-3, -5], [4, -5]]) for (let k = 1; k < 6; k++) dot(c, 31 + Math.round(dx * k / 5), 40 + Math.round(dy * k / 5) - (k < 4 ? 1 : 0), 4, 2, '#3f9a55');
+  dot(c, 28, 43, 3, 3, '#6a4a2a'); dot(c, 34, 43, 3, 3, '#6a4a2a');
+}
+function feastMat(c, x, by) {   // the beach feast on a woven mat
+  dot(c, x - 18, by - 3, 36, 3, '#c9a24f'); for (let i = 0; i < 9; i++) dot(c, x - 17 + i * 4, by - 2, 2, 1, '#8a6a2a');
+  dot(c, x - 13, by - 10, 6, 7, '#ffc93f'); dot(c, x - 12, by - 14, 4, 4, '#4fa84f'); dot(c, x - 4, by - 8, 6, 5, '#7a4f28'); dot(c, x + 5, by - 7, 6, 4, '#ff8a3c'); dot(c, x + 7, by - 8, 2, 1, '#4fa84f');
+}
+const scBrother = () => SCS.brother || (SCS.brother = bake(makeFrames(16, 16, { ...KAI_PAL, r: '#e63946', R: '#a91d2b', n: '#1c1a24', N: '#3d3a52', b: '#1c1a24' }, drawKai, 3), ['stand', 'walkA', 'jump'], 1));   // Kuro, home again
 function seaScene(c, t) {   // sky, water in bands, a sandy floor with coral, rising bubbles
   bands(c, ['#8adcff', '#b8ecff'], 0, 24);
   bands(c, ['#43b8ec', '#2f9ad8', '#2482c8', '#1a6ab0'], 24, SH);
@@ -16326,6 +16564,25 @@ Object.assign(SCENES, {
     { cap: 'He puts his stinger down.', draw(c, t) {
       desertScene(c); sPut(c, scSpr.kai().stand[0], 64, 96); sPut(c, bossS('scorpion'), 124, 96); scHeart(c, 96, 56);
       for (let i = 0; i < 2; i++) animal(c, ['roadrunner', 'coyote'][i], 150 + i * 20, 98 - (Math.floor(t * 4 + i) % 2) * 2, true);
+    } },
+  ],
+  island: [
+    { cap: 'Two brothers, one trip!', draw(c, t, p) {
+      islandScene(c, t); const x = 40 + p * 70; sPut(c, scBrother()[walkF(t) ? 'walkA' : 'stand'][0], x - 18, 98); sPut(c, scSpr.kai()[walkF(t) ? 'walkA' : 'stand'][0], x, 98);
+    } },
+    { cap: 'The Crab took the feast.', draw(c, t) {
+      islandScene(c, t); sPut(c, bossS('crab', t % 1 < 0.5 ? 'a' : 'b'), 60, 98); feastMat(c, 118, 98);
+    } },
+  ],
+  crab: [
+    { cap: '"Come and eat with us."', draw(c, t) {
+      islandScene(c, t); sPut(c, scBrother().stand[0], 40, 98); sPut(c, scSpr.kai().stand[0], 58, 98); sPut(c, bossS('crab'), 130, 98);
+    } },
+    { cap: '"Me? But I took it all."', draw(c, t) {
+      islandScene(c, t); sPut(c, scBrother().stand[0], 40, 98); sPut(c, scSpr.kai().stand[0], 58, 98); sPut(c, bossS('crab', t % 1 < 0.5 ? 'a' : 'b'), 130, 98);
+    } },
+    { cap: 'There is a place for him.', draw(c, t) {
+      islandScene(c, t); feastMat(c, 96, 98); sPut(c, scBrother().stand[0], 46, 98); sPut(c, scSpr.kai().stand[0], 64, 98 - (Math.floor(t * 3) % 2)); sPut(c, bossS('crab', t % 1 < 0.5 ? 'a' : 'b'), 140, 98); scHeart(c, 98, 58);
     } },
   ],
   castle: [
@@ -16720,7 +16977,7 @@ const tmIcon = id => playerIcon(fixIcon(String(id || 'kai').replace(/[^a-z0-9-]/
 function openTeam() {
   hide('menu'); tmClose(); show('team'); show('tmLobby'); hide('tmPlay'); hide('tmShare'); hide('tmCodeBox'); hide('tmJoinBox'); hide('tmModeBox'); $('tmHost').disabled = false; $('tmJoinBtn').disabled = false;
   tmSay(navigator.onLine === false ? 'You need the internet to play together.' : '');
-  const open = Math.min(unlockedCount(), STAGES.length), lv = STAGES.map((st, i) => [st, i]).filter(([st, i]) => !st.boss && i < open);   // the levels this player has opened
+  const open = Math.min(unlockedCount(), STORY_N), lv = STAGES.map((st, i) => [st, i]).filter(([st, i]) => !st.boss && i < open);   // the levels this player has opened
   $('tmLvl').innerHTML = lv.map(([st, i]) => `<option value="${i}">${st.label} ${st.name}</option>`).join(''); if (lv.length) $('tmLvl').value = lv[lv.length - 1][1];
 }
 function tmClose(del) {   // stop listening; del = also remove the room (so the other screen knows we left)
@@ -16766,7 +17023,7 @@ async function tmHost(run) {
     for (const [c, rm] of Object.entries(old)) if (!rm || !rm.t || Date.now() - rm.t > 108e5) fetch(`${TEAM_DB}/rooms/${c}.json`, { method: 'DELETE' }).catch(() => {});
     let code = ''; do { code = range(0, 3).map(() => TEAM_ABC[R(0, TEAM_ABC.length - 1)]).join(''); } while (old[code]);
     team = { code, me: 'h', hits: 0, r: 1 };
-    await tmSend('', { t: { '.sv': 'timestamp' }, mode: run === 'share' ? 'share' : run ? 'run' : 'boss', lvl: run === true ? +$('tmLvl').value : 0, boss: R(0, WORLDS.length - 1), max: TEAM_HP, r: 1, p: { h: { i: curPlayer().icon, hits: 0, v: TEAM_V, ez: prog.easy ? 1 : 0 } } }, 'PUT');
+    await tmSend('', { t: { '.sv': 'timestamp' }, mode: run === 'share' ? 'share' : run ? 'run' : 'boss', lvl: run === true ? +$('tmLvl').value : 0, boss: R(0, STORY_W - 1), max: TEAM_HP, r: 1, p: { h: { i: curPlayer().icon, hits: 0, v: TEAM_V, ez: prog.easy ? 1 : 0 } } }, 'PUT');
     $('tmCode').textContent = code; show('tmCodeBox'); tmSay('Waiting for your partner...'); tmListen();
   } catch (err) { tmClose(); tmSay('Could not start. Check the internet and try again.'); $('tmHost').disabled = false; $('tmJoinBtn').disabled = false; }
 }
@@ -16859,7 +17116,7 @@ function tmShareDraw() {
 // done), pop-ups cheer their gates, and when both are home a team chest pays a gem per gate the two opened together.
 // The levels are laid out per kid (stones vs bridges, pattern walls), so the partner is shown on a track, not in the level.
 function tmRunStart() {
-  const rm = team.room, i = clamp(rm.lvl | 0, 0, STAGES.length - 1);
+  const rm = team.room, i = clamp(rm.lvl | 0, 0, STORY_N - 1);
   team.r = rm.r; team.run = true; team.playing = true; team.won = false; team.paid = false; team.sent = ''; team.pg = 0; team.pdone = false;
   team.hg = 0; team.ch = 0; team.cw = 0; team.dnN = 0; team.pp = 0; team.phg = null; team.pch = null; team.cheer = null;
   team.twDmg = 0; team.rc = 0; team.prc = 0; team.twin = null; team.twBeat = false; team.raidN = 0; team.sd = null; team.sdN = 0; team.bs = 0; team.wonSd = 0; team.tickG = null; team.lastSolved = 0; team.myRightAt = -1e9; team.pRightAt = -1e9; team.lvl = STAGES[i].boss ? 0 : i;
@@ -17303,7 +17560,7 @@ function tmRunBox() {
   const b = document.getElementById('tmNextBtn');
   if (b) b.onclick = () => {   // either ninja: the next level for both
     const rm = team.room; if (!rm || rm.r !== team.r) return;
-    let n = team.lvl + 1; while (n < STAGES.length && STAGES[n].boss) n++; if (n >= STAGES.length) n = team.lvl;
+    let n = team.lvl + 1; while (n < STORY_N && STAGES[n].boss) n++; if (n >= STORY_N) n = team.lvl;
     b.disabled = true; tmSend('', { r: rm.r + 1, lvl: n, p: { h: { i: rm.p.h.i, hits: 0, v: rm.p.h.v || 0, ez: rm.p.h.ez || 0 }, j: { i: rm.p.j.i, hits: 0, v: rm.p.j.v || 0, ez: rm.p.j.ez || 0 } } }).catch(() => { b.disabled = false; });
   };
 }
@@ -17316,7 +17573,7 @@ function tmRunDone() {   // from finishLevel: tell the partner we are home (with
 function tmStart() {   // a new round (also "Play again" from either screen)
   const rm = team.room; team.r = rm.r; team.hits = 0; team.playing = true; team.won = false; team.seen = 0; team.right = 0; team.asked = 0;
   hide('msg'); hide('menu'); show('team'); hide('tmLobby'); show('tmPlay');
-  const boss = WORLDS[rm.boss % WORLDS.length].boss;
+  const boss = WORLDS[rm.boss % STORY_W].boss;
   $('tmBossName').textContent = boss.name; $('tmBoss').className = 'tmboss'; $('tmBoss').innerHTML = bossImg(boss.kind);
   $('tmMsg').textContent = 'Answer to throw a shuriken!'; sfx.gate();
   team.gen = genFor(curSkill()); tmNext();
@@ -17366,7 +17623,7 @@ function tmDraw() {
 }
 function tmWin(mine, theirs) {
   team.won = true; team.playing = false; team.lock = true;
-  const rm = team.room, boss = WORLDS[rm.boss % WORLDS.length].boss, gems = 10 + mine;
+  const rm = team.room, boss = WORLDS[rm.boss % STORY_W].boss, gems = 10 + mine;
   prog.bank += gems; prog.stats.gems += gems; save(); statBadges();
   setTimeout(() => { if (team && team.won) { $('tmBoss').classList.add('down'); sfx.win(); } }, 350);
   setTimeout(() => {
@@ -17380,7 +17637,7 @@ function tmAgain() {   // either ninja can ask for another round: a new boss, bo
   if (!team || !team.room) { openTeam(); return; }
   const rm = team.room;
   if (rm.r !== team.r) return;   // the partner already started it
-  tmSend('', { r: rm.r + 1, boss: (rm.boss + 1 + R(0, WORLDS.length - 2)) % WORLDS.length, p: { h: { i: rm.p.h.i, hits: 0, v: rm.p.h.v || 0, ez: rm.p.h.ez || 0 }, j: { i: rm.p.j.i, hits: 0, v: rm.p.j.v || 0, ez: rm.p.j.ez || 0 } } }).catch(() => { showMsg('Oops', '<p>No internet. Try again.</p>', [{ label: 'OK', fn: () => { tmClose(true); toMenu(); }, primary: true }]); });
+  tmSend('', { r: rm.r + 1, boss: (rm.boss + 1 + R(0, STORY_W - 2)) % STORY_W, p: { h: { i: rm.p.h.i, hits: 0, v: rm.p.h.v || 0, ez: rm.p.h.ez || 0 }, j: { i: rm.p.j.i, hits: 0, v: rm.p.j.v || 0, ez: rm.p.j.ez || 0 } } }).catch(() => { showMsg('Oops', '<p>No internet. Try again.</p>', [{ label: 'OK', fn: () => { tmClose(true); toMenu(); }, primary: true }]); });
 }
 function teamKey(e) {
   if (!team || !team.playing) return;
