@@ -704,7 +704,7 @@
   </div>
   <div id="special"></div>
   <div class="worlds" id="worlds"></div>
-  <div class="build">TRY-OUT COPY · Aloha Island · pirates, new games, smoother wave</div>
+  <div class="build">TRY-OUT COPY · Aloha Island · treasure room, First Mate, Captain's Hat</div>
 </div>
 
 <div id="settings" class="overlay hidden">
@@ -986,7 +986,7 @@ cv.addEventListener('pointerdown', e => {   // click / tap the big answer tiles 
   if (G && G.rescue && !tr) return;
   if (tr) { const i = tr.findIndex(t => x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h); if (i >= 0) { audio(); tapAnswer(i); } return; }
   if (G && G.raft) { const t = G.raft.tiles, i = t ? t.findIndex(o => x + cam >= o.x && x + cam <= o.x + o.w && y >= o.y && y <= o.y + o.h) : -1; if (i >= 0) { audio(); tapAnswer(i); } return; }
-  if (G && G.isle && G.isle.tiles) { const t = G.isle.tiles, i = t.findIndex(o => x + cam >= o.x && x + cam <= o.x + o.w && y >= o.y && y <= o.y + o.h); if (i >= 0) { audio(); tapAnswer(i); } return; }
+  const it = G && (G.isle || (L.tide && L.isle[1])); if (it && it.tiles) { const t = it.tiles, i = t.findIndex(o => x + cam >= o.x && x + cam <= o.x + o.w && y >= o.y && y <= o.y + o.h); if (i >= 0) { audio(); tapAnswer(i); } return; }
   if (G && G.swing) { const t = G.swing.tiles, i = t ? t.findIndex(o => x + cam >= o.x && x + cam <= o.x + o.w && y >= o.y && y <= o.y + o.h) : -1; if (i >= 0) { audio(); tapAnswer(i); } return; }
   if (L.walls && L.walls.length && wallTap(x + cam, y)) { audio(); syncAnsBar(); }
 });
@@ -1847,6 +1847,10 @@ const GEAR = {
   // The desert's piece (Hoodoo Trail): a rope that reaches far ahead.
   lasso: { made: 'Now it pulls friends to safety.', story: 'Kuro meant to catch the one who hurt him.', name: 'Lasso', slot: 'hand', power: 'Lasso', w: 5, k: 1, gx: 11, gy: 8, pal: { q: '#c9a063', Q: '#8a6a3a' },
     rows: ['.kkk.', 'kqqqk', 'kq.Qk', 'kqQQk', '.kkk.'] },
+  // Aloha Island (Sunset Surf's tide cave): won in the duel with the First Mate, not in a secret room (duel: no crack in the
+  // level, no polishing), just to wear.
+  captain: { story: 'The First Mate saved it for a brave one.', name: "Captain's Hat", slot: 'head', duel: true, w: 7, k: 2, gx: 2, gy: -5, pal: { H: '#2b2f52', h: '#434a7c', y: '#ffd23f', Y: '#c99a1a' },
+    rows: ['.....kkkk.....', '...kkhHHHkk...', '..khhHyyHHHk..', '.khHHyYYyHHHk.', 'kHHHHHyyHHHHHk', 'kyyyyyyyyyyyyk', '.kHHHHHHHHHHk.', '..kkkkkkkkkk..'] },
 };
 const GEAR_SLOTS = ['head', 'back', 'hand', 'feet'];
 // Three pieces have a power (owner, Nov 2026), only one of them worn at a time; none needs a button: the Jetpack flies
@@ -2048,12 +2052,13 @@ function drawGearFx() {
     }
   }
 }
-const gearAt = (w, k) => Object.keys(GEAR).find(id => GEAR[id].w === w && GEAR[id].k === k);
+const gearAt = (w, k) => Object.keys(GEAR).find(id => GEAR[id].w === w && GEAR[id].k === k && !GEAR[id].duel);
+const gearShown = () => Object.keys(GEAR).filter(id => !GEAR[id].duel || (prog.gearOwned || []).includes(id) || unlockedCount() > STORY_N);   // (the island's piece stays a secret until the island is open)
 // Draws one gear item on a sprite drawn at (ox, oy) with px-sized cells, 16 cells wide (flip = facing left).
 // Polish your gear (owner, Nov 11 2026): opening its room again on a later day makes it shinier: plain, silver, gold.
 // The shine is the item's outline: dark, silver trim, gold trim (+ sparkles on Kai).
 const shineTrim = sh => (sh === 2 ? '#ffd23f' : sh === 1 ? '#c9d2de' : OUTLINE), SHINE_NAME = ['Plain', 'Silver', 'Gold'];   // (a function: OUTLINE is defined further down)
-const shineOf = id => Math.min(2, (prog.gearShine || {})[id] || 0);
+const shineOf = id => GEAR[id] && GEAR[id].duel ? 1 : Math.min(2, (prog.gearShine || {})[id] || 0);
 // Made new (owner, Nov 23 2026): a piece is dull and scuffed when found (it was Kuro's); polishing brings its colours
 // back (silver), then gold. gearPal = the piece's colours for its shine.
 const DULL_PAL = {};
@@ -2062,7 +2067,7 @@ function gearPal(id) {
   if (!DULL_PAL[id]) { DULL_PAL[id] = {}; for (const k in g.pal) { const n = parseInt(g.pal[k].slice(1), 16), m = [n >> 16, n >> 8 & 255, n & 255], gr = (m[0] * 3 + m[1] * 6 + m[2]) / 10; DULL_PAL[id][k] = 'rgb(' + m.map(v => Math.round((v * 0.35 + gr * 0.65) * 0.6 + 38)).join(',') + ')'; } }
   return DULL_PAL[id];
 }
-const polishReady = id => (prog.gearOwned || []).includes(id) && shineOf(id) < 2 && (prog.gearDay || {})[id] !== today();
+const polishReady = id => (prog.gearOwned || []).includes(id) && !GEAR[id].duel && shineOf(id) < 2 && (prog.gearDay || {})[id] !== today();
 function gearPix(c, id, ox, oy, px, flip) {
   const g = GEAR[id], trim = shineTrim(shineOf(id)), pal = gearPal(id);
   g.rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const ch = row[i]; if (ch === '.') continue; const cx = g.gx + i; c.fillStyle = ch === 'k' ? trim : pal[ch]; c.fillRect(ox + (flip ? 15 - cx : cx) * px, oy + (g.gy + j) * px, px, px); } });
@@ -3527,6 +3532,15 @@ function drawPirate({ P, R, E }, f) {
   else { P(12, 10, 's'); P(4, 11, 's'); if (f === 0) { R(5, 13, 3, 1, 'p'); R(9, 13, 3, 1, 'p'); R(5, 14, 3, 1, 'f'); R(9, 14, 3, 1, 'f'); } else { R(4, 13, 3, 1, 'p'); R(10, 13, 3, 1, 'p'); R(3, 14, 3, 1, 'f'); R(11, 14, 3, 1, 'f'); } }
 }
 const PIRATE_SPR = [['#e63946', '#a91d2b', '#2f6fb0'], ['#3aa36a', '#237048', '#d9582b'], ['#ffb627', '#c98512', '#7a4a9a']].map(([r, R, t]) => bake(makeFrames(16, 16, { r, R, t, s: '#f2c08e', w: '#ffffff', e: '#16121f', m: '#8a3a2a', p: '#5a4a3a', f: '#2b2433' }, drawPirate, 4), ['stand', 'walkA', 'dizzy', 'sit']));
+// The First Mate: big, round and jolly, twice a pirate's size. Frames: stand, swing, laugh, sit (dizzy, laughing).
+const MATE_SPR = bake(makeFrames(24, 26, { r: '#7a4fb0', R: '#573684', s: '#f2c08e', S: '#dca06c', w: '#ffffff', t: '#d9482b', e: '#16121f', m: '#8a3a2a', b: '#8a4a22', p: '#4a5a7a', f: '#2b2433', y: '#ffd23f' }, ({ P, R, E }, f) => {
+  const o = f === 3 ? 4 : 0; E(12, 16 + o, 8.4, 6.4, 'w'); for (const y of [12, 15, 18, 21]) R(4, y + o, 17, 1, 't'); E(12, 21 + o, 7, 1.6, 'p'); R(5, 21 + o, 14, 1, 'f'); R(11, 21 + o, 3, 1, 'y');   // striped belly, belt and buckle
+  E(12, 6.5 + o, 5.4, 5, 's'); R(6, 1 + o, 12, 3, 'r'); R(7, 0 + o, 10, 1, 'r'); R(6, 4 + o, 12, 1, 'R'); for (const x of [8, 12, 16]) P(x, 2 + o, 'w'); R(3, 3 + o, 3, 1, 'r'); R(2, 4 + o, 2, 2, 'R'); P(6, 8 + o, 'y');   // head, bandana and its knot, a gold earring
+  if (f >= 2) { R(12, 6 + o, 2, 1, 'e'); R(16, 6 + o, 2, 1, 'e'); R(12, 10 + o, 5, 2, 'm'); } else { R(12, 6 + o, 1, 2, 'e'); R(16, 6 + o, 1, 2, 'e'); R(13, 10 + o, 3, 1, 'm'); }   // eyes, a grin or a big laugh
+  R(10, 9 + o, 8, 1, 'b'); P(9, 8 + o, 'b'); P(18, 8 + o, 'b'); P(15, 8 + o, 'S');   // a grand moustache
+  if (f === 3) { R(4, 24, 7, 2, 'p'); R(14, 24, 7, 2, 'p'); R(2, 24, 2, 2, 'f'); R(21, 24, 2, 2, 'f'); R(2, 18, 3, 3, 's'); R(20, 18, 3, 3, 's'); }
+  else { R(6, 23, 4, 2, 'p'); R(14, 23, 4, 2, 'p'); R(6, 25, 5, 1, 'f'); R(14, 25, 5, 1, 'f'); R(2, 13, 3, 5, 's'); if (f === 1) R(20, 8, 3, 6, 's'); else R(20, 14, 3, 4, 's'); }
+}, 4), ['stand', 'swing', 'laugh', 'sit'], 3);
 const ENEMY_SPR = {
   ninja: bakeNinja({ n: '#a3242f', N: '#d0485a', r: '#1a1a1a', R: '#000000', b: '#1a1a1a' }),
   shadow: bakeNinja({ n: '#3d2466', N: '#6b44a8', r: '#b388ff', R: '#7d55c7', b: '#b388ff', s: '#1d1033', w: '#ff3355', e: '#ff3355' }),
@@ -6405,7 +6419,7 @@ function drawGifts() {
         const d = f.x - P.x; if (Math.abs(d) >= 30 || !G.broSide) G.broSide = d > 0 ? 1 : -1;
         const to = P.x + G.broSide * 30; if (Math.abs(d) < 30 && !f.air && Math.abs(f.y - P.y) < 4 && solid(Math.floor((to + P.w / 2) / T), Math.floor((f.y + P.h + 4) / T)) && !solid(Math.floor((to + P.w / 2) / T), Math.floor((f.y + P.h / 2) / T))) x = to;
       }
-      drawBaked(KURO_SPR, f.air ? 'jump' : f.walk && Math.floor(tick / 6) % 2 ? 'walkA' : 'stand', f.f < 0, { x, y: f.y, w: P.w, h: P.h });
+      drawBaked(KURO_SPR, f.air ? 'jump' : f.walk && Math.floor(tick / 6) % 2 ? 'walkA' : 'stand', f.f < 0, { x, y: f.y - (L.tide && G.broHop > 0 ? Math.abs(Math.sin(G.broHop * 0.16)) * 18 : 0), w: P.w, h: P.h });
     }
   }
   if (wears('gift-scarf')) {   // a little snow friend in a red scarf
@@ -6726,6 +6740,7 @@ function miniTarget() {
     const rm = L.room;
     return rm.open || rm.show || rm.intro > 0 ? null : { kind: 'train', q: rm.q, vals: rm.opts, off: rm.opts.map(() => false), ref: rm };
   }
+  if (G && L.tide) return isleTarget();   // Aloha Island's tide cave: the First Mate's duel
   if (!G || L.vault || L.boss) return null;
   const sdt = tmSdTarget(); if (sdt) return sdt;   // team run: the showdown's questions
   const stp = stepsTarget(); if (stp) return stp;
@@ -6987,14 +7002,14 @@ function openPack() {
   if (packSel && !GEAR[packSel]) packSel = null;
   if (!packSel) packSel = GEAR_SLOTS.map(sl => eq[sl]).find(Boolean) || null;
   $('packGrid').innerHTML = WORLDS.map((W, w) => {
-    const ids = Object.keys(GEAR).filter(id => GEAR[id].w === w).sort((a, b) => GEAR[a].k - GEAR[b].k); if (!ids.length) return '';
+    const ids = gearShown().filter(id => GEAR[id].w === w).sort((a, b) => GEAR[a].k - GEAR[b].k); if (!ids.length) return '';
     return `<div class="gshelf" style="border-color:${W.flag}"><div class="gtiles" style="background:linear-gradient(${W.skies[0][0]},${W.skies[0][1]})">${ids.map(id => { const g = GEAR[id], got = owned.includes(id), on = eq[g.slot] === id;
       return `<div role="button" tabindex="0" class="gearslot${got ? '' : ' lost'}${on ? ' on' : ''}${packSel === id ? ' sel' : ''}" data-gear="${id}"><img src="${gearImg(id, 6).toDataURL()}" alt="${got ? g.name : ''}">${got && polishReady(id) ? '<b class="gdot"></b>' : ''}</div>`; }).join('')}</div><div class="gplank"><i style="background:${W.flag}"></i>${W.name}${(prog.helped || {})[W.key] ? '<b class="ghelp">♥</b>' : ''}</div></div>`;
   }).join('');
   const sel = packSel && GEAR[packSel], info = $('packInfo');
   if (sel) {
     const id = packSel, got = owned.includes(id), si = stOf(sel), st = STAGES[si], sh = shineOf(id);
-    info.innerHTML = `<div class="gname">${got ? sel.name : '???'} ${got ? pips(id) : ''}</div>${got ? `<div class="gstory">${sh >= 2 && sel.made ? sel.made : sel.story || ''}</div>` : ''}
+    info.innerHTML = `<div class="gname">${got ? sel.name : '???'} ${got && !sel.duel ? pips(id) : ''}</div>${got ? `<div class="gstory">${sh >= 2 && sel.made ? sel.made : sel.story || ''}</div>` : ''}
       ${si >= 0 && si < unlockedCount() ? `<button type="button" class="ggo${got && polishReady(id) ? ' glow' : ''}" data-go="${si}">${st.name} ▶</button>` : `<div class="gwhere">${st ? st.name : WORLDS[sel.w].name}</div>`}`;
   } else info.innerHTML = '';
   $('packGrid').querySelectorAll('[data-gear]').forEach(el => { el.onclick = () => {
@@ -14766,10 +14781,12 @@ function broTick() {
 }
 function drawCrabArena() {
   const mx = L.w * T - 3.9 * T, b = GR * T;
+  if (L.crewT) {   // the crew comes to the feast too: the First Mate and two pirates walk in and sit down behind the mat (a narrow screen: on the brothers' other side, where there is room)
+    const small = VW < 700, e0 = L.w * T - VW, gone = (to, k) => (small ? -1 : 1) * Math.max(0, 210 + k - L.crewT * 2.4) , sit = (set, to, k, w, h, sp) => { const d = gone(to, k); drawBaked(set, Math.abs(d) > 1 ? (sp && Math.floor(tick / 6) % 2 ? 'walkA' : 'stand') : 'sit', !small, { x: to + d - w / 2, y: b - h, w, h }); };
+    sit(MATE_SPR, small ? e0 + 44 : mx + 52, 20, 72, 80, false); sit(PIRATE_SPR[0], small ? e0 + 92 : mx + 2, 0, 24, 42, true); sit(PIRATE_SPR[1], small ? e0 + 122 : mx + 102, 10, 24, 42, true);
+  }
   ctx.fillStyle = '#7a5a22'; ctx.fillRect(mx - 6, b - 6, 128, 6); ctx.fillStyle = '#c9a24f'; ctx.fillRect(mx - 4, b - 6, 124, 4); ctx.fillStyle = '#8a6a2a'; for (let i = 0; i < 12; i++) ctx.fillRect(mx + i * 10, b - 5, 5, 2);   // the woven mat
   ['pineapple', 'coconut', 'mango', 'coconut'].forEach((f, i) => drawPix(f, mx - 2 + i * 30, b - 34, 2.1));
-  // the crew comes to the feast too: they walk in and sit down at the mat
-  if (L.crewT) [0, 1].forEach(i => { const to = mx + 22 + i * 58, x = to + Math.max(0, 200 - L.crewT * 2.2 + i * 30); drawBaked(PIRATE_SPR[i], x > to + 1 ? (Math.floor(tick / 6) % 2 ? 'walkA' : 'stand') : 'sit', true, { x: x - 12, y: b - 46, w: 24, h: 42 }); });
   const o = L.bro; if (!o) return;
   const up = o.hop > 0 ? Math.sin(o.hop / 28 * Math.PI) * 16 : 0;
   drawBaked(brotherSpr(), up > 2 ? 'jump' : o.walk && Math.floor(tick / 6) % 2 ? 'walkA' : 'stand', false, { x: o.x, y: b - 44 - up, w: 24, h: 44 });
@@ -15172,19 +15189,19 @@ ISLE.conch = {
 // gems with one treasure chest, and at its far end a spout of sea water that carries Kai back up, further along the beach. The cave is
 // a level of its own while he is inside (L.tide, like a training room: G.saved keeps the beach). It has no pits and no way to get stuck.
 function tideCave(src) {
-  const w = 36, map = newMap(), coins = []; for (let c = 0; c < w; c++) for (let r = 0; r < ROWS; r++) map[r].push(r >= GR ? '#' : c === 0 || c === w - 1 ? 'S' : '.');
-  for (let c = 1; c < w - 1; c++) { const d = c >= 2 && c <= 4 ? 0 : 2 + Math.round(1.4 * Math.abs(Math.sin(c * 1.3))); for (let r = 0; r < d; r++) map[r][c] = 'S'; }   // the ceiling, open over the way in
-  const up = (c0, c1, h) => { for (let c = c0; c <= c1; c++) for (let k = 0; k < h; k++) map[GR - 1 - k][c] = 'S'; }; up(9, 15, 1); up(11, 13, 2); up(21, 25, 1); up(22, 25, 2);
+  const w = 50, map = newMap(), coins = []; for (let c = 0; c < w; c++) for (let r = 0; r < ROWS; r++) map[r].push(r >= GR ? '#' : c === 0 || c === w - 1 ? 'S' : '.');
+  for (let c = 1; c < w - 1; c++) { const d = c >= 4 && c <= 6 ? 0 : 2 + Math.round((c > 19 && c < 35 ? 0.6 : 1.4) * Math.abs(Math.sin(c * 1.3))); for (let r = 0; r < d; r++) map[r][c] = 'S'; }   // the ceiling, open over the way in
+  const up = (c0, c1, h) => { for (let c = c0; c <= c1; c++) for (let k = 0; k < h; k++) map[GR - 1 - k][c] = 'S'; }; up(10, 16, 1); up(12, 14, 2); up(36, 42, 1); up(37, 42, 2);
   const g = (c, r, v = 1) => coins.push({ x: (c + 0.5) * T, y: (r + 0.5) * T, v, taken: false });
-  for (let c = 5; c < 9; c++) { g(c, GR - 1); g(c, GR - 2); } for (const c of [10, 14]) g(c, GR - 2); for (const c of [11, 12, 13]) { g(c, GR - 3); g(c, GR - 5, c === 12 ? 5 : 1); }
-  for (let c = 16; c < 21; c++) { g(c, GR - 1); g(c, GR - 2 - (c === 18 ? 1 : 0), c === 18 ? 5 : 1); } for (let c = 27; c < 31; c++) { g(c, GR - 1); g(c, GR - 2); }
+  for (let c = 7; c < 10; c++) { g(c, GR - 1); g(c, GR - 2); } for (const c of [11, 15]) g(c, GR - 2); for (const c of [12, 13, 14]) { g(c, GR - 3); g(c, GR - 5, c === 13 ? 5 : 1); }
+  for (let c = 17; c < 21; c++) g(c, GR - 1); for (let c = 43; c < 46; c++) { g(c, GR - 1); g(c, GR - 2); }
   return { idx: src.idx, def: src.def, skill: src.skill, gen: src.gen, world: src.world, sky: ['#14323e', '#0d2028'], map, w, enemies: [], coins, stations: [], walls: [], wallCells: new Map(), bridges: [], doors: [], decor: [], fx: [], plats: [], proj: [], flagC: 9999, castleC: 9999, boss: null, vault: true, tide: true, exitC: 9999,
-    isle: [{ k: 'cave', c0: 0, c1: w, x: 24 * T, y: (GR - 2) * T, open: 0 }] };
+    isle: [{ k: 'cave', c0: 0, c1: w, x: 40 * T, y: (GR - 2) * T, open: 0 }, { k: 'mate', c0: 20, c1: 36, x: 31.4 * T, hp: 3, st: 'wait', t: 0, off: 0 }] };
 }
 ISLE.tide = {
   move(o, p) {
     const cx = p.x + p.w / 2; if (p.y < GR * T - 4 || cx < o.hole * T || cx > (o.hole + 3) * T || L.tide) return;
-    puff(); G.mbox = null; G.saved = { L, x: P.x, y: P.y }; L = o.cave || (o.cave = tideCave(L)); G.tideOut = o.out; p.x = 3 * T; p.y = 2 * T; p.vx = 0; p.vy = 2; p.face = 1; cam = 0; G.hist = []; G.parts = [];
+    puff(); G.mbox = null; G.saved = { L, x: P.x, y: P.y }; L = o.cave || (o.cave = tideCave(L)); L.isle[1].shownAt = null; G.tideOut = o.out; p.x = 5 * T; p.y = 2 * T; p.vx = 0; p.vy = 2; p.face = 1; cam = 0; G.hist = []; G.parts = [];
     [523, 392, 330, 262].forEach((f, i) => tone(f, 0.16, 'sine', 0.04, null, i * 0.09));
   },
   pit(o) {   // the hole: black rocks round a dark mouth
@@ -15194,26 +15211,39 @@ ISLE.tide = {
     for (const [dx, w, h] of [[-40, 30, 22], [-16, 22, 34], [3 * T - 6, 22, 32], [3 * T + 12, 30, 20]]) { ctx.fillStyle = '#3a3a44'; rrect(x + dx, y - h, w, h + 8, 8); ctx.fill(); ctx.fillStyle = '#5c5c68'; ctx.fillRect(x + dx + 5, y - h + 3, w - 12, 5); ctx.fillStyle = '#6cae5e'; ctx.fillRect(x + dx + 4, y - h - 1, w - 10, 3); }
   },
   back(o) {   // where he comes out: a low rock with a spout
+    { const y = GR * T, lx = o.hole * T - 50, fx = (o.hole + 3) * T + 46, fl = 0.75 + 0.25 * Math.sin(tick * 0.11), w = Math.sin(tick * 0.09) * 3;   // by the hole: a lantern on a post, and the pirates' flag with a golden gem on it
+      ctx.fillStyle = '#5a3f22'; ctx.fillRect(lx - 3, y - 86, 6, 86); ctx.fillRect(lx - 3, y - 86, 24, 5); glowAt(lx + 18, y - 66, 58, `rgba(255,190,90,${0.65 * fl})`); ctx.fillStyle = '#3a2a1a'; ctx.fillRect(lx + 10, y - 81, 16, 4); ctx.fillRect(lx + 10, y - 56, 16, 4); ctx.fillStyle = '#ffd36a'; ctx.fillRect(lx + 12, y - 77, 12, 21); ctx.fillStyle = '#fff4c8'; ctx.fillRect(lx + 15, y - 72, 6, 11);
+      ctx.fillStyle = '#6e4e2c'; ctx.fillRect(fx - 3, y - 138, 6, 138); ctx.fillStyle = '#ffd23f'; ctx.fillRect(fx - 4, y - 143, 8, 6); for (let i = 0; i < 16; i++) { const yy = y - 134 + Math.round(Math.sin(tick * 0.09 - i * 0.45) * i * 0.28); ctx.fillStyle = i % 5 === 4 ? '#22264a' : '#2b2f58'; ctx.fillRect(fx + 3 + i * 4, yy, 4, 42 - (i > 12 ? (i - 12) * 4 : 0)); }
+      drawGem(fx + 32, y - 114 + w * 0.6, 10, 0); }
     const x = o.out, y = GR * T; poly([[x - 34, y], [x - 24, y - 14], [x - 8, y - 20], [x + 12, y - 18], [x + 26, y - 10], [x + 34, y]], '#3a3a44'); poly([[x - 24, y - 14], [x - 8, y - 20], [x + 12, y - 18], [x + 4, y - 12]], '#5c5c68'); ctx.fillStyle = '#9fe6f2'; ctx.fillRect(x - 9, y - 21, 18, 5);
   },
 };
 ISLE.cave = {
   tick(o, p) {
     if (o.open > 0 && o.open < 40) o.open++; giftTick(p);   // (Kuro comes along)
-    if (!o.open && overlap(p, { x: o.x - 26, y: o.y - 36, w: 52, h: 36 })) { o.open = 1; payGems(o.x, o.y - 40, 12); sfx.win(); confetti(o.x, o.y - 30); shake(6, 3); }
-    if (p.x > 31.6 * T) {   // the spout carries him up and out
+    const mate = L.isle[1]; if (o.rise > 0 && o.rise < 200) o.rise++;
+    if (!o.open && mate.hp <= 0 && overlap(p, { x: o.x - 26, y: o.y - 36, w: 52, h: 36 })) {   // the treasure: the lid pops, gems pour out; the first time the captain's hat rises out of it and onto Kai's head
+      const first = !(prog.gearOwned || []).includes('captain'); o.open = 1; payGems(o.x, o.y - 40, first ? 15 : 10); sfx.win(); shake(8, 4); G.broHop = 90; confetti(o.x, o.y - 40);
+      for (let i = 0; i < 26; i++) G.parts.push({ k: 'bit', x: o.x + (Math.random() - 0.5) * 30, y: o.y - 34, vx: (Math.random() - 0.5) * 7, vy: -6 - Math.random() * 7, life: 60, col: ['#3ae374', '#4cc9f0', '#ffd23f', '#ff5a6e'][i % 4], s: 7 });
+      if (first) { o.rise = 1; prog.gearOwned = [...new Set([...(prog.gearOwned || []), 'captain'])]; prog.newPack = true; save(); }   // (owned at once, so nothing is lost if he leaves)
+    }
+    if (o.rise === 110) { if (!gearOn('captain')) wearGear('captain'); save(); [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.18, 'triangle', 0.05, null, i * 0.09)); burst(p.x + p.w / 2, p.y, '#ffd23f', 14, 3); }
+    if (p.x > 46.4 * T || p.x < 1.9 * T) {   // a spout carries him up and out: one behind the treasure, one by the way in (so he can always leave)
       const x = G.tideOut; puff(); L = G.saved.L; G.saved = null; p.x = x - p.w / 2; p.y = GR * T - p.h - 20; p.vx = 3.5; p.vy = -13.5; p.bounce = true; p.onGround = false; G.hist = []; G.parts = []; G.checkpoint = Math.max(G.checkpoint, x);
       splashAt(x); for (let i = 0; i < 24; i++) G.parts.push({ k: 'bit', x: x + (Math.random() - 0.5) * 20, y: GR * T - 16, vx: (Math.random() - 0.5) * 3, vy: -5 - Math.random() * 7, life: 44, col: ['#ffffff', '#bfefff', '#7fd8e8'][i % 3], s: 5 }); tone(300, 0.5, 'sine', 0.05, 900);
     }
   },
   back(o) {
-    const g = ctx.createLinearGradient(0, 0, 0, GR * T); g.addColorStop(0, 'rgba(255,226,170,.55)'); g.addColorStop(1, 'rgba(255,226,170,.04)'); poly([[2 * T, 0], [5 * T, 0], [6.6 * T, GR * T], [1.2 * T, GR * T]], g);   // evening light down the hole
+    const g = ctx.createLinearGradient(0, 0, 0, GR * T); g.addColorStop(0, 'rgba(255,226,170,.55)'); g.addColorStop(1, 'rgba(255,226,170,.04)'); poly([[4 * T, 0], [7 * T, 0], [8.6 * T, GR * T], [3.2 * T, GR * T]], g);   // evening light down the hole
     const x = o.x, y = o.y, up = o.open ? Math.min(1, o.open / 14) : 0; glowAt(x, y - 20, 70, `rgba(255,220,110,${o.open ? 0.5 : 0.3 + 0.15 * Math.sin(tick * 0.07)})`);
     ctx.fillStyle = '#5a3820'; ctx.fillRect(x - 28, y - 26, 56, 26); ctx.fillStyle = '#8b5a2b'; ctx.fillRect(x - 26, y - 24, 52, 22); ctx.fillStyle = '#c99a3a'; for (const d of [-26, -3, 20]) ctx.fillRect(x + d, y - 26, 6, 26);
     if (up) { ctx.fillStyle = '#ffd23f'; ctx.fillRect(x - 24, y - 32, 48, 7); for (let i = 0; i < 5; i++) drawGem(x - 20 + i * 10, y - 34, i % 2 ? 5 : 1, i); }
     ctx.fillStyle = '#a0703a'; ctx.fillRect(x - 28, y - 40 - up * 16, 56, up ? 10 : 15); ctx.fillStyle = '#c99a3a'; ctx.fillRect(x - 28, y - 40 - up * 16, 56, 3); ctx.fillStyle = '#ffd23f'; if (!up) ctx.fillRect(x - 5, y - 29, 10, 9);
-    const sx = 32.6 * T, b = GR * T; ctx.fillStyle = 'rgba(200,244,255,.55)'; for (let i = 0; i < 7; i++) { const h = b - 2.4 * T; ctx.fillRect(sx - 20 + i * 6, b - h + Math.sin(tick * 0.2 + i) * 10, 5, h); } ctx.fillStyle = '#ffffff'; for (let i = 0; i < 12; i++) ctx.fillRect(sx - 22 + (i * 17) % 44, b - ((tick * 7 + i * 41) % (b - 60)), 5, 12);   // the spout
-    ctx.fillStyle = '#3a3a44'; ctx.fillRect(sx - 34, b - 10, 68, 12);
+    if (o.rise > 0 && o.rise < 112) { const u = Math.min(1, o.rise / 45), v = clamp((o.rise - 70) / 40, 0, 1), hx = x + (P.x + P.w / 2 - x) * v, hy = y - 40 - u * 74 + (P.y - 6 - (y - 114)) * v; glowAt(hx, hy + 8, 62, 'rgba(255,226,120,.8)'); gearPix(ctx, 'captain', Math.round(hx) - 36, Math.round(hy) + 20, 4, false); }
+    for (const sx of [1.6 * T, 47.4 * T]) {   // the spouts
+      const b = GR * T, h = b - 2.4 * T; ctx.fillStyle = 'rgba(200,244,255,.5)'; for (let i = 0; i < 7; i++) ctx.fillRect(sx - 20 + i * 6, b - h + Math.sin(tick * 0.2 + i) * 10, 5, h);
+      ctx.fillStyle = '#ffffff'; for (let i = 0; i < 12; i++) ctx.fillRect(sx - 22 + (i * 17) % 44, b - ((tick * 7 + i * 41) % (b - 60)), 5, 12); ctx.fillStyle = '#3a3a44'; ctx.fillRect(sx - 26, b - 10, 52, 12);
+    }
   },
 };
 function bgTide() {   // inside: dim blue-green rock, a still pool far back, light rippling on the walls
@@ -15285,6 +15315,45 @@ function drawPirates(e) {
     for (const [dx, dy] of [[34, 0], [64, 0], [49, -26]]) drawPirates({ kind: 'barrel', x: x + dx, y: GR * T - 30 + dy, a: dx }); if (e.lift) drawPirates({ kind: 'barrel', x: x - 4, y: y - 26 - Math.min(8, e.lift), a: 0 });
   }
 }
+// The First Mate (owner: "treasure ... hidden room that you have to battle someone to get to"): he waits in the tide cave in front of
+// the treasure. A math duel: three right answers, each one a throwing star that knocks him back. A miss: the right answer shows and he
+// swings his wooden cutlass, Kai hops back; never a heart. Beaten, he sits down laughing and lets Kai by. Leaving (the spout by the way
+// in) and coming back keeps his hits for this visit to the level; a new visit is a new duel. The hat is given once (GEAR.captain).
+const MATE_W = 72, mateX = o => o.x + o.off;
+ISLE.mate = {
+  tick(o, p) {
+    o.t++; if (o.say && --o.say.t <= 0) o.say = null; if (o.flash > 0) o.flash--; o.off += ((o.st === 'hit' ? 26 : 0) - o.off) * 0.14; if (G.broHop > 0) G.broHop--;
+    const cx = p.x + p.w / 2, near = cx > (o.c0 + 5.4) * T;   // (close enough that he is whole on a phone's screen too)
+    if (o.hp > 0 && p.x + p.w > o.x - 86) { p.x = o.x - 86 - p.w; if (p.vx > 0) p.vx = 0; }   // he fills the way (as high as the cave: no jumping past him)
+    if (o.star) { const s = o.star; s.x += 13; s.y += (GR * T - 44 - s.y) * 0.2; s.a += 0.5; if (s.x > mateX(o) - 16) { o.star = null; o.hp--; o.st = 'hit'; o.t = 0; o.flash = 14; sfx.stomp(); shake(8, 4); burst(mateX(o), GR * T - 50, '#ffd23f', 14, 5); payGems(mateX(o), GR * T - 80, 1); } return; }
+    if (o.st === 'wait') { if (near) { o.st = 'hello'; o.t = 0; o.say = { txt: 'Arr! This treasure is mine!', t: 110 }; [150, 130, 115].forEach((f, i) => tone(f, 0.12, 'square', 0.035, f - 20, i * 0.14)); } }
+    else if (o.st === 'hello') { if (o.t > 60) ISLE.mate.next(o); }
+    else if (o.st === 'hit') { if (o.t > 46) { if (o.hp > 0) ISLE.mate.next(o); else { o.st = 'down'; o.t = 0; o.say = { txt: 'Har har! You win, matey!', t: 150 }; sfx.bossDown(); shake(10, 5); G.broHop = 60; burst(mateX(o), GR * T - 6, '#a3939a', 16, 4); } } }
+    else if (o.st === 'miss') { if (o.t === 22) { tone(500, 0.16, 'square', 0.04, 160); sfx.throw(); if (cx > mateX(o) - 5 * T) { p.vx = -6.5; p.vy = -6; p.onGround = false; p.bounce = true; } } if (o.t > 120) ISLE.mate.next(o); }
+  },
+  next(o) { o.st = 'ask'; o.t = 0; o.q = L.gen(); o.opts = choices(o.q, 3); o.shownAt = null; o.pick = -1; o.wait = 0; },
+  target(o) { const cx = P.x + P.w / 2; if (o.st !== 'ask' || o.star || cx < (o.c0 + 2) * T) return null; if (o.shownAt == null) o.shownAt = G.time; return { q: o.q, vals: o.opts }; },
+  pick(o, i) {
+    if (o.st !== 'ask' || o.star) return; const right = o.opts[i] === o.q.ans; o.pick = i; isleMark(o.q, right, o.shownAt, P.x + P.w / 2, P.y); P.face = 1;
+    if (right) { P.throwT = 16; sfx.throw(); o.star = { x: P.x + P.w, y: P.y + 14, a: 0 }; }
+    else { o.st = 'miss'; o.t = 0; o.wait = 110; o.say = { txt: 'Har har!', t: 70 }; }
+  },
+  back(o) {
+    const b = GR * T, x = Math.round(mateX(o)), st = o.st, swing = st === 'miss' && o.t > 14 && o.t < 44, fr = st === 'down' ? 'sit' : swing ? 'swing' : st === 'miss' || (st === 'hit' && o.t < 30) ? 'laugh' : 'stand', bob = st === 'ask' || st === 'hello' ? Math.round(Math.abs(Math.sin(tick * 0.06)) * 3) : 0;
+    ctx.save(); if (o.flash > 0 && o.flash % 4 < 2) ctx.globalAlpha = 0.45; drawBaked(MATE_SPR, fr, true, { x: x - 36, y: b - 78 - bob, w: 72, h: 78 }); ctx.restore();
+    if (st === 'down') { for (let i = 0; i < 4; i++) { const a = tick * 0.07 + i * 1.57; ctx.fillStyle = i % 2 ? '#ffd23f' : '#ffffff'; ctx.fillRect(x + Math.cos(a) * 28 - 4, b - 72 + Math.sin(a) * 7, 8, 3); ctx.fillRect(x + Math.cos(a) * 28 - 1, b - 75 + Math.sin(a) * 7, 3, 8); } }
+    else {   // his big wooden cutlass
+      const a = swing ? -2.2 + Math.min(1, (o.t - 14) / 12) * 2.6 : st === 'miss' && o.t <= 14 ? -0.7 - o.t * 0.1 : -0.7 + Math.sin(tick * 0.06) * 0.08;
+      ctx.save(); ctx.translate(x - 32, b - (fr === 'swing' ? 48 : 34) - bob); ctx.scale(-1, 1); ctx.rotate(a); ctx.fillStyle = '#5a3a1c'; ctx.fillRect(-4, -6, 9, 13); ctx.fillStyle = '#16121f'; ctx.fillRect(5, -9, 48, 16); ctx.fillStyle = '#e2c590'; ctx.fillRect(7, -7, 43, 12); ctx.fillStyle = '#b8935a'; ctx.fillRect(7, 1, 43, 4); ctx.restore();
+      if (st !== 'wait') for (let i = 0; i < 3; i++) { ctx.fillStyle = '#16121f'; ctx.fillRect(x - 41 + i * 28, b - 104, 26, 11); ctx.fillStyle = i < o.hp ? '#ff3355' : '#4a2a34'; ctx.fillRect(x - 39 + i * 28, b - 102, 22, 7); }   // three hits to go
+    }
+  },
+  front(o) {
+    if (o.star) drawShuriken(o.star.x, o.star.y, o.star.a);
+    o.tiles = null; if (o.q && ((o.st === 'ask' && !o.star && P.x + P.w / 2 > (o.c0 + 2) * T) || (o.st === 'miss' && o.t < 110))) { const x0 = Math.min(o.x - 178, cam + VW - 196); o.tiles = o.opts.map((v, j) => ({ x: x0 + j * 62, y: GR * T - 5.4 * T, w: 52, h: 40 })); o.wait = o.st === 'miss' ? 1 : 0; drawAskTiles(o); }
+    if (o.say) drawSay(mateX(o), GR * T - 104, o.say.txt);
+  },
+};
 // ---- end of the island's things
 // No Jetpack flying over the crossings that are crossed with math: stepping stones, number bridges, swings and the ski lift.
 function noFlyHere(p) {
@@ -16227,7 +16296,7 @@ function buildMenu() {
   });
   $('badgeMenu').textContent = `${liveBadges().filter(x => prog.badges[x.id]).length}/${liveBadges().length}`;
   $('journalMenu').textContent = `${pagesFound()}/${JOURNAL.length}`;
-  $('packMenu').textContent = `${(prog.gearOwned || []).length}/${Object.keys(GEAR).length}${prog.newPack ? ' ★' : ''}`;
+  $('packMenu').textContent = `${(prog.gearOwned || []).length}/${gearShown().length}${prog.newPack ? ' ★' : ''}`;
   countUp($('bankMenu'), prog.bank);
   // The world map: four coloured zones with a winding path; Kai stands on the newest level.
   $('special').innerHTML = feastOpen() ? `<div class="feastrow">${FEAST_NAMES.map((nm, p) => { const open = feastOpenPart(p), done = feastProg().done[p];   // The Road to the Feast: three parts, each opens when the one before is finished
