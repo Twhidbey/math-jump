@@ -985,6 +985,7 @@ cv.addEventListener('pointerdown', e => {   // click / tap the big answer tiles 
   if (G && G.rescue && !tr) return;
   if (tr) { const i = tr.findIndex(t => x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h); if (i >= 0) { audio(); tapAnswer(i); } return; }
   if (G && G.raft) { const t = G.raft.tiles, i = t ? t.findIndex(o => x + cam >= o.x && x + cam <= o.x + o.w && y >= o.y && y <= o.y + o.h) : -1; if (i >= 0) { audio(); tapAnswer(i); } return; }
+  if (G && G.isle && G.isle.tiles) { const t = G.isle.tiles, i = t.findIndex(o => x + cam >= o.x && x + cam <= o.x + o.w && y >= o.y && y <= o.y + o.h); if (i >= 0) { audio(); tapAnswer(i); } return; }
   if (G && G.swing) { const t = G.swing.tiles, i = t ? t.findIndex(o => x + cam >= o.x && x + cam <= o.x + o.w && y >= o.y && y <= o.y + o.h) : -1; if (i >= 0) { audio(); tapAnswer(i); } return; }
   if (L.walls && L.walls.length && wallTap(x + cam, y)) { audio(); syncAnsBar(); }
 });
@@ -2464,7 +2465,7 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
     function clamChunk() {   // a treasure clam on the sea floor: swim down to it for a question; right = it opens, pearls spill out as gems
       const s = flat(8); L.clams.push({ x: (s + 4) * T + T / 2, y: GR * T, used: false, open: 0, state: 'shut', t: 0 });
     }
-    L.vents = []; L.clams = []; L.leaps = []; L.counts = []; L.currents = []; L.life = []; L.arcs = []; L.deep = def.k === 2;   // Sunken Ship: the water gets darker the further you go
+    L.vents = []; L.clams = []; L.leaps = []; L.counts = []; L.currents = []; L.life = []; L.arcs = []; if (bay) L.isle = []; L.deep = def.k === 2;   // Sunken Ship: the water gets darker the further you go
     // Sunken Ship is all deep sea (owner): no surface, no sky, nothing sticking up out of the water. Kai wears the diving
     // suit he found at the end of the Kelp Forest; it keeps him at a steady depth (L.water is that depth, not a surface).
     L.abyss = def.k === 2;
@@ -2495,7 +2496,10 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
       if (i === calm && !L.abyss && !bay) leapChunk();
       if (i === 2 || i === def.n - 3 || (bay && i === def.n - 1)) clamChunk();
       if (bay && (i === calm || i === def.n - 2)) seaChunk('boxes');   // (as many problems as the island's other levels)
-      if (i === def.n - 3) {   // the current tunnel (the sea's crossing): two stretches of strong current; a right answer turns each one Kai's way
+      if (bay && i === def.n - 3) {   // Turtle Bay: a race with a dolphin, three rings of gems (ISLE.race)
+        const c0 = flat(41), o = { k: 'race', c0, c1: c0 + 40, done: false }; L.isle.push(o);
+        for (let k = 0; k < 3; k++) for (const d of [-1, 0, 1]) L.coins.push({ x: (c0 + 12.4 + k * 11) * T + Math.abs(d) * 10, y: L.water - 6 + d * 30, v: 10, taken: false, one: true });
+      } else if (i === def.n - 3) {   // the current tunnel (the sea's crossing): two stretches of strong current; a right answer turns each one Kai's way
         const s0 = flat(21), c0 = s0 + 3;
         for (let c = c0; c < c0 + 15; c++) {
           if (L.abyss) for (let r = 0; r <= WS - 2; r++) map[r][c] = 'S';   // the deep sea: a rock roof (nothing floats in the air above the water elsewhere)
@@ -2535,7 +2539,8 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
     // Every other ? box asks a question first (not right before a gate).
     L.mboxes = new Set();
     { let k = 0; for (let c = 0; c < L.w; c++) for (let r = 0; r < GR; r++) if (map[r][c] === '?' && !L.stations.some(st => c > st.s - 9 && c <= st.gate[1]) && (L.gen.fx || k++ % 2 === 0)) L.mboxes.add(c + ',' + r); }
-    { let k = 0; L.coins = L.coins.filter(c => c.v >= 10 || k++ % 2 === 0); }
+    { let k = 0; L.coins = L.coins.filter(c => c.v >= 10 || k++ % 2 === 0); for (const c of L.coins) if (c.one) c.v = 1; }   // (.one: small gems that all stay)
+    if (bay) [...L.mboxes].forEach((m, k, a) => { if (a.length > 3 && k % 2) L.mboxes.delete(m); });   // (three ? box questions here: the race has three)
     // The finale: the sand slopes up out of the water to a beach with the scroll and a little beach hut.
     // Deep sea: the scroll waits on an old anchor on the sea floor, by a little diving bell with lit windows.
     if (bay) flat(6);
@@ -2568,7 +2573,7 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
     if (def.k === 1 && !bay) for (let c = 4; c < s; c += ri(rng, 1, 3)) if (openFloor(c)) L.garden.push({ x: c * T + ri(rng, 0, 20), kind: 'kelp', h: ri(rng, 4, 8), ph: rng() * 6 });
     if (bay) {   // reef life along the whole way (only drawn, bayLife), kept clear of the doors, foods, bubbles and the tunnel
       L.decor = [];   // (no beach bushes under water)
-      const busy = c => L.stations.some(st => c >= st.s + 3 && c <= st.gate[1] + 2) || L.squads.some(q => c >= q.s && c <= q.s + 11) || L.currents.some(u => c >= u.c0 - 2 && c <= u.c0 + 16) || L.counts.some(u => c * T >= u.xs[0] - 2 * T && c * T <= u.xs[u.n - 1] + 2 * T) || L.clams.some(u => Math.abs(c * T - u.x) < 5 * T);
+      const busy = c => L.stations.some(st => c >= st.s + 3 && c <= st.gate[1] + 2) || L.squads.some(q => c >= q.s && c <= q.s + 11) || L.isle.some(u => c >= u.c0 && c <= u.c1) || L.counts.some(u => c * T >= u.xs[0] - 2 * T && c * T <= u.xs[u.n - 1] + 2 * T) || L.clams.some(u => Math.abs(c * T - u.x) < 5 * T);
       L.life = L.life.filter(f => !busy(f.x / T));
       let k = 0; for (let c = 15; c < s - 1; c += ri(rng, 4, 7)) if (!busy(c)) L.life.push({ kind: ['tang', 'butter', 'idol', 'tang', 'humu', 'parrot'][k++ % 6], n: k % 2 ? ri(rng, 5, 8) : ri(rng, 2, 3), x: c * T, y: (WS + 0.5 + rng() * 6) * T, ph: rng() * 6 });
       for (const f of L.life) if (f.kind === 'humu' || f.kind === 'parrot') f.n = Math.min(f.n, 2);
@@ -6436,7 +6441,7 @@ function gameOver() {
   ]), 900);
 }
 function continueLevel() {
-  G.hearts = G.maxHearts; G.streak = 0; G.power = null; G.dash = 0; G.cross = null; G.mbox = null; G.tip = null; G.wrongRun = 0; G.hold = null;
+  G.hearts = G.maxHearts; G.streak = 0; G.power = null; G.dash = 0; G.cross = null; G.mbox = null; G.tip = null; G.wrongRun = 0; G.hold = G.isle = null;
   P.x = G.checkpoint; P.y = L.bay && P.x < L.bayX0 ? L.bayY - P.h : L.water ? L.water : GR * T - P.h; P.vx = P.vy = 0; P.inv = 120;   // (in the sea: back at swimming depth)
   if (team && team.twin) team.twin.balls = [];
   const st = STAGES[G.idx]; playMusic(L.world.key, st.boss ? 3 : st.k); begin();
@@ -6676,6 +6681,7 @@ function miniTarget() {
       return { kind: 'feed', q: fd.q, vals: fd.foods.map(f => f.val), off: fd.foods.map(() => false), ref: fd };
     }
   }
+  if (L.isle) { const it = isleTarget(); if (it) return it; }
   const cut = currentTarget(); if (cut) return cut;
   for (const ct of L.counts || []) {
     if (ct.done || ct.wait > 0 || cx < ct.xs[0] - 4 * T || cx > ct.xs[ct.n - 1] + T) continue;
@@ -6694,7 +6700,7 @@ function miniTarget() {
 const RUNQ_GAP = 5 * 60, RUNQ_LIFE = 12 * 60;
 function runQTick(p) {
   if (!G || !L.gen || !L.gen.fx || L.boss || L.vault || L.room) return;
-  const cs = currentStation(), busy = G.rescue || G.swing || G.raft || G.cross || G.groom || G.mbox || G.dive || G.down || (G.rr && G.rr.ph === 'ride');
+  const cs = currentStation(), busy = G.rescue || G.swing || G.raft || G.cross || G.groom || G.mbox || G.dive || G.down || G.isle || (G.rr && G.rr.ph === 'ride');
   const nearGate = cs && cs.s && p.x >= (cs.s - 4) * T, soonGate = cs && cs.s && p.x >= (cs.s - 12) * T;
   if (G.runQ) {
     const other = (() => { const keep = G.runQ; G.runQ = null; const m = miniTarget(); G.runQ = keep; return m; })();   // another question has come up
@@ -7062,6 +7068,7 @@ function miniAnswer(m, i) {
   if (m.kind === 'rescue') { rescuePick(m.ref, i); return; }
   if (m.kind === 'swing') { swingPick(m.ref, i); return; }
   if (m.kind === 'raft') { raftPick(m.ref, i); return; }
+  if (m.kind === 'isle') { ISLE[m.ref.k].pick(m.ref, i); return; }
   if (m.kind === 'count') { countPick(m.ref, i); return; }
   if (m.kind === 'current') { currentPick(m.ref, i); return; }
   if (m.kind === 'showdown') { tmSdPick(m.ref, i); return; }
@@ -8080,6 +8087,7 @@ function updatePlayer() {
   if (G.raft) { raftTick(); petTick(); return; }   // on the raft (Slot Canyon)
   if (G.dive) { diveTick(p); petTick(); return; }
   if (G.hold) { holdTick(p); petTick(); return; }   // Turtle Bay: holding on to a sea turtle
+  if (L.isle && isleTick(p)) { giftTick(p); petTick(); return; }   // Aloha Island's own things (ISLE)
   if (G.ride) { rideTick(p); petTick(); return; }   // the sea: carried through a current tunnel
   if (G.down) { tmDownTick(p); petTick(); return; }   // team run: out of hearts, floating in a rescue bubble   // the sea: swimming through the door that just opened
   if (!(G.freezeT > 0)) updateTwist();   // (and the level's hazards)
@@ -8198,6 +8206,7 @@ function updatePlayer() {
   const wasAir = !p.onGround, fallSpeed = p.vy, feetBefore = p.y + p.h;
   const hit = moveY(p);
   twistMove(p, feetBefore, fallSpeed);
+  if (L.isle) isleMove(p, feetBefore, fallSpeed);
   if (hit) bump(hit.c, hit.r);
   if (L.water && wasAir && p.onGround) {   // the sea: landing on a ? box (or a coral brick) from above opens it, because Kai is usually above them
     const r = Math.floor((p.y + p.h + 2) / T), c = Math.floor((p.x + p.w / 2) / T);
@@ -14768,7 +14777,7 @@ function baySwimPose(lean, k, hold) {
 const bayLean = (o, vx, vy) => { const want = Math.abs(vx) > 0.8 ? clamp(62 + vy * 7, 34, 88) : 0; o.lean = (o.lean || 0) + (want - (o.lean || 0)) * 0.14; return Math.round(o.lean / 7) * 7; };
 let gearCv = null;
 function drawBaySwimmer(p, k) {
-  const hold = G.hold || (G.dive && G.tow), lean = bayLean(G.kaiSwim || (G.kaiSwim = {}), G.ride ? 1 : hold ? 3 : p.vx, G.ride ? -4 : hold ? 0 : p.vy), ps = baySwimPose(lean, Math.floor(tick / 7), hold);
+  const hold = G.hold || (G.dive && G.tow), lean = bayLean(G.kaiSwim || (G.kaiSwim = {}), G.isle ? G.isle.v : hold ? 3 : p.vx, G.isle ? (G.isle.ph === 'dash' ? -3 : 0) : hold ? 0 : p.vy), ps = baySwimPose(lean, Math.floor(tick / 7), hold);
   if (!ps) { drawGearOn(p, k, 'back', false); drawBaked(SPR, 'jump', p.face < 0, p); drawGearOn(p, k, 'front', false); return; }
   const f = p.face < 0 ? -1 : 1, q = { ...p, x: p.x - f * Math.round(lean / 5) }, any = Object.values(prog.gear || {}).some(Boolean);
   const gear = layer => {   // what he wears leans with him: drawn upright on a small canvas first
@@ -14791,9 +14800,9 @@ function bayTick() {
   const k = G.kuro || (G.kuro = { x: at.x, y: at.y, vx: 0, vy: 0, face: 1 }), ox = k.x, oy = k.y;
   k.x += (at.x - k.x) * 0.3; k.y += (at.y - k.y) * 0.3; k.vx = k.x - ox; k.vy = k.y - oy; k.land = at.land; if (Math.abs(k.vx) > 0.4) k.face = k.vx > 0 ? 1 : -1;
   if (!k.land && tick % 44 === 0) G.parts.push({ k: 'bit', x: k.x + 12 + k.face * 8, y: k.y + 4, vx: 0, vy: -1.2, up: true, life: 40, col: 'rgba(235,250,255,.85)', s: 4 });
-  const want = G.hold || G.dive ? 'honu' : G.ride ? 'dolphin' : null, w = G.tow;
+  const want = G.hold || G.dive ? 'honu' : null, w = G.tow;
   if (want) {
-    const [tx, ty] = want === 'honu' ? [p.x + p.w / 2 + 62, p.y + p.h / 2 + 2] : [p.x + p.w / 2 + 4, p.y + p.h + 2];
+    const tx = p.x + p.w / 2 + 62, ty = p.y + p.h / 2 + 2;
     if (!w || w.k !== want || w.out) G.tow = { k: want, x: G.hold ? G.hold.f.x : p.x - 40, y: ty + (G.hold ? 0 : 30), a: G.hold ? 1 : 0, out: 0 };
     const o = G.tow; o.a = Math.min(1, o.a + 0.12); o.x += (tx - o.x) * 0.3; o.y += (ty - o.y) * 0.3;
   } else if (w) { w.out++; w.x += 4.6; w.y -= w.k === 'dolphin' ? 2.4 : 1.1; w.a = Math.max(0, 1 - w.out / 60); if (w.out > 60) G.tow = null; }
@@ -14818,6 +14827,81 @@ function drawKuroSwim() {
   box.x -= k.face * Math.round(lean / 5);
   drawKaiPose(box, ps, { set: KURO_SNK, ...KAI_LIMBS, near: KURO_PAL.N, back: KURO_PAL.n, inner: '#0e0d12', cloth: [KURO_PAL.n, KURO_PAL.N], skin: KAI_PAL.s, foot: KAI_PAL.f });
 }
+// ---- the island's own things (owner, Dec 28 2026: "think other games like mario"). L.isle = [{ k, c0, c1, ... }], placed by isleChunk
+// in buildLevel (or seaBuild) on the island only; c0..c1 = the tiles it needs to itself. Each kind has its handlers here:
+// tick(o, p) every frame, move(o, p, feet, fall) after Kai's normal move, ride(p) while he is carried (G.isle = the state; true = all
+// handled), target(o) / pick(o, i) for a question (buttons, keys, taps on G.isleTiles), back(o) / front(o) to draw.
+const ISLE = {};
+const isleNear = o => (o.c1 + 2) * T > cam - 80 && (o.c0 - 2) * T < cam + VW + 80;
+function isleTarget() {
+  for (const o of L.isle || []) { const h = ISLE[o.k]; const m = h.target && h.target(o); if (m) return { kind: 'isle', off: m.vals.map(() => false), ...m, ref: o }; }
+  return null;
+}
+function isleMark(q, right, shownAt, x, y) {   // what every answer does: the Fact Book, the streak, a gem, or the right answer shown
+  const fast = G.time - (shownAt ?? G.time) <= fastFrames(L.skill, q);
+  noteFact(q, right, right && fast, L.skill);
+  if (right) { G.solved++; if (fast) G.fastN++; sfx.correct(); streakUp(x, y); gotIt(); payGems(x, y, 1); floatText(x, y - 40, `${qSolved(q)}!`, '#3ae374', 24); }
+  else { G.mistakes++; G.streak = 0; remember(q); missed(q); sfx.wrong(); floatText(x, y - 40, `Oops! ${qSolved(q)}`, '#ff6b6b', 24); }
+}
+function isleGems(p, r = 28) { for (const c of L.coins) if (!c.taken && !c.gold && Math.abs(c.x - p.x - p.w / 2) < r && c.y > p.y - 16 && c.y < p.y + p.h + 14) { c.taken = true; G.coins += c.v; G.score += 100 * c.v; gemSound(); flyGem(c.x, c.y, c.v); } }
+function isleTick(p) { for (const o of L.isle) { const h = ISLE[o.k]; if (h.tick) h.tick(o, p); } return !!G.isle && ISLE[G.isle.o.k].ride(p); }
+function isleMove(p, feet, fall) { for (const o of L.isle) { const h = ISLE[o.k]; if (h.move) h.move(o, p, feet, fall); } }
+function drawIsle(part) { for (const o of L.isle) if (isleNear(o)) { const h = ISLE[o.k]; if (h[part]) h[part](o); } }
+// The dolphin race (Turtle Bay, in place of the current tunnel): a dolphin joins Kai and they swim on together. A right answer: he
+// grabs its fin and they shoot ahead through a ring of gems. A miss: the dolphin swims a circle round him while the right answer
+// shows, then they swim on. Three rings; nothing is lost. Kai never stops for long: he glides on while he thinks.
+const RACE_LEG = 11, raceEnd = (o, k) => (o.c0 + 5 + (k + 1) * RACE_LEG) * T, raceRing = (o, k) => (o.c0 + 5 + k * RACE_LEG + 7.4) * T;
+ISLE.race = {
+  tick(o, p) {
+    if (o.done || G.isle || G.hold || G.mbox || G.dive || p.x < (o.c0 + 1) * T || p.x > (o.c0 + 5) * T || mode !== 'play') return;
+    if (G.dol) { G.dol = null; }
+    G.isle = { o, ph: 'meet', t: 0, k: 0, v: Math.max(1, p.vx), good: 0, dx: p.x - 170, dy: p.y + 90, rot: 0, tiles: null }; p.vx = p.vy = 0;
+    [1800, 2400].forEach((f, i) => tone(f, 0.12, 'sine', 0.03, f + 600, i * 0.14));
+  },
+  ride(p) {
+    const g = G.isle, o = g.o, lane = L.water - 6, cx = p.x + p.w / 2; g.t++; if (g.wait > 0) g.wait--;
+    const X0 = (o.c0 + 5 + g.k * RACE_LEG) * T, hold = X0 + 3.4 * T;
+    let want = 2.6, tx = cx + 46, ty = p.y + p.h + 22, k = 0.12;
+    if (g.ph === 'meet') { if (g.t > 40) { g.ph = 'ask'; g.t = 0; ISLE.race.next(g); } }
+    else if (g.ph === 'ask') want = clamp((hold - p.x) / 45, p.x < hold ? 0.25 : 0, 2.6);
+    else if (g.ph === 'dash') { want = 8.2; tx = cx + 4; ty = p.y + p.h + 2; k = 0.4; if (g.t % 2 === 0) G.parts.push({ k: 'bit', x: p.x - 10, y: p.y + Math.random() * 50, vx: -2, vy: -0.3, up: true, life: 22, col: 'rgba(240,252,255,.9)', s: 4 }); }
+    else if (g.ph === 'circle') { want = 0.7; const a = g.t / 90 * Math.PI * 2 - Math.PI / 2; tx = cx + 30 + Math.cos(a) * 92; ty = p.y + 24 + Math.sin(a) * 66; k = 0.25; if (g.t > 96) { g.ph = 'on'; g.t = 0; g.q = null; } }
+    else if (g.ph === 'on') { want = 4.6; tx = cx + 78; ty = p.y + 40; }
+    g.v += (want - g.v) * (g.ph === 'dash' ? 0.16 : 0.08); p.x += g.v; p.y += clamp(lane - p.h / 2 - p.y, -2.6, 2.6); p.vx = p.vy = 0; p.face = 1; p.onGround = false; p.anim += 0.15;
+    const ox = g.dx, oy = g.dy; g.dx += (tx - g.dx) * k + g.v * 0.6; g.dy += (ty - g.dy) * k; g.dx = Math.min(g.dx, cx + 130);
+    g.face = g.ph === 'circle' && g.dx < ox - 0.5 ? -1 : 1; g.rot = clamp((g.dy - oy) * 0.06, -0.5, 0.5) * g.face;
+    isleGems(p, 34);
+    if ((g.ph === 'dash' || g.ph === 'on') && p.x >= raceEnd(o, g.k)) {
+      g.k++; g.t = 0;
+      if (g.k < 3) { g.ph = 'ask'; ISLE.race.next(g); }
+      else { o.done = true; G.isle = null; p.vx = 3.5; if (g.good === 3) { payGems(cx, p.y, 2); sfx.win(); } G.tow = { k: 'dolphin', x: g.dx, y: g.dy, a: 1, out: 1 }; [2400, 3000, 2400].forEach((f, i) => tone(f, 0.06, 'sine', 0.03, null, i * 0.07)); }
+    }
+    return true;
+  },
+  next(g) { g.q = L.gen(); g.opts = choices(g.q, 3); g.shownAt = G.time; g.pick = -1; g.wait = 0; },
+  target(o) { const g = G.isle; return g && g.o === o && g.ph === 'ask' && g.q ? { q: g.q, vals: g.opts } : null; },
+  pick(o, i) {
+    const g = G.isle; if (!g || g.ph !== 'ask') return; const right = g.opts[i] === g.q.ans; g.pick = i; g.t = 0;
+    isleMark(g.q, right, g.shownAt, P.x + P.w / 2, P.y);
+    if (right) { g.good++; g.ph = 'dash'; g.q = null; tone(300, 0.5, 'sine', 0.05, 1100); } else { g.ph = 'circle'; g.wait = 110; }
+  },
+  back(o) {
+    for (let k = 0; k < 3; k++) drawRing(raceRing(o, k), L.water - 6, false, G.isle && G.isle.o === o && G.isle.k === k);
+    const g = G.isle; if (g && g.o === o) bayPic('dolphin', g.dx, g.dy, 4, g.face || 1, { a: g.ph === 'meet' ? Math.min(1, g.t / 12) : 1, rot: g.rot + (g.ph === 'dash' ? Math.sin(tick * 0.4) * 0.07 : 0) });
+  },
+  front(o) {
+    for (let k = 0; k < 3; k++) drawRing(raceRing(o, k), L.water - 6, true, G.isle && G.isle.o === o && G.isle.k === k);
+    const g = G.isle; if (!g || g.o !== o) return; g.tiles = null;
+    if (g.q && (g.ph === 'ask' || g.ph === 'circle')) { g.tiles = g.opts.map((v, j) => ({ x: P.x + 58 + j * 62, y: L.water + 2.5 * T, w: 52, h: 40 })); drawAskTiles(g); }
+  },
+};
+function drawRing(x, y, front, on) {   // a ring of light bubbles to swim through: its far side behind Kai, its near side in front
+  for (let i = 0; i < 26; i++) {
+    const a = i / 26 * Math.PI * 2 + tick * 0.01, near = Math.cos(a) < 0; if (near !== front) continue;
+    const s = 6 + (i % 3) * 2; ctx.fillStyle = on ? '#fff3a8' : '#e6fbff'; ctx.fillRect(Math.round(x + Math.cos(a) * 24 - s / 2), Math.round(y + Math.sin(a) * 62 - s / 2), s, s); ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(x + Math.cos(a) * 24 - s / 2), Math.round(y + Math.sin(a) * 62 - s / 2), 3, 3);
+  }
+}
+// ---- end of the island's things
 // No Jetpack flying over the crossings that are crossed with math: stepping stones, number bridges, swings and the ski lift.
 function noFlyHere(p) {
   const c = (p.x + p.w / 2) / T;
@@ -15502,6 +15586,7 @@ function render() {
   if (L.water && !L.room) { drawSeaDoors(); drawSeaFloorThings(); }
   if (L.twist) drawTwist();
   if (L.flavor) drawFlavor();
+  if (L.isle && G) drawIsle('back');
   if (G) drawFriendSpot();
   drawSteps();
   drawSwings();
@@ -15523,6 +15608,7 @@ function render() {
   if (L.boss) { drawOrbs(); }
   if (G) { drawTeamGhost(); drawTeamTwin(); drawDolphin(); if (L.bay) drawTow(); drawRunner(); drawShopPow(); drawOwlEyes(); drawClone(); drawGifts(); drawHelpers(); drawDemo(); drawStripeFx(); if (L.fe) drawFeastFront(); drawPet(); drawPlayer(); if (G.raft && G.raft.rf.surf) surfTube(G.raft.rf, G.raft, true); if (L.xs) drawKaiLantern(); drawRunQ(); drawTeamFx(); drawGearFx(); drawCarriedScroll(); drawProjectiles(); drawParticles(); }
   if (G && G.raft && G.raft.rf.surf) drawSurfFront(G.raft);
+  if (L.isle && G) drawIsle('front');
   if (L.twist && G) drawTwistFront();
   if (L.flavor && G) drawFlavorFront();
   if (L.water && !L.room) drawWaterFront();
