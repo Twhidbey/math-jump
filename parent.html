@@ -116,6 +116,14 @@
   let data = null, unlocked = sessionStorage.getItem('mn-parent-ok') === '1', timer = null, msg = '';
   let openSet = new Set(); try { openSet = new Set(JSON.parse(sessionStorage.getItem('mn-parent-open')) || []); } catch (e) { /* none */ }
   const sel = {};   // kid -> { key, where }: the fact tapped, and which list it was tapped in
+  // Guessing check (Dec 2026): the game counts answers, wrong ones given within 1.5 s of the question ("quick misses")
+  // and taps it ignored as too fast to have read the question, over the last 7 days.
+  const guessHTML = g => {
+    if (!g || !(+g.n || +g.x)) return '';
+    const n = +g.n || 0, q = +g.q || 0, x = +g.x || 0, p = n ? Math.round(q / n * 100) : 0;
+    return `<h3>Guessing</h3><div${p >= 10 ? ' class="left out"' : ''}>${p >= 10 ? 'Lots of quick guesses: ' : ''}${plural(q, 'quick wrong tap')} out of ${plural(n, 'answer')} this week (${p}%)</div>
+      <p class="muted">${x ? `${plural(x, 'tap')} came too fast to have read the question and didn't count. ` : ''}A wrong answer brings the same question back after the right one is shown, so guessing doesn't get them through faster.</p>`;
+  };
   const dt = (id, key, sum, body) => `<details data-o="${esc(id + ':' + key)}"${openSet.has(id + ':' + key) ? ' open' : ''}><summary>${sum}</summary>${body}</details>`;
   const STATUS = { gold: 'Knows it by heart (right and fast on two different days).', silver: 'Right and fast once. One more good day makes it gold.', tricky: 'Missed it last time. It keeps coming back in levels until it is right and fast twice.', new: 'Not seen yet.' };
   function factInfo(f) {
@@ -246,6 +254,9 @@
     // One more level (Nov 24 2026): shown when the kid is stopped or out of time. `more: {day, n}` is a one-use pass; the game sends back the last pass it used (k.more).
     const out = stopped || (on && left <= 0), mr = lm && lm.more && lm.more.day === dayStr() ? lm.more : null, moreUsed = !!(mr && k.more === mr.n);
     const d = (data && data.detail || {})[id], facts = (d && d.facts) || {};
+    // Never get hurt (Dec 28 2026): the game reports `safe`; a pick here waits in limits/<kid>.safe until the game has it.
+    const sp = lm && lm.safe, safeWait = !!(sp && typeof k.safe === 'boolean' && sp.on !== k.safe && Date.now() - (sp.n || 0) < 600000);
+    const safeOn = safeWait ? !!sp.on : !!k.safe;
     const keyOf = txt => Object.keys(facts).find(k => `${facts[k].t} = ${facts[k].a}` === txt);
     const chips = (list, cls, where) => `<div class="chips">${list.map(f => { const k = keyOf(f); return `<button class="fact ${cls}${sel[id] && sel[id].where === where && sel[id].key === k ? ' sel' : ''}" ${k ? `data-fact="${esc(k)}" data-where="${where}"` : ''}>${esc(f)}</button>`; }).join('')}</div>${sel[id] && sel[id].where === where ? factInfo(facts[sel[id].key]) : ''}`;
     const tracks = (m.tracks || []).map((t, i) => dt(id, 'trk' + i, `<div class="trk"><span>${esc(t.n)}</span><span class="bar"><b style="width:${Math.max(0, Math.min(100, +t.p || 0))}%"></b></span><span>${+t.p || 0}%</span>
@@ -278,9 +289,14 @@
       ${lm && lm.focus && m.focus && m.focus.name === lm.focus ? (m.focus.done ? `<p class="left" style="margin:6px 0"><b>Finished ${esc(focusName(lm.focus))}!</b>${m.focus.now ? ` Still practising: ${esc(m.focus.now)}.` : ''} It turns itself off after day 3, or tap Off.</p>` : (m.focus.now ? `<p class="muted">Now on: ${esc(m.focus.now)}</p>` : '')) : ''}
       ${m.auto === false || !m.grade ? `<p class="muted"><b>Not working for this player yet:</b> ${!m.grade ? 'no grade is set (in the game: tap the player, then the pencil).' : 'the math level was picked by hand. Tap a grade under Math level above.'}</p>` : ''}
       ${!m.tracks || !m.tracks.length ? (d && d.tracks ? d.tracks.map((t, i) => dt(id, 'trk' + i, `<div><b>${esc(t.n)}</b></div>`, trackBody(id, t, facts))).join('') : '') : ''}
+      ${guessHTML(k.mash)}
       ${(m.weak || []).length ? `<h3>Still tricky</h3>${chips(m.weak, 'weak', 'weak')}` : ''}
       ${(m.slow || []).length ? `<h3>Right, but slow</h3>${chips(m.slow, 'slow', 'slow')}` : ''}
       ${dt(id, 'prog', `<h3 style="margin:14px 0 0">Progress</h3><div class="muted">${d ? `${plural((d.levels || []).length, 'level')} won · ${plural((d.badges || []).length, 'badge')} · ${plural((d.friends || []).length, 'friend')} rescued` : 'Levels, badges and friends'}</div>`, progBody(d))}
+      <h3>Play settings</h3>
+      <div class="row" style="margin-top:0"><button class="switch ${safeOn ? 'on' : ''}" data-act="safe" aria-label="Never get hurt"></button>
+        <span>${safeOn ? 'Never get hurt: <b>on</b>' : 'Never get hurt: off'}${safeWait ? ' <span class="muted">(the game picks it up within a minute)</span>' : ''}</span></div>
+      <p class="muted">${safeOn ? 'Kai blinks instead of losing a heart, and falls are free.' : 'Kai loses a heart when hit, as usual.'} The math is the same either way.</p>
       ${(k.sugg || []).length ? `<h3>Suggestions</h3><ul class="sugg">${k.sugg.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
       <div class="row"><button class="linkish" data-act="remove">Remove this player from the page</button></div>
     </div>`;
@@ -323,6 +339,7 @@
         const act = b.dataset.act;
         if (act === 'name') { const n = prompt("This player's name (only kept on this phone):", st.names[id] || ''); if (n != null) { st.names[id] = n.trim().slice(0, 20); keep(); render(); } }
         if (act === 'limit') put({ ...lm, on: !lm.on });
+        if (act === 'safe') { const cur = b.classList.contains('on'); put({ ...lm, safe: { on: !cur, n: Date.now() } }); }   // Never get hurt (Dec 28 2026)
         if (act === 'stop') put({ ...lm, stop: dayStr() });
         if (act === 'go') { const v = { ...lm }; delete v.stop; put(v); }
         if (act === 'more') put({ ...lm, more: { day: dayStr(), n: Date.now() } });
