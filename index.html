@@ -1770,11 +1770,12 @@ const TWISTS = ['kite', 'spring', 'koi', 'rocks', 'chase', 'dark', 'gears', 'con
 // Which of the island's own things comes before which gate (level: gate).
 const ISLE_PLAN = [{ 0: 'bowl', 1: 'conch', 3: 'bounce', 4: 'crew', 5: 'bowl' }, {}, { 0: 'conch', 1: 'roll', 2: 'crew', 4: 'dune', 5: 'cannon', 6: 'tide' }];
 // The slide dune: how high its sand is at x px from its foot (up, over the top, down to a dip and a little ramp).
-const DUNE_UP = 10 * 36, DUNE_TOP = 6 * 36, DUNE_LEN = 26 * 36;
+const DUNE_UP = 12 * 36, DUNE_TOP = 5.8 * 36, DUNE_LEN = 28 * 36, DUNE_LIP = 24, DUNE_END = DUNE_LEN + 110;
 function duneH(x) {
-  const ez = v => v * v * (3 - 2 * v); if (x < 0 || x > DUNE_LEN) return 0;
+  const ez = v => v * v * (3 - 2 * v); if (x < 0 || x > DUNE_END) return 0;
   if (x < DUNE_UP) return DUNE_TOP * ez(x / DUNE_UP);
-  const u = (x - DUNE_UP) / (DUNE_LEN - DUNE_UP); return u < 0.86 ? 8 + (DUNE_TOP - 8) * (1 - ez(u / 0.86)) : 8 + 30 * ez((u - 0.86) / 0.14);
+  if (x > DUNE_LEN) return DUNE_LIP * (1 - ez((x - DUNE_LEN) / (DUNE_END - DUNE_LEN)));   // the lip runs out into the flat beach
+  const u = (x - DUNE_UP) / (DUNE_LEN - DUNE_UP); return u < 0.84 ? 5 + (DUNE_TOP - 5) * (1 - ez(u / 0.84)) : 5 + (DUNE_LIP - 5) * ez((u - 0.84) / 0.16);
 }
 const ISLE_LOG = 3.5 * 36;   // how high the bowling log lies over the sand (px)
 const BAY_TOP = 3, BAY_BANK = [4, 5, 7, 9, 11];   // the surface's row (never moves), and the rows of the steep sand bank under each beach
@@ -2699,8 +2700,8 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
       for (let i = 0; i < 4; i++) for (const [du, up, v] of [[0.22, 3.6, 1], [0.42, 4.7, 1], [0.42, 6.6, 5], [0.66, 4.2, 1]]) if (i < 3 || up < 6) L.coins.push({ x: xs[i] + du * 6 * T, y: GR * T - (h[i] + up) * T, v, taken: false, one: true });
     }
     if (k === 'dune') {   // a long dune: run up, slide down past gems, fly off the little ramp (ISLE.dune)
-      const s = flat(42), o = add({ k, c0: s, c1: s + 41, x: (s + 3) * T });
-      for (let i = 0; i < 11; i++) { const x = o.x + DUNE_UP + 40 + i * 38; L.coins.push({ x, y: GR * T - duneH(x - o.x) - 26, v: 1, taken: false, one: true }); }
+      const s = flat(45), o = add({ k, c0: s, c1: s + 44, x: (s + 3) * T });
+      for (let i = 0; i < 12; i++) { const x = o.x + DUNE_UP + 40 + i * 38; L.coins.push({ x, y: GR * T - duneH(x - o.x) - 26, v: 1, taken: false, one: true }); }
       for (let i = 0; i < 7; i++) { const u = (i + 1) / 8; L.coins.push({ x: o.x + DUNE_LEN + u * 330, y: GR * T - 60 - Math.sin(u * Math.PI) * 88, v: i === 3 ? 5 : 1, taken: false, one: true }); }
     }
     if (k === 'bowl') {   // coconut bowling: three coconuts on a high log, driftwood pins further along
@@ -14588,7 +14589,7 @@ function bgIsland() {
   }, 5);
   if (k === 0) { const m = ctx.createLinearGradient(0, hz - 70, 0, hz); m.addColorStop(0, 'rgba(255,238,222,0)'); m.addColorStop(1, 'rgba(255,238,222,.75)'); ctx.fillStyle = m; ctx.fillRect(0, hz - 70, VW, 70); }   // morning mist at the mountain's foot
   const g = ctx.createLinearGradient(0, hz, 0, b); g.addColorStop(0, sea0); g.addColorStop(1, sea1); ctx.fillStyle = g; ctx.fillRect(0, hz, VW, b - hz);   // the sea
-  const spans = surfSpans();
+  const spans = surfSpans(), dunes = (L.isle || []).filter(o => o.k === 'dune').map(o => [o.x - cam - 60, o.x + DUNE_END - cam + 60]);
   for (const [a, z] of spans) {   // behind a surf ride the sea is open: the ride's own water colour, faded in from both shores
     ctx.fillStyle = openSea(k); for (let x = Math.floor(Math.max(-8, a) / 8) * 8; x < Math.min(VW + 8, z); x += 8) { ctx.globalAlpha = clamp(Math.min(x - a + 8, z - x) / 260, 0, 1); ctx.fillRect(x, hz, 8, VH - hz); }
     ctx.globalAlpha = 1;
@@ -14606,7 +14607,11 @@ function bgIsland() {
   ctx.fillStyle = k === 2 ? '#f0b880' : boss ? '#8a6080' : '#f2dca4'; ctx.fillRect(0, b - 34, VW, 34);   // wet sand and the last little wave
   ctx.fillStyle = 'rgba(255,255,255,.85)'; const off = cam * 0.4; for (let x = -(off % 24) - 24; x < VW + 24; x += 24) { const n = Math.round((x + off) / 24), y = b - 36 + Math.round(Math.sin(tick * 0.025 + n * 0.7) * 3); ctx.fillRect(Math.round(x), y, 24, 5); }
   if (beach) ctx.restore();
-  repeat(0.5, 430, (x, i) => { const d = Math.min(...spans.map(([a, z]) => (x < a ? a - x : x > z ? x - z : 0)), 60); if (d < 2) return; ctx.globalAlpha = d / 60; palmTree(x, b, 130 + hash(i + 6) * 60, i % 2 ? 1 : -1, false, [pt, pf]); ctx.globalAlpha = 1; }, 15);
+  for (const [a] of dunes) {   // behind a sand dune the far beach swells up too: the sea and its foam pass behind the sand instead of running into it
+    const X = a + 60, w = DUNE_END + 480; ctx.fillStyle = k === 2 ? '#f0b880' : '#f2dca4';
+    for (let x = Math.max(X - 240, -6 - (((cam % 6) + 6) % 6)); x < Math.min(X - 240 + w, VW + 6); x += 6) { const h = 26 + Math.round(60 * Math.sin(clamp((x - X + 240) / w, 0, 1) * Math.PI) ** 2 / 3) * 3; ctx.fillRect(Math.round(x), b - h, 7, h); }
+  }
+  repeat(0.5, 430, (x, i) => { const d = Math.min(...spans.concat(dunes).map(([a, z]) => (x < a ? a - x : x > z ? x - z : 0)), 60); if (d < 2) return; ctx.globalAlpha = d / 60; palmTree(x, b, 130 + hash(i + 6) * 60, i % 2 ? 1 : -1, false, [pt, pf]); ctx.globalAlpha = 1; }, 15);
 }
 // ---- surfing: the island's own way of moving. It runs on the raft's rails (L.rafts with surf: true, G.raft, raftTarget,
 // raftPick), so everything that waits for the raft ride waits for this too. Kai hops on the board by himself and the wave
@@ -15108,7 +15113,7 @@ ISLE.dune = {
   move(o, p) {
     const x = p.x + p.w / 2 - o.x, h = duneH(x); if (h <= 0 || p.y + p.h < GR * T - h - 5 || p.vy < 0) return;
     p.y = GR * T - h - p.h; p.vy = 0; p.onGround = true;
-    if (x > DUNE_UP + 6) { G.isle = { o, ph: 'slide', v: Math.max(2.5, p.vx), t: 0 }; tone(500, 0.9, 'sine', 0.035, 200); }
+    if (x > DUNE_UP + 6 && x < DUNE_LEN) { G.isle = { o, ph: 'slide', v: Math.max(2.5, p.vx), t: 0 }; tone(500, 0.9, 'sine', 0.035, 200); }
   },
   ride(p) {
     const g = G.isle, o = g.o; g.t++; p.face = 1; p.inv = Math.max(p.inv, 0); keys.jumpPressed = false; p.jbuf = 0;
@@ -15124,12 +15129,25 @@ ISLE.dune = {
     isleGems(p, 30); return true;
   },
   back(o) {
-    const x0 = Math.max(o.x, Math.floor((cam - 12) / 6) * 6), x1 = Math.min(o.x + DUNE_LEN, cam + VW + 12), b = GR * T, late = L.def.k === 2, C = late ? ['#f6cf94', '#e3a868', '#c98a50'] : ['#fbe9bb', '#eccb8c', '#d6ad6a'];
-    for (let x = x0; x < x1; x += 6) {
-      const h = Math.round(duneH(x + 3 - o.x) / 3) * 3; if (h < 3) continue; ctx.fillStyle = x - o.x > DUNE_UP ? C[1] : C[2]; ctx.fillRect(x, b - h, 6, h + 2); ctx.fillStyle = C[0]; ctx.fillRect(x, b - h, 6, 6);
-      ctx.fillStyle = x - o.x > DUNE_UP ? C[2] : C[1]; for (let y = 22; y < h - 4; y += 26) if (Math.sin(x * 0.03 + y) > 0.1) ctx.fillRect(x, b - h + y + Math.round(Math.sin(x * 0.05 + y * 2) * 3), 6, 3);   // wind ripples
+    // One beach: the dune is the ground's own sand (same colour, speckles and pale top edge as the '#' tiles), swept up and down again.
+    const b = GR * T, X = o.x, x0 = Math.max(X, Math.floor(cam / 3) * 3 - 6), x1 = Math.min(X + DUNE_END, cam + VW + 6), H = x => duneH(x - X);
+    palmTree(X + 150, b - duneH(150) + 6, 168, -1); palmTree(X + DUNE_LEN - 210, b - duneH(DUNE_LEN - 210) + 6, 138, 1);   // two palms rooted in its far side
+    if (x1 <= x0) return;
+    ctx.save(); ctx.beginPath(); ctx.moveTo(x0, b + 12); for (let x = x0; x < x1; x += 3) { const y = b - Math.round(H(x) / 3) * 3; ctx.lineTo(x, y); ctx.lineTo(x + 3, y); } ctx.lineTo(x1, b + 12); ctx.closePath(); ctx.clip();
+    ctx.fillStyle = '#eccb8c'; ctx.fillRect(x0, 0, x1 - x0, b + 12); ctx.fillStyle = '#d6ad6a';
+    for (let c = Math.floor(x0 / T); c <= x1 / T; c++) for (let r = GR - 6; r < GR; r++) { const h = (c * 41 + r * 23) % 9, x = c * T, y = r * T; ctx.fillRect(x + 5 + h, y + 16, 4, 3); ctx.fillRect(x + 22 - h, y + 27, 5, 3); }   // (the ground tiles' speckles, on the same grid)
+    for (let x = x0; x < x1; x += 3) {   // soft light by the slope: a little brighter going up, a little deeper going down, fading into the sand below
+      const h = H(x), s = clamp((H(x + 6) - H(x - 6)) / 12 / 0.85, -1, 1), y = b - Math.round(h / 3) * 3, a = Math.abs(s); if (a < 0.03) continue;
+      for (let j = 0; j < 6; j++) { ctx.fillStyle = s > 0 ? `rgba(255,236,190,${0.3 * a * (1 - j / 6)})` : `rgba(176,112,58,${0.2 * a * (1 - j / 6)})`; ctx.fillRect(x, y + j * h * 0.16, 3, h * 0.16 + 1); }
     }
-    for (const [dx, k] of [[60, 1], [110, 0], [170, 1]]) { const x = o.x + dx, y = b - duneH(dx); ctx.fillStyle = '#5f9a5a'; for (let i = -2; i <= 2; i++) ctx.fillRect(x + i * 4 + Math.round(Math.sin(tick * 0.04 + i + dx) * 2), y - 12 - (2 - Math.abs(i)) * 5 * (k ? 1 : 0.7), 3, 16); }   // beach grass
+    ctx.fillStyle = 'rgba(198,150,88,.55)';   // wind ripples: short broken lines that follow the surface
+    for (let k = 0; k < 7; k++) for (let x = Math.floor(x0 / 6) * 6; x < x1; x += 6) { const h = H(x), d = 26 + k * 22, w = Math.sin(x * 0.021 + k * 2.3) + Math.sin(x * 0.0083 + k * 1.1); if (h < d + 12 || w < 0.75) continue; ctx.fillRect(x, Math.round((b - h * (1 - k * 0.035) + d + Math.sin(x * 0.03 + k) * 4) / 2) * 2, 6, 2); }
+    ctx.restore();
+    for (let x = x0; x < x1; x += 3) { const y = b - Math.round(H(x) / 3) * 3; ctx.fillStyle = '#fbe9bb'; ctx.fillRect(x, y, 3, 8); ctx.fillStyle = 'rgba(150,100,40,.18)'; ctx.fillRect(x, y + 8, 3, 2); }   // the ground's pale top edge, carried over the dune
+    const tuft = (dx, k) => { const x = X + dx, y = b - duneH(dx); for (let i = -3; i <= 3; i++) { const h = (20 - Math.abs(i) * 3) * k, sw = Math.round(Math.sin(tick * 0.035 + i * 0.6 + dx) * 2); ctx.fillStyle = i % 2 ? '#7f9a4e' : '#5f8248'; ctx.fillRect(Math.round(x + i * 4), Math.round(y - h * 0.5), 3, Math.round(h * 0.5) + 3); ctx.fillRect(Math.round(x + i * 5 + sw), Math.round(y - h), 3, Math.round(h * 0.55)); } };
+    for (const [dx, k] of [[DUNE_UP - 128, 0.8], [DUNE_UP - 40, 1.1], [DUNE_UP - 14, 0.8], [DUNE_UP + 96, 0.9], [DUNE_UP + 250, 0.7], [DUNE_LEN + 58, 0.7]]) tuft(dx, k);   // beach grass
+    { const x = X + 236, y = b - duneH(236); ctx.fillStyle = '#ffe3ea'; ctx.fillRect(x - 8, y - 5, 16, 7); ctx.fillRect(x - 5, y - 8, 10, 3); ctx.fillStyle = '#e89ab0'; for (const i of [-5, 0, 5]) ctx.fillRect(x + i - 1, y - 6, 2, 7); }   // a half-buried shell
+    ctx.save(); ctx.translate(X + DUNE_LEN - 24, b - duneH(DUNE_LEN - 24)); ctx.rotate(-0.2); ctx.fillStyle = '#6e5236'; ctx.fillRect(-30, -1, 58, 9); ctx.fillStyle = '#b39468'; ctx.fillRect(-30, -2, 58, 5); ctx.fillStyle = '#d6bd92'; ctx.fillRect(-26, -2, 40, 2); ctx.restore(); ctx.fillStyle = '#fbe9bb'; for (const [dx, w] of [[-60, 20], [-44, 10]]) ctx.fillRect(X + DUNE_LEN + dx, b - duneH(DUNE_LEN + dx) - 2, w, 6);   // the take-off: an old plank half buried in the lip
   },
 };
 // Bouncy things (Palm Beach): a big springy palm leaf lying on the sand throws Kai up, then beach umbrellas pass him on from one to
