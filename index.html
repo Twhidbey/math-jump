@@ -1768,7 +1768,7 @@ const FLAVORS = ['sakura', 'grove', 'frogs', 'vents', 'bubbles', 'shrooms', 'ste
 const TWISTS = ['kite', 'spring', 'koi', 'rocks', 'chase', 'dark', 'gears', 'conveyor', 'lasers', 'ice', 'icicles', 'avalanche', 'walljump', 'ladders', 'sneak', 'drift', 'kelp', 'barrels', 'crumble', 'devil', 'quicksand', null, 'turtles', null];   // (…, the desert's three, then the bonus world: surfing is what makes it different; Turtle Bay is under water: hold on to a turtle)
 // Turtle Bay (island level 2, all under water): its reef fish, and the swoop a sea turtle takes Kai on (x, y at 0..1).
 // Which of the island's own things comes before which gate (level: gate).
-const ISLE_PLAN = [{ 0: 'bowl', 1: 'conch', 3: 'bounce', 5: 'bowl' }, {}, { 0: 'conch', 4: 'dune' }];
+const ISLE_PLAN = [{ 0: 'bowl', 1: 'conch', 3: 'bounce', 5: 'bowl' }, {}, { 0: 'conch', 4: 'dune', 6: 'tide' }];
 // The slide dune: how high its sand is at x px from its foot (up, over the top, down to a dip and a little ramp).
 const DUNE_UP = 10 * 36, DUNE_TOP = 6 * 36, DUNE_LEN = 26 * 36;
 function duneH(x) {
@@ -2673,6 +2673,10 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
   // Aloha Island's own things (ISLE), one or two between the gates; each on plain flat sand of its own.
   function isleChunk(k) {
     const add = o => { L.isle.push(o); return o; };
+    if (k === 'tide') {   // the secret tide cave: a hole in black rocks, and a spout further along where he comes out (ISLE.tide)
+      const s = flat(7); addCols(3); flat(20); add({ k, c0: s, c1: s + 29, hole: s + 7, out: (s + 21) * T, cave: null });
+      coin(s + 8, GR + 1, 1);
+    }
     if (k === 'conch') {   // a big conch shell on a driftwood post: bonk it for a gem rush (ISLE.conch)
       const s = flat(31); add({ k, c0: s, c1: s + 30, x: (s + 4.5) * T, y: GR * T - 3.5 * T, n: 0, t: -1 });
     }
@@ -12454,6 +12458,7 @@ function drawGround(x, y, c, r, top) {
       break;
     }
     case 'island': {   // warm beach sand, a small shell here and there
+      if (L.tide) { ctx.fillStyle = '#6a5f66'; ctx.fillRect(x, y, T, T); ctx.fillStyle = '#574c56'; ctx.fillRect(x + 6 + (c * 7) % 14, y + 15, 6, 3); ctx.fillRect(x + 20, y + 27, 6, 3); if (top) { ctx.fillStyle = '#a3939a'; ctx.fillRect(x, y, T, 6); } break; }   // the tide cave: dark wet sand
       ctx.fillStyle = L.bay ? '#f2dcae' : '#eccb8c'; ctx.fillRect(x, y, T, T);   // (paler under the clear water of Turtle Bay)
       ctx.fillStyle = L.bay ? '#dfc28a' : '#d6ad6a'; const h = (c * 41 + r * 23) % 9; ctx.fillRect(x + 5 + h, y + 16, 4, 3); ctx.fillRect(x + 22 - h, y + 27, 5, 3);
       if (top) { ctx.fillStyle = '#fbe9bb'; ctx.fillRect(x, y, T, 8); ctx.fillStyle = 'rgba(150,100,40,.18)'; ctx.fillRect(x, y + 8, T, 2); if (c % 7 === 3) { ctx.fillStyle = '#ff9fb0'; ctx.fillRect(x + 14, y + 2, 7, 4); ctx.fillStyle = '#ffd6de'; ctx.fillRect(x + 16, y + 2, 1, 4); ctx.fillRect(x + 19, y + 2, 1, 4); } }
@@ -12694,7 +12699,7 @@ function drawTile(t, x, y, c, r) {
         poly([[cx, cy - 10 * a], [cx + 3, cy - 3], [cx + 10 * a, cy], [cx + 3, cy + 3], [cx, cy + 10 * a], [cx - 3, cy + 3], [cx - 10 * a, cy], [cx - 3, cy - 3]], ctx.fillStyle);
       }
       break;
-    case 'S': if (L.bay) bayCoral(x, y, r, c, L.map[r - 1][c] === '.'); else if (L.abyss) block(x, y, '#3e4c5e', '#1e2836', '#5a6a7e'); else block(x, y, W.stair[0], W.stair[1], W.stair[2]); break;   // deep sea: dark rock
+    case 'S': if (L.tide) tideRock(x, y, r, c); else if (L.bay) bayCoral(x, y, r, c, L.map[r - 1][c] === '.'); else if (L.abyss) block(x, y, '#3e4c5e', '#1e2836', '#5a6a7e'); else block(x, y, W.stair[0], W.stair[1], W.stair[2]); break;   // deep sea: dark rock
     case 'W': block(x, y, W.brick[0], W.brick[1], W.brick[2] || W.brick[0]); ctx.strokeStyle = '#1a1a2a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 8, y + 4); ctx.lineTo(x + 16, y + 16); ctx.lineTo(x + 12, y + 22); ctx.lineTo(x + 24, y + 32); ctx.moveTo(x + 16, y + 16); ctx.lineTo(x + 28, y + 12); ctx.stroke(); break;
     case 'P': case 'Q': case 'p': case 'q': {
       const top = t === 'P' || t === 'Q', left = t === 'P' || t === 'p';
@@ -14522,6 +14527,7 @@ function coconut(x, y, a = 0) {
 // boss: dusk) and an outrigger canoe.
 function bgIsland() {
   if (L.bay) { bgBay(); return; }
+  if (L.tide) { bgTide(); return; }
   const b = GR * T, boss = !!(L.def && L.def.boss), k = boss ? 3 : L.def ? L.def.k : 0, hz = b - 150;   // hz = the horizon
   const [sea0, sea1, m0, m1, m2, cl, pt, pf] = [
     ['#7fb9dc', '#d4f1e4', '#8cc0ae', '#6da79b', '#5a938c', 'rgba(255,240,232,.8)', '#a08462', '#74b48a'],
@@ -15130,6 +15136,65 @@ ISLE.conch = {
     ctx.globalAlpha = 1; if (o.t >= 0 && o.t < 60) for (let i = 0; i < 3; i++) { const r = ((o.t + i * 12) % 36) * 1.6 + 14; ctx.strokeStyle = `rgba(255,255,255,${0.7 - r / 100})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x + 34, y + 4, r, -0.8, 0.8); ctx.stroke(); }   // the sound
   },
 };
+// The secret tide cave (Sunset Surf): a dark hole in black rocks, gems glinting inside. Jump over it, or drop in: a small cave full of
+// gems with one treasure chest, and at its far end a spout of sea water that carries Kai back up, further along the beach. The cave is
+// a level of its own while he is inside (L.tide, like a training room: G.saved keeps the beach). It has no pits and no way to get stuck.
+function tideCave(src) {
+  const w = 36, map = newMap(), coins = []; for (let c = 0; c < w; c++) for (let r = 0; r < ROWS; r++) map[r].push(r >= GR ? '#' : c === 0 || c === w - 1 ? 'S' : '.');
+  for (let c = 1; c < w - 1; c++) { const d = c >= 2 && c <= 4 ? 0 : 2 + Math.round(1.4 * Math.abs(Math.sin(c * 1.3))); for (let r = 0; r < d; r++) map[r][c] = 'S'; }   // the ceiling, open over the way in
+  const up = (c0, c1, h) => { for (let c = c0; c <= c1; c++) for (let k = 0; k < h; k++) map[GR - 1 - k][c] = 'S'; }; up(9, 15, 1); up(11, 13, 2); up(21, 25, 1); up(22, 25, 2);
+  const g = (c, r, v = 1) => coins.push({ x: (c + 0.5) * T, y: (r + 0.5) * T, v, taken: false });
+  for (let c = 5; c < 9; c++) { g(c, GR - 1); g(c, GR - 2); } for (const c of [10, 14]) g(c, GR - 2); for (const c of [11, 12, 13]) { g(c, GR - 3); g(c, GR - 5, c === 12 ? 5 : 1); }
+  for (let c = 16; c < 21; c++) { g(c, GR - 1); g(c, GR - 2 - (c === 18 ? 1 : 0), c === 18 ? 5 : 1); } for (let c = 27; c < 31; c++) { g(c, GR - 1); g(c, GR - 2); }
+  return { idx: src.idx, def: src.def, skill: src.skill, gen: src.gen, world: src.world, sky: ['#14323e', '#0d2028'], map, w, enemies: [], coins, stations: [], walls: [], wallCells: new Map(), bridges: [], doors: [], decor: [], fx: [], plats: [], proj: [], flagC: 9999, castleC: 9999, boss: null, vault: true, tide: true, exitC: 9999,
+    isle: [{ k: 'cave', c0: 0, c1: w, x: 24 * T, y: (GR - 2) * T, open: 0 }] };
+}
+ISLE.tide = {
+  move(o, p) {
+    const cx = p.x + p.w / 2; if (p.y < GR * T - 4 || cx < o.hole * T || cx > (o.hole + 3) * T || L.tide) return;
+    puff(); G.mbox = null; G.saved = { L, x: P.x, y: P.y }; L = o.cave || (o.cave = tideCave(L)); G.tideOut = o.out; p.x = 3 * T; p.y = 2 * T; p.vx = 0; p.vy = 2; p.face = 1; cam = 0; G.hist = []; G.parts = [];
+    [523, 392, 330, 262].forEach((f, i) => tone(f, 0.16, 'sine', 0.04, null, i * 0.09));
+  },
+  pit(o) {   // the hole: black rocks round a dark mouth
+    const x = o.hole * T, y = GR * T, g = ctx.createLinearGradient(0, y, 0, VH); g.addColorStop(0, '#2b4a55'); g.addColorStop(0.5, '#10242c'); g.addColorStop(1, '#060f14'); ctx.fillStyle = g; ctx.fillRect(x, y - 2, 3 * T, VH - y + 2);
+    for (let i = 0; i < 5; i++) { const a = 0.5 + 0.5 * Math.sin(tick * 0.07 + i * 2.1); ctx.fillStyle = `rgba(150,255,210,${a})`; ctx.fillRect(x + 14 + i * 18, y + 26 + (i * 17) % 32, 4, 4); }   // gems glinting down there
+    const c = L.coins.find(c => !c.taken && Math.abs(c.x - x - 1.5 * T) < 4 && c.y > y); if (c) drawGem(c.x, c.y, c.v, tick * 0.08);
+    for (const [dx, w, h] of [[-40, 30, 22], [-16, 22, 34], [3 * T - 6, 22, 32], [3 * T + 12, 30, 20]]) { ctx.fillStyle = '#3a3a44'; rrect(x + dx, y - h, w, h + 8, 8); ctx.fill(); ctx.fillStyle = '#5c5c68'; ctx.fillRect(x + dx + 5, y - h + 3, w - 12, 5); ctx.fillStyle = '#6cae5e'; ctx.fillRect(x + dx + 4, y - h - 1, w - 10, 3); }
+  },
+  back(o) {   // where he comes out: a low rock with a spout
+    const x = o.out, y = GR * T; poly([[x - 34, y], [x - 24, y - 14], [x - 8, y - 20], [x + 12, y - 18], [x + 26, y - 10], [x + 34, y]], '#3a3a44'); poly([[x - 24, y - 14], [x - 8, y - 20], [x + 12, y - 18], [x + 4, y - 12]], '#5c5c68'); ctx.fillStyle = '#9fe6f2'; ctx.fillRect(x - 9, y - 21, 18, 5);
+  },
+};
+ISLE.cave = {
+  tick(o, p) {
+    if (o.open > 0 && o.open < 40) o.open++; giftTick(p);   // (Kuro comes along)
+    if (!o.open && overlap(p, { x: o.x - 26, y: o.y - 36, w: 52, h: 36 })) { o.open = 1; payGems(o.x, o.y - 40, 12); sfx.win(); confetti(o.x, o.y - 30); shake(6, 3); }
+    if (p.x > 31.6 * T) {   // the spout carries him up and out
+      const x = G.tideOut; puff(); L = G.saved.L; G.saved = null; p.x = x - p.w / 2; p.y = GR * T - p.h - 20; p.vx = 3.5; p.vy = -13.5; p.bounce = true; p.onGround = false; G.hist = []; G.parts = []; G.checkpoint = Math.max(G.checkpoint, x);
+      splashAt(x); for (let i = 0; i < 24; i++) G.parts.push({ k: 'bit', x: x + (Math.random() - 0.5) * 20, y: GR * T - 16, vx: (Math.random() - 0.5) * 3, vy: -5 - Math.random() * 7, life: 44, col: ['#ffffff', '#bfefff', '#7fd8e8'][i % 3], s: 5 }); tone(300, 0.5, 'sine', 0.05, 900);
+    }
+  },
+  back(o) {
+    const g = ctx.createLinearGradient(0, 0, 0, GR * T); g.addColorStop(0, 'rgba(255,226,170,.55)'); g.addColorStop(1, 'rgba(255,226,170,.04)'); poly([[2 * T, 0], [5 * T, 0], [6.6 * T, GR * T], [1.2 * T, GR * T]], g);   // evening light down the hole
+    const x = o.x, y = o.y, up = o.open ? Math.min(1, o.open / 14) : 0; glowAt(x, y - 20, 70, `rgba(255,220,110,${o.open ? 0.5 : 0.3 + 0.15 * Math.sin(tick * 0.07)})`);
+    ctx.fillStyle = '#5a3820'; ctx.fillRect(x - 28, y - 26, 56, 26); ctx.fillStyle = '#8b5a2b'; ctx.fillRect(x - 26, y - 24, 52, 22); ctx.fillStyle = '#c99a3a'; for (const d of [-26, -3, 20]) ctx.fillRect(x + d, y - 26, 6, 26);
+    if (up) { ctx.fillStyle = '#ffd23f'; ctx.fillRect(x - 24, y - 32, 48, 7); for (let i = 0; i < 5; i++) drawGem(x - 20 + i * 10, y - 34, i % 2 ? 5 : 1, i); }
+    ctx.fillStyle = '#a0703a'; ctx.fillRect(x - 28, y - 40 - up * 16, 56, up ? 10 : 15); ctx.fillStyle = '#c99a3a'; ctx.fillRect(x - 28, y - 40 - up * 16, 56, 3); ctx.fillStyle = '#ffd23f'; if (!up) ctx.fillRect(x - 5, y - 29, 10, 9);
+    const sx = 32.6 * T, b = GR * T; ctx.fillStyle = 'rgba(200,244,255,.55)'; for (let i = 0; i < 7; i++) { const h = b - 2.4 * T; ctx.fillRect(sx - 20 + i * 6, b - h + Math.sin(tick * 0.2 + i) * 10, 5, h); } ctx.fillStyle = '#ffffff'; for (let i = 0; i < 12; i++) ctx.fillRect(sx - 22 + (i * 17) % 44, b - ((tick * 7 + i * 41) % (b - 60)), 5, 12);   // the spout
+    ctx.fillStyle = '#3a3a44'; ctx.fillRect(sx - 34, b - 10, 68, 12);
+  },
+};
+function bgTide() {   // inside: dim blue-green rock, a still pool far back, light rippling on the walls
+  const b = GR * T; const g = ctx.createLinearGradient(0, 0, 0, b); g.addColorStop(0, '#12303b'); g.addColorStop(0.6, '#1f4f5c'); g.addColorStop(1, '#2b6b74'); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+  repeat(0.3, 210, (x, i) => { const h = 150 + hash(i + 3) * 150; ctx.fillStyle = '#183f4b'; for (let j = 0; j < 6; j++) { const hh = Math.round(h * (1 - Math.abs(j - 2.5) / 3.4) / 8) * 8; ctx.fillRect(Math.round(x + j * 22), b - hh, 23, hh); } }, 17);
+  repeat(0.3, 170, (x, i) => { const h = 60 + hash(i + 8) * 90; ctx.fillStyle = '#143642'; for (let j = 0; j < 4; j++) ctx.fillRect(Math.round(x + j * 9), 60, 10, h * (1 - Math.abs(j - 1.5) / 2.2)); }, 23);
+  ctx.fillStyle = 'rgba(90,200,210,.35)'; ctx.fillRect(0, b - 46, VW, 46); ctx.fillStyle = 'rgba(210,250,250,.4)'; for (let i = 0; i < 18; i++) ctx.fillRect(((i * 97 - cam * 0.4) % (VW + 60) + VW + 60) % (VW + 60) - 30, b - 40 + (i * 13) % 34, 22 + Math.sin(tick * 0.03 + i) * 8, 2);
+  ctx.fillStyle = 'rgba(160,240,235,.09)'; for (let i = 0; i < 16; i++) ctx.fillRect(((i * 131 - cam * 0.3) % (VW + 80) + VW + 80) % (VW + 80) - 40, 110 + (i * 47) % 260 + Math.sin(tick * 0.02 + i * 2) * 8, 46, 4);
+}
+function tideRock(x, y, r, c) {   // dark sea rock, wet on top
+  const at = (i, j) => (L.map[r + j] || '')[c + i] === 'S', h = (c * 29 + r * 13) % 11; ctx.fillStyle = '#33424e'; ctx.fillRect(x, y, T, T); ctx.fillStyle = '#3f515e'; ctx.fillRect(x + 3 + h, y + 7, 13, 8); ctx.fillRect(x + 19 - h, y + 22, 11, 7); ctx.fillStyle = '#283640'; ctx.fillRect(x + 18 - h, y + 14, 8, 4);
+  if (!at(0, -1) && r > 6) { ctx.fillStyle = '#6fa88a'; ctx.fillRect(x, y, T, 5); ctx.fillStyle = '#8fd0b0'; ctx.fillRect(x + 4 + h, y, 9, 2); } if (!at(0, 1) && r < 6) { ctx.fillStyle = '#283640'; ctx.fillRect(x, y + T - 4, T, 4); if (c % 2) ctx.fillRect(x + 8 + h, y + T, 7, 10 + h); }
+}
 // ---- end of the island's things
 // No Jetpack flying over the crossings that are crossed with math: stepping stones, number bridges, swings and the ski lift.
 function noFlyHere(p) {
@@ -15731,7 +15796,7 @@ function drawHUD() {
   else if (miniTarget()) txt = qShow(miniTarget().q);
   else if (cur) txt = cur === L.arena || gateNear(cur) ? qShow(cur.q) : null;   // a boss's question always; a gate's only near it
   else if (L.boss) txt = G.hand ? 'Take my hand?' : L.boss.outro && !L.boss.outro.done ? L.boss.name : L.boss.dead || L.boss.dying || L.boss.outro ? (L.world.key === 'island' ? 'Grab the basket!' : 'Grab the scroll!') : L.arena.wait ? 'Nice hit!' : `Dodge! ${Math.ceil(L.arena.phaseT / 60)}`;
-  else txt = L.fe ? null : L.bay ? null : L.world.key === 'island' ? 'Get the fruit!' : 'Get the scroll piece!';   // (The Feast has no scroll)
+  else txt = L.fe ? null : L.bay || L.tide ? null : L.world.key === 'island' ? 'Get the fruit!' : 'Get the scroll piece!';   // (The Feast has no scroll)
   if (txt) {
     ctx.font = '38px "Lilita One", "Trebuchet MS", sans-serif';
     const w = Math.max(240, ctx.measureText(txt).width + 50);
@@ -15759,7 +15824,7 @@ function drawHUD() {
       ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(VW / 2 - ww / 2, by + 136, ww, 5);
       ctx.fillStyle = '#ffd23f'; ctx.fillRect(VW / 2 - ww / 2, by + 136, ww * f, 5);
     }
-  } else if (L.vault) {
+  } else if (L.vault && L.room) {
     const rm = L.room;
     if (rm.kind === 'train' && !rm.open && !rm.show && !(rm.intro > 0)) drawDrill(rm, by + 98);
     hudText(rm.open && rm.kind === 'train' ? `${isTouch ? 'Tap the move button' : 'Press X'} to try the ${rm.move.name}! Smash the boards, then exit ➜` : rm.open ? 'Grab the gems, then exit ➜' : rm.kind === 'train' ? (rm.show ? '' : `Fill the power bar to learn the ${rm.move.name}!`) : rm.kind === 'scale' ? 'Bonk the number that makes both sides the same'
@@ -15831,7 +15896,7 @@ function render() {
   if (L.gift) drawPresent();
   drawPage(); drawStory();
   for (const e of L.enemies) { if (e.forgiven) { ctx.globalAlpha = Math.min(1, e.forgiven / 40); drawEnemy(e); ctx.globalAlpha = 1; heart(e.x + e.w / 2, e.y - 14 - (100 - e.forgiven) * 0.2, 8, '#ff5a8a'); } else drawEnemy(e); }
-  drawPits(c0, c1);   // after enemies, so lava blobs rise out of the lava
+  drawPits(c0, c1); if (L.isle && G) drawIsle('pit');   // after enemies, so lava blobs rise out of the lava
   drawRainbowBridge();   // (the Rainbow suit's bridge, over the pit)
   if (L.boss && G && L.world.key === 'island') drawCrabArena();
   drawBoss();
