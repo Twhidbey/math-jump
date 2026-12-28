@@ -704,7 +704,7 @@
   </div>
   <div id="special"></div>
   <div class="worlds" id="worlds"></div>
-  <div class="build">TRY-OUT COPY · Aloha Island · smoother wave, pirates, new games (preview)</div>
+  <div class="build">TRY-OUT COPY · Aloha Island · pirates, new games, smoother wave</div>
 </div>
 
 <div id="settings" class="overlay hidden">
@@ -15238,8 +15238,8 @@ function pirateBop(e) {
   G.bopN = tick - (G.bopT || -999) < 110 ? (G.bopN || 0) + 1 : 1; G.bopT = tick; payGems(e.x + 12, e.y, Math.min(G.bopN, 3)); G.score += 200; sfx.stomp(); tone(440 * 1.19 ** G.bopN, 0.12, 'triangle', 0.05, 660 * 1.19 ** G.bopN); shake(4, 2); burst(e.x + 12, e.y + 8, '#ffffff', 6, 2);
 }
 function rollerTick(e) {   // every few seconds, with Kai in front of him and no question up: lifts a barrel, then rolls it
-  const d = e.x - P.x; e.vx = 0; e.face = d > 0 ? -1 : 1; if (d < 3.5 * T || d > Math.min(15 * T, VW * 0.56)) { e.lift = 0; e.rt = 40; return; }
-  if (e.lift > 0) { if (++e.lift > 46) { e.lift = 0; e.rt = 150; L.enemies.push({ kind: 'barrel', x: e.x - 26, y: GR * T - 62, w: 30, h: 30, vx: -3, vy: -1, t: 0, dead: null, stop: e.stop, a: 0 }); sfx.bump(); } }
+  const d = e.x - P.x; e.vx = 0; e.face = d > 0 ? -1 : 1; if (d < 3.5 * T || d > Math.min(15 * T, VW * 0.6 + 220)) { e.lift = 0; e.rt = 0; return; }   // (on a phone he starts before Kai can see him, so the barrel comes rolling in with room to jump)
+  if (e.lift > 0) { if (++e.lift > 46) { e.lift = 0; e.rt = 150; L.enemies.push({ kind: 'barrel', x: e.x - 26, y: GR * T - 62, w: 30, h: 30, vx: -2.2, vy: -1, t: 0, dead: null, stop: e.stop, a: 0 }); sfx.bump(); } }
   else if ((e.rt = (e.rt ?? 30) - 1) <= 0 && !answerTarget()) e.lift = 1;
 }
 function barrelTick(e) {   // a rolling barrel: jump over it, or land on top: it breaks and bounces him
