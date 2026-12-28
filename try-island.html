@@ -704,7 +704,7 @@
   </div>
   <div id="special"></div>
   <div class="worlds" id="worlds"></div>
-  <div class="build">TRY-OUT COPY · Aloha Island · Kuro follows the whole level</div>
+  <div class="build">TRY-OUT COPY · Aloha Island · Turtle Bay under water, time of day, big wave</div>
 </div>
 
 <div id="settings" class="overlay hidden">
@@ -1094,7 +1094,7 @@ const WORLDS = [
   // worlds (STORY_W), so nothing in the story, the saves or the stage numbers moved. Slot 21-23, stages 28-31. No scrolls:
   // each level wins back a fruit for the beach feast. Notes in docs/island.md.
   { key: 'island', name: 'Aloha Island', scroll: 'Beach feast', slot: 21, walker: 'crab', pit: 'lagoon', flag: '#ff7f6a',
-    skies: [['#6cc8f5', '#e4f8f2'], ['#58bdf0', '#d6f4ee'], ['#ff9464', '#ffe3a6'], ['#5a4488', '#ff9f80']],   // morning, midday, sunset; the boss: just after sunset
+    skies: [['#a9cdf2', '#ffe6cf'], ['#3fb0f0', '#c4f0f4'], ['#ff9464', '#ffe3a6'], ['#5a4488', '#ff9f80']],   // early morning, bright midday, sunset; the boss: just after sunset
     brick: ['#d29a58', '#85562a'], pipe: ['#8d8a86', '#5c5956', '#b5b1ab'], stair: ['#e0b878', '#9a7038', '#f6dca6'],
     gate: ['#c9a24f', '#7a5a22', '#f0d48a', '#ffd23f'], dojo: ['#f0d9a8', '#8a5a2a', '#ff7f6a'],
     intro: `A trip for two brothers! But a big crab took the beach feast. Grab a surfboard!`,
@@ -1764,8 +1764,11 @@ const FRIENDS = [
   { id: 'mei', name: 'Mei', w: 6, k: 1, way: 'ladder', dir: -1, power: 'vanish', pname: 'Ninja vanish', ptip: 'Vanish for 5 seconds. Nothing can hurt you!' },
 ];
 const friendOf = def => (def.boss ? null : FRIENDS.find(f => f.w === def.w && f.k === def.k) || null);
-const FLAVORS = ['sakura', 'grove', 'frogs', 'vents', 'bubbles', 'shrooms', 'steam', 'boxes', 'lab', 'snowmen', 'chimes', 'wind', 'lanterns', 'owls', 'bats', 'anemones', 'otters', 'glowjelly', 'arches', 'cactus', 'sunbeams', 'palms', 'palms', 'blowholes'];   // addFlavor (the last three: the sea)
-const TWISTS = ['kite', 'spring', 'koi', 'rocks', 'chase', 'dark', 'gears', 'conveyor', 'lasers', 'ice', 'icicles', 'avalanche', 'walljump', 'ladders', 'sneak', 'drift', 'kelp', 'barrels', 'crumble', 'devil', 'quicksand', null, 'turtles', null];   // (…, the desert's three, then the bonus world: surfing is what makes it different, so only Turtle Bay has one more)
+const FLAVORS = ['sakura', 'grove', 'frogs', 'vents', 'bubbles', 'shrooms', 'steam', 'boxes', 'lab', 'snowmen', 'chimes', 'wind', 'lanterns', 'owls', 'bats', 'anemones', 'otters', 'glowjelly', 'arches', 'cactus', 'sunbeams', 'palms', null, 'blowholes'];   // addFlavor (the last three: the sea)
+const TWISTS = ['kite', 'spring', 'koi', 'rocks', 'chase', 'dark', 'gears', 'conveyor', 'lasers', 'ice', 'icicles', 'avalanche', 'walljump', 'ladders', 'sneak', 'drift', 'kelp', 'barrels', 'crumble', 'devil', 'quicksand', null, 'turtles', null];   // (…, the desert's three, then the bonus world: surfing is what makes it different; Turtle Bay is under water: hold on to a turtle)
+// Turtle Bay (island level 2, all under water): its reef fish, and the swoop a sea turtle takes Kai on (x, y at 0..1).
+const BAY_FISH = ['tang', 'butter', 'idol', 'humu', 'parrot'];
+const honuPath = (t, u) => [t.x + u * 11 * T, t.y + Math.sin(u * Math.PI) * 3.6 * T];
 // ---------------------------------------------------------------- level builders
 function newMap() { const m = []; for (let r = 0; r < ROWS; r++) m.push([]); return m; }
 
@@ -2393,18 +2396,19 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
   const speed = (def.spd || 0.9 + def.si * 0.05) * (easy ? 0.7 : 1);
   const walker = W.key === 'snow' && def.k === 2 ? 'bear' : W.key === 'desert' && def.k === 2 ? 'snake' : W.walker;   // Blizzard Peak: polar bear ninjas instead of penguins (owner)
   const maybeEnemy = c => { if (rng() < def.enemy * (easy ? 0.4 : 1)) L.enemies.push(walkerFor(walker, c, speed)); };
-  if (W.key === 'sea') return seaBuild();
+  if (W.key === 'sea' || (W.key === 'island' && def.k === 1)) return seaBuild();   // (Turtle Bay is all under water: L.bay)
 
   // The sea world (owner, Nov 2026): Kai floats at the surface and dives to get past things. Rafts float on the
   // surface (dive under), coral arches leave a gap to swim through, reefs and coral blocks sit lower (gems, ? boxes to
   // bump from below), and every gate is a reef wall with three doors at different depths (seaDoors): the right answer
   // opens its door and Kai swims down through it. One little cave on the sea floor hides the golden gem.
   function seaBuild() {
-    const WS = SEA_TOP;
+    const WS = SEA_TOP, bay = L.bay = W.key === 'island';   // bay: Turtle Bay, built with the same pieces but bright, with no surface over it, no rafts and nothing that hurts (docs/island.md)
     L.water = WS * T; L.squads = []; L.steps = []; L.swings = [];
     const raft = (c, w, lo) => { for (let i = 0; i < w; i++) for (let r = WS - 2; r <= WS + lo; r++) map[r][c + i] = 'F'; };   // floats: sticks out 2 rows, goes down to WS + lo
     const rock = (c, w, top) => { for (let i = 0; i < w; i++) for (let r = top; r < GR; r++) map[r][c + i] = 'S'; };   // coral rock from the sea floor up to row top
     const swimmer = (c, r) => {
+      if (bay) { L.life.push({ kind: BAY_FISH[ri(rng, 0, 4)], n: ri(rng, 1, 3), x: c * T, y: r * T, ph: rng() * 6 }); return; }   // Turtle Bay: friendly reef fish, nothing hurts
       if (rng() >= def.enemy * (easy ? 0.4 : 1)) return;
       if (def.k > 0 && rng() < 0.4) L.enemies.push({ kind: 'jelly', x: c * T + 6, y: r * T, y0: r * T, w: 24, h: 26, vx: 0, vy: 0, t: R(0, 120), dead: null });
       else L.enemies.push({ kind: 'fish', x: c * T, y: r * T + 8, x0: (c - 3) * T, x1: (c + 3) * T, w: 26, h: 24, vx: -speed * 0.9, vy: 0, t: R(0, 60), dead: null });
@@ -2417,6 +2421,11 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
         case 'reef': { const s = flat(8); rock(s + 2, 2, GR - ri(rng, 2, 4)); rock(s + 5, 2, GR - ri(rng, 1, 3)); coin(s + 4, GR - 2, 5); swimmer(s + 6, WS + ri(rng, 1, 3)); break; }
         case 'boxes': { const s = flat(8), r = WS + 2; for (let i = 1; i <= 5; i++) map[r][s + i] = i % 2 === 0 && rng() < 0.85 ? '?' : 'B'; break; }   // a tap of ▼ lands on them from above (or float up into them from below)
         case 'pillar': { const s = flat(7); rock(s + 3, 2, WS + 2); coin(s + 3, WS + 1); coin(s + 4, WS + 1); break; }   // too tall to swim over down low: stay up top
+        case 'lavarch': {   // Turtle Bay: an arch of black lava rock to swim through or over (its legs are only drawn: L.arcs)
+          const s = flat(11); for (let i = 0; i < 5; i++) for (let r = WS + 3; r < WS + (i === 0 || i === 4 ? 4 : 5); r++) map[r][s + 3 + i] = 'S';
+          L.arcs.push({ x: (s + 3) * T, y: (WS + 4) * T, w: 5 * T }); for (let i = 0; i < 3; i++) coin(s + 4 + i, WS + 6, i === 1 ? 5 : 1);
+          break;
+        }
         case 'vent': {   // a bubble vent on the sea floor shoots Kai up out of the water, to gems in the sky
           const s = flat(9); L.vents.push({ x: (s + 4) * T + T / 2 });
           [[4, WS - 1], [4, WS - 2], [5, WS - 2], [6, WS - 2], [6, WS - 1]].forEach(([dc, r], i) => coin(s + dc, r, i === 2 ? 5 : 1));
@@ -2438,7 +2447,10 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
     // gems on the sea floor between them; Kelp Forest = thick kelp curtains that part as he swims through, gems hidden
     // inside; Sunken Ship = old barrels sinking from the wreck above (dive on top to crack one for a gem).
     function seaTwistChunk() {
-      if (L.twist === 'drift') {
+      if (L.twist === 'turtles') {   // Turtle Bay: a big sea turtle waits; it takes Kai along on a deep swoop past gems (turtleTow)
+        const s = flat(15), t = { k: 'honu', x: (s + 2.5) * T, y: L.water + 1.1 * T, w: T };
+        L.fx.push(t); for (let i = 1; i < 11; i++) { const [x, y] = honuPath(t, i / 11); L.coins.push({ x, y, v: 1, taken: false }); }
+      } else if (L.twist === 'drift') {
         const s = flat(10);
         L.fx.push({ k: 'drift', x: (s + 2) * T, w: 1.5 * T, dir: 1 }, { k: 'drift', x: (s + 7) * T, w: 1.5 * T, dir: -1 });
         for (let c = s + 3; c <= s + 6; c++) coin(c, GR - 1, c === s + 5 ? 5 : 1);
@@ -2452,7 +2464,7 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
     function clamChunk() {   // a treasure clam on the sea floor: swim down to it for a question; right = it opens, pearls spill out as gems
       const s = flat(8); L.clams.push({ x: (s + 4) * T + T / 2, y: GR * T, used: false, open: 0, state: 'shut', t: 0 });
     }
-    L.vents = []; L.clams = []; L.leaps = []; L.counts = []; L.currents = []; L.deep = def.k === 2;   // Sunken Ship: the water gets darker the further you go
+    L.vents = []; L.clams = []; L.leaps = []; L.counts = []; L.currents = []; L.life = []; L.arcs = []; L.deep = def.k === 2;   // Sunken Ship: the water gets darker the further you go
     // Sunken Ship is all deep sea (owner): no surface, no sky, nothing sticking up out of the water. Kai wears the diving
     // suit he found at the end of the Kelp Forest; it keeps him at a steady depth (L.water is that depth, not a surface).
     L.abyss = def.k === 2;
@@ -2462,19 +2474,27 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
     function caveChunk() {   // a little cave on the sea floor with the golden gem inside: dive all the way down and swim in
       const s = flat(10);
       for (let c = s + 2; c <= s + 7; c++) map[GR - 4][c] = 'S';
-      rock(s + 7, 2, GR - 4);
+      if (bay) L.arcs.push({ x: (s + 2) * T, y: (GR - 3) * T, w: 6 * T });   // (Turtle Bay: open at both ends, so nobody gets stuck in it)
+      else rock(s + 7, 2, GR - 4);
       L.coins.push({ x: (s + 5) * T + T / 2, y: (GR - 1.6) * T, v: 25, gold: true, taken: false });
     }
-    const kinds = L.abyss ? (easy ? ['trail', 'reef', 'boxes', 'trail'] : ['trail', 'reef', 'boxes', 'pillar', 'reef'])
+    const kinds = bay ? (easy ? ['trail', 'reef', 'boxes', 'lavarch', 'trail'] : ['trail', 'reef', 'boxes', 'lavarch', 'pillar', 'boxes'])
+      : L.abyss ? (easy ? ['trail', 'reef', 'boxes', 'trail'] : ['trail', 'reef', 'boxes', 'pillar', 'reef'])
       : easy ? ['trail', 'raft', 'reef', 'boxes', 'vent'] : ['trail', 'raft', 'arch', 'reef', 'boxes', 'pillar', 'vent'];
     const calm = Math.floor(def.n / 2);
     flat(10);
+    if (bay) {   // a little beach to wade in from: sand at the water's height, then a slope down; an easy swim while the water closes over him (bayTop)
+      flat(20); L.bayX0 = 8 * T;
+      for (let c = 0; c < 15; c++) for (let r = c < 8 ? WS : WS + c - 7; r < GR; r++) map[r][c] = '#';
+      for (let i = 0; i < 4; i++) coin(18 + i * 2, WS + 1 + (i % 2) * 2);
+    }
     for (let i = 0; i < def.n; i++) {
       const n = ri(rng, 1, 2);
       for (let k = 0; k < n; k++) seaChunk(kinds[ri(rng, 0, kinds.length - 1)]);
       if (i === 1) caveChunk();
-      if (i === calm && !L.abyss) leapChunk();
-      if (i === 2 || i === def.n - 3) clamChunk();
+      if (i === calm && !L.abyss && !bay) leapChunk();
+      if (i === 2 || i === def.n - 3 || (bay && i === def.n - 1)) clamChunk();
+      if (bay && (i === calm || i === def.n - 2)) seaChunk('boxes');   // (as many problems as the island's other levels)
       if (i === def.n - 3) {   // the current tunnel (the sea's crossing): two stretches of strong current; a right answer turns each one Kai's way
         const s0 = flat(21), c0 = s0 + 3;
         for (let c = c0; c < c0 + 15; c++) {
@@ -2484,7 +2504,7 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
         L.currents.push({ c0, k: 0, q: null, opts: null, wait: 0, told: false, done: false, y: L.water + 0.5 * T, msg: '', msgT: 0 });
       }
       if (i === 2 && !def.boss && MOVES[slotOf(def)]) { const s0 = flat(9); L.doors.push({ c: s0 + 4, r: GR, style: ENTRANCES[slotOf(def)] || 'clam', used: false, hidden: false }); }   // the Sea Dojo's way in, on the sea floor
-      if (i === calm && !L.abyss) seaChunk('vent');   // every level has at least one vent (not the deep sea: they shoot Kai out of the water)
+      if (i === calm && !L.abyss && !bay) seaChunk('vent');   // every level has at least one vent (not the deep sea: they shoot Kai out of the water)
       if (i === calm) {   // breathing room: an easy swim with gems (in the Sunken Ship it's where the old ship lies)
         const s = flat(def.k === 2 ? 22 : ri(rng, 14, 18)); for (let k = 2; k < 12; k += 2) coin(s + k, WS + 1 + (k % 4 ? 0 : 2));
         if (def.k === 2) {
@@ -2505,10 +2525,10 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
         const n = easy ? 4 : 5, s0 = flat(6 + n * 3), sq = stepSeq(skill, n);
         L.counts.push({ ...sq, n, k: 0, xs: range(0, n - 1).map(j => (s0 + 3 + j * 3) * T + T / 2), y: L.water + 2 * T, opts: null, pop: [], done: false });
       }
-      if (L.twist && i % 2 === 1 && i !== calm && i !== def.n - 3) seaTwistChunk();
+      if (L.twist && (i % 2 === 1 || (bay && i === 0)) && i !== calm && i !== def.n - 3) seaTwistChunk();
       // The gate: a reef wall from the sea floor up out of the water, with three doors (one answer each) at different depths.
       const s = flat(11), q = L.gen();   // a short run-up: the question shows close to its wall
-      for (let r = L.abyss ? 0 : 2; r < GR; r++) { map[r][s + 8] = 'G'; map[r][s + 9] = 'G'; }   // deep sea: up to the top, no way over
+      for (let r = L.abyss || bay ? 0 : 2; r < GR; r++) { map[r][s + 8] = 'G'; map[r][s + 9] = 'G'; }   // deep sea: up to the top, no way over
       const st = { s, q, sea: true, answers: [0, 1, 2].map(() => ({ c: s + 8, r: WS + 1, val: 0, state: 'idle', shake: 0, cells: [] })), gate: [s + 8, s + 9], solved: false, opening: null, openT: 0, need: 1, got: 0 };
       seaDoors(st, map); L.stations.push(st);
     }
@@ -2518,20 +2538,22 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
     { let k = 0; L.coins = L.coins.filter(c => c.v >= 10 || k++ % 2 === 0); }
     // The finale: the sand slopes up out of the water to a beach with the scroll and a little beach hut.
     // Deep sea: the scroll waits on an old anchor on the sea floor, by a little diving bell with lit windows.
+    if (bay) flat(14);   // an easy swim while the water gets shallow again
     const s = flat(26);
     if (L.abyss) { L.flagC = s + 12; L.castleC = s + 17; L.goalB = GR * T; }
     else {
       for (let i = 0; i < 8; i++) for (let r = Math.max(WS, GR - 1 - i); r < GR; r++) map[r][s + 2 + i] = '#';
       for (let c = s + 10; c < L.w; c++) for (let r = WS; r < GR; r++) map[r][c] = '#';
       L.flagC = s + 15; L.castleC = s + 19; L.goalB = WS * T;
-      if (def.k === 1) L.suit = { c: s + 12, got: false };   // Kelp Forest: a diving suit waits on the beach for the deep sea
+      if (bay) L.bayX1 = (s + 9) * T;
+      else if (def.k === 1) L.suit = { c: s + 12, got: false };   // Kelp Forest: a diving suit waits on the beach for the deep sea
     }
     if (L.lfish) L.lfish = L.lfish.filter(f => f.c < s && !(L.ship && f.c >= L.ship.c - 1 && f.c <= L.ship.c + L.ship.w));
     // Scenery on the sea floor (not solid, drawn behind the blocks): coral gardens in the Coral Reef, a forest of kelp
     // in the Kelp Forest. Only on open floor, away from the gates.
     const openFloor = c => map[GR - 1][c] === '.' && map[GR - 2][c] === '.' && !L.stations.some(st => c >= st.gate[0] - 1 && c <= st.gate[1] + 1) && !(L.ship && c >= L.ship.c - 1 && c <= L.ship.c + L.ship.w);
     L.garden = [];
-    if (def.k === 0) for (let c = 6; c < s; c += ri(rng, 6, 10)) {   // a patch every few tiles: 2–4 pieces, spaced out, each its own size
+    if (def.k === 0 || bay) for (let c = bay ? 18 : 6; c < s; c += ri(rng, 6, 10)) {   // a patch every few tiles: 2–4 pieces, spaced out, each its own size
       if (!openFloor(c) || !openFloor(c + 1) || !openFloor(c + 2) || !openFloor(c + 3)) continue;
       const n = ri(rng, 2, 4); let x = c * T;
       for (let j = 0; j < n; j++) {
@@ -2541,7 +2563,14 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
         x += (kind === 'anemone' ? 26 : 9 * Math.max(4, sz)) + ri(rng, 10, 26);
       }
     }
-    if (def.k === 1) for (let c = 4; c < s; c += ri(rng, 1, 3)) if (openFloor(c)) L.garden.push({ x: c * T + ri(rng, 0, 20), kind: 'kelp', h: ri(rng, 4, 8), ph: rng() * 6 });
+    if (def.k === 1 && !bay) for (let c = 4; c < s; c += ri(rng, 1, 3)) if (openFloor(c)) L.garden.push({ x: c * T + ri(rng, 0, 20), kind: 'kelp', h: ri(rng, 4, 8), ph: rng() * 6 });
+    if (bay) {   // reef life along the whole way (only drawn, bayLife), kept clear of the doors, foods, bubbles and the tunnel
+      L.decor = [];   // (no beach bushes under water)
+      const busy = c => L.stations.some(st => c >= st.s + 3 && c <= st.gate[1] + 2) || L.squads.some(q => c >= q.s && c <= q.s + 11) || L.currents.some(u => c >= u.c0 - 2 && c <= u.c0 + 16) || L.counts.some(u => c * T >= u.xs[0] - 2 * T && c * T <= u.xs[u.n - 1] + 2 * T) || L.clams.some(u => Math.abs(c * T - u.x) < 5 * T);
+      L.life = L.life.filter(f => !busy(f.x / T));
+      let k = 0; for (let c = 19; c < s; c += ri(rng, 4, 7)) if (!busy(c)) L.life.push({ kind: ['tang', 'butter', 'idol', 'tang', 'humu', 'parrot'][k++ % 6], n: k % 2 ? ri(rng, 5, 8) : ri(rng, 2, 3), x: c * T, y: (WS + 0.5 + rng() * 6) * T, ph: rng() * 6 });
+      for (const f of L.life) if (f.kind === 'humu' || f.kind === 'parrot') f.n = Math.min(f.n, 2);
+    }
     addFlavor(L);
     addFriend(L);
     return L;
@@ -2622,7 +2651,7 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
   // Aloha Island's crossing is a surf ride (surfTick): a wide stretch of shallow water, three questions on the way.
   function surfChunk() {
     flat(4); const c0 = addCols(SURF_LEN); flat(4);
-    (L.rafts || (L.rafts = [])).push({ surf: true, c0, c1: c0 + SURF_LEN, booms: [], done: false, x: c0 * T + SURF_X0 });
+    (L.rafts || (L.rafts = [])).push({ surf: true, feel: def.k, c0, c1: c0 + SURF_LEN, booms: [], done: false, x: c0 * T + SURF_X0 });
   }
   // The snow world's crossing is a classic ski lift instead: a boarding station on the ground, open ground under the
   // cable with a tower halfway, a 6-block cliff with the top station, and stairs back down.
@@ -2743,12 +2772,6 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
       case 'quicksand': {   // a patch of soft sand: walking is slow, hopping gets Kai through (gems above it)
         const s = flat(13); fx({ k: 'sand', x: (s + 2) * T, w: 9 * T });
         for (let i = 0; i < 4; i++) coin(s + 3 + i * 2, GR - 3 - (i % 2));
-        break;
-      }
-      case 'turtles': {   // Turtle Bay: a wide pool; a big sea turtle swims to and fro and carries Kai on its shell
-        flat(2); const pw = easy ? 4 : 6, s = addCols(pw);
-        L.plats.push({ k: 'turtle', x: (s + pw / 2 - 0.9) * T, y0: GR * T - 4, y: GR * T - 4, x0: (s + 0.4) * T, x1: (s + pw - 2.2) * T, dir: 1, w: 1.8 * T, dx: 0, dy: 0 });
-        coin(s + pw / 2 - 1, GR - 4); coin(s + pw / 2, GR - 5, 5); coin(s + pw / 2 + 1, GR - 4); flat(2);
         break;
       }
       case 'sneak': {   // a guard with a flashlight; barrels to hide in
@@ -3405,6 +3428,12 @@ function drawKai({ P, R, E }, f) {
 const POSE_BODIES = [0, 1, 2, 3, 4, 5, 6, 7].map(m => 'p' + m);
 const bakeNinja = pal => bake(makeFrames(16, 16, { ...KAI_PAL, ...pal }, drawKai, 11), ['stand', 'walkA', 'jump', ...POSE_BODIES]);
 let SPR = bakeNinja({});
+// Turtle Bay: Kai and Kuro with a diving mask and a snorkel (the same frames, so the posed swimming figures have them too).
+const bakeSnorkel = pal => bake(makeFrames(16, 16, { ...KAI_PAL, M: '#1f6f9a', Q: '#c4f0fa', S: '#ff8a5a', ...pal }, (d, f) => {
+  drawKai(d, f); const { P, R } = d;
+  R(5, 5, 3, 1, 'M'); R(7, 4, 7, 1, 'M'); R(7, 7, 7, 1, 'M'); R(7, 4, 1, 4, 'M'); R(14, 5, 1, 2, 'M'); for (const x of [8, 11]) R(x, 5, 1, 2, 'Q');   // mask
+  R(5, 0, 1, 8, 'S'); P(5, 0, 'w'); P(6, 8, 'S'); P(7, 8, 'S');   // snorkel
+}, 11), ['stand', 'walkA', 'jump', ...POSE_BODIES]);
 // Kai in the old-time diving suit (sea: Kelp Forest beach onward, all of the deep sea). Same 16 x 16 grid and frames as
 // Kai, faces right: a round brass helmet with a front window (his eyes show), his headband tied round the outside,
 // a canvas suit, gloves, heavy boots and an air tank on his back. r / R = the headband he has on.
@@ -4849,6 +4878,7 @@ function petSay(mood) {
   G.pet.mood = mood; G.pet.moodT = mood === 'dance' ? 150 : 40;
 }
 function petTick() {
+  if (L.bay && G) bayTick();   // Turtle Bay: Kuro swims along, the turtle or dolphin that gives a tow
   if (!G.pet) return;
   const p = P, pt = G.pet;
   const big = /^pet-dragon/.test(prog.equip.pet || '');   // the long dragons fly a little further back and higher, clear of Kai
@@ -6023,11 +6053,13 @@ function swingCatch(p) {
 // ---------------------------------------------------------------- swimming (the sea world)
 // In the water Kai floats up to the surface by himself (half out of the water). Hold down (▼, S) to dive, up (▲, W)
 // to swim up faster; jump at the surface leaps out. He can't leap over rafts or reef walls: under them is the way.
-const inWater = p => !!L.water && p.y + p.h * 0.5 > L.water - 8 && p.vy > -6;
+const waterTop = () => (L.bay ? Math.min(L.water, bayTop() + 30) : L.water);   // (Turtle Bay: the surface is far over his head)
+const inWater = p => !!L.water && p.y + p.h * 0.5 > waterTop() - 8 && p.vy > -6;
 function swimY(p) {
   const depth = p.y + p.h * 0.5 - L.water;   // 0 = floating at the surface
   p.coyote = 0;
-  if (L.abyss && p.jbuf > 0) p.jbuf = 0;   // deep sea: no surface to leap out of (▲ just swims up)
+  const under = L.bay && bayTop() < L.water - 40;   // Turtle Bay, away from the beaches: he can swim up over L.water too
+  if ((L.abyss || under) && p.jbuf > 0) p.jbuf = 0;   // deep sea: no surface to leap out of (▲ just swims up)
   if (p.jbuf > 0 && depth < 14) {   // leap out of the water (by the rocky island: a big dolphin leap with a flip)
     const lp = (L.leaps || []).find(l => p.x + p.w > (l.c - 4) * T && p.x < (l.c + 3) * T);
     const dol = hasFriend('dolphin');
@@ -6037,7 +6069,8 @@ function swimY(p) {
   }
   if (keys.downPressed) { keys.downPressed = false; p.vy = Math.max(p.vy, 0) + 4.4; }   // a tap of ▼ is a kick down (about a tile and a half)
   if (keys.down) p.vy = Math.min(p.vy + 0.45, 3.8);
-  else if (keys.jump && depth > 14) p.vy = Math.max(p.vy - 0.45, -4.2);
+  else if (keys.jump && (depth > 14 || (under && p.y + p.h * 0.5 > bayTop() + 124))) p.vy = Math.max(p.vy - 0.45, -4.2);
+  else if (under && depth < -3) p.vy = keys.jump ? p.vy * 0.8 : Math.min(p.vy + 0.1, 1.4);   // sinks slowly back to his swimming depth
   else if (depth > 3) p.vy = Math.max(p.vy - 0.1, -1.4);   // drifts gently back up (slow, so Kai has time to get under things)
   else if (depth < -3) p.vy = Math.min(p.vy + 0.35, 3);
   else p.vy *= 0.8;
@@ -6283,7 +6316,8 @@ function forgive(e) {   // Fallen stinger: the first 3 enemies that bump Kai in 
 }
 function drawGifts() {
   if (!P || !G.hist) return;
-  if (wears('gift-cloak') || (L.world.key === 'island' && !L.boss && !G.raft)) {   // Kuro runs with his little brother (on the island: always, owner Dec 28 2026; on a wave he has his own board, in the boss fight his own place)
+  if (L.bay && !G.kboost) drawKuroSwim();
+  else if (wears('gift-cloak') || (L.world.key === 'island' && !L.boss && !G.raft)) {   // Kuro runs with his little brother (on the island: always, owner Dec 28 2026; on a wave he has his own board, in the boss fight his own place)
     const f = followAt(34), kb = G.kboost;
     if (!KURO_SPR) KURO_SPR = bakeNinja({ r: '#e63946', R: '#a91d2b', n: '#1c1a24', N: '#3d3a52', b: '#1c1a24' });
     if (kb) {   // the boost: Kuro is under Kai for a moment (he pushes up, then drops away), then back to running behind
@@ -6293,7 +6327,12 @@ function drawGifts() {
       if (kb.t >= 24) G.kboost = null;
     }
     else if (f) {
-      drawBaked(KURO_SPR, f.air ? 'jump' : f.walk && Math.floor(tick / 6) % 2 ? 'walkA' : 'stand', f.f < 0, { x: f.x, y: f.y, w: P.w, h: P.h });
+      let x = f.x;
+      if (L.world.key === 'island') {   // he stops just short of Kai instead of standing inside him
+        const d = f.x - P.x; if (Math.abs(d) >= 30 || !G.broSide) G.broSide = d > 0 ? 1 : -1;
+        const to = P.x + G.broSide * 30; if (Math.abs(d) < 30 && !f.air && Math.abs(f.y - P.y) < 4 && solid(Math.floor((to + P.w / 2) / T), Math.floor((f.y + P.h + 4) / T)) && !solid(Math.floor((to + P.w / 2) / T), Math.floor((f.y + P.h / 2) / T))) x = to;
+      }
+      drawBaked(KURO_SPR, f.air ? 'jump' : f.walk && Math.floor(tick / 6) % 2 ? 'walkA' : 'stand', f.f < 0, { x, y: f.y, w: P.w, h: P.h });
     }
   }
   if (wears('gift-scarf')) {   // a little snow friend in a red scarf
@@ -6391,7 +6430,7 @@ function gameOver() {
 }
 function continueLevel() {
   G.hearts = G.maxHearts; G.streak = 0; G.power = null; G.dash = 0; G.cross = null; G.mbox = null; G.tip = null; G.wrongRun = 0;
-  P.x = G.checkpoint; P.y = L.water ? L.water : GR * T - P.h; P.vx = P.vy = 0; P.inv = 120;   // (in the sea: back at swimming depth)
+  P.x = G.checkpoint; P.y = L.bay && P.x < L.bayX0 ? L.water - P.h : L.water ? L.water : GR * T - P.h; P.vx = P.vy = 0; P.inv = 120;   // (in the sea: back at swimming depth)
   if (team && team.twin) team.twin.balls = [];
   const st = STAGES[G.idx]; playMusic(L.world.key, st.boss ? 3 : st.k); begin();
 }
@@ -6898,7 +6937,7 @@ function countsTick(p) {   // the current: Kai can't swim past the next bubble u
     for (const pp of ct.pop) if (pp && pp.t < 40) pp.t++;
     if (ct.done || p.x + p.w / 2 < ct.xs[0] - 2 * T) continue;
     const bx = ct.xs[ct.k + 1] - 30;
-    if (p.x + p.w > bx && p.x < bx + T) { p.x = bx - p.w; if (p.vx > 0) p.vx = 0; dolphinLetGo(); if (!ct.told) { ct.told = true; floatText(p.x + p.w / 2, p.y - 30, 'Pick the next number!', '#ffd23f', 22); } }
+    if (p.x + p.w > bx && p.x < bx + T) { p.x = bx - p.w; if (p.vx > 0) p.vx = 0; dolphinLetGo(); if (!ct.told && !L.bay) { ct.told = true; floatText(p.x + p.w / 2, p.y - 30, 'Pick the next number!', '#ffd23f', 22); } }
   }
 }
 // The current tunnel (the sea's crossing, in place of the swing): a rock tunnel at swimming depth in two stretches of
@@ -6950,7 +6989,7 @@ function rideTick(p) {   // the current carries Kai through one stretch
   if (tick % 2 === 0) G.parts.push({ k: 'bit', x: p.x - 6, y: p.y + 6 + Math.random() * (p.h - 12), vx: -3, vy: 0, life: 14, col: 'rgba(225,245,255,.9)', s: 4 });
   if (r.t >= CUR_RIDE) {
     G.ride = null; r.cu.k++;
-    if (r.cu.k >= 2) { r.cu.done = true; confetti(p.x, p.y - 20); floatText(p.x + p.w / 2, p.y - 50, 'Through the current!', '#ffd23f', 26); payGems(p.x, p.y, 2); }
+    if (r.cu.k >= 2) { r.cu.done = true; confetti(p.x, p.y - 20); if (!L.bay) floatText(p.x + p.w / 2, p.y - 50, 'Through the current!', '#ffd23f', 26); payGems(p.x, p.y, 2); }
   }
 }
 function drawCurrents() {
@@ -6975,9 +7014,9 @@ function drawCurrents() {
         ctx.font = `${String(v).length > 3 ? 14 : 18}px "Lilita One", "Trebuchet MS", sans-serif`; ctx.fillStyle = '#1a1426'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(v, tx, ty + 1);
         if (!isTouch) keyTag(ANS_KEYS(3)[j], tx + 18, ty - 16);
       });
-      if (Math.abs(P.x - bx) < 7 * T && !cu.msgT) hudText(cu.k ? 'One more current!' : 'Answer to turn the current!', bx + 2.2 * T, cu.y + 44, 17, '#ffffff', 'center');
+      if (!L.bay && Math.abs(P.x - bx) < 7 * T && !cu.msgT) hudText(cu.k ? 'One more current!' : 'Answer to turn the current!', bx + 2.2 * T, cu.y + 44, 17, '#ffffff', 'center');
     }
-    if (cu.msgT > 0) hudText(cu.msg, curStart(cu, Math.min(cu.k, 1)) + 2.2 * T, cu.y + 44, 20, cu.msgCol, 'center');
+    if (cu.msgT > 0) hudText(cu.msg, curStart(cu, Math.min(cu.k, 1)) + 2.2 * T, cu.y + (L.bay ? -62 : 44), 20, cu.msgCol, 'center');
   }
 }
 function drawCounts() {
@@ -7799,10 +7838,11 @@ const TWIST_PIX = {
 // no rolling snowballs while the ninja is working out a gate
 function currentStationNear() { const cs = currentStation(); return cs && cs.s && Math.abs(P.x - (cs.s + 6) * T) < 9 * T; }
 function groundTop(c) { for (let r = 0; r < ROWS; r++) if (solid(c, r)) return r * T; return null; }
-const SEA_TWISTS = ['drift', 'kelp', 'barrels'];
+const SEA_TWISTS = ['drift', 'kelp', 'barrels', 'turtles'];
 function seaTwistTick(p) {
   const cx = p.x + p.w / 2;
   for (const f of L.fx) {
+    if (f.k === 'honu' && !f.gone && !G.hold && !G.mbox && Math.abs(cx - f.x) < 34 && Math.abs(p.y + p.h / 2 - f.y) < 74) { if (G.dol) dolphinLetGo(); f.gone = true; G.hold = { f, t: 0, x0: p.x, y0: p.y }; p.vx = p.vy = 0; tone(330, 0.4, 'sine', 0.04, 494); return; }
     if (f.k === 'drift' && cx > f.x - 6 && cx < f.x + f.w + 6 && p.y + p.h > L.water - 10) {   // the current pulls down (dir 1) or lifts up (dir -1)
       p.vy = clamp(p.vy + f.dir * 0.55, -4.6, 4.2);
       if (!f.told && f.dir > 0) { f.told = true; tone(260, 0.3, 'sine', 0.03, 130); }
@@ -7830,6 +7870,7 @@ function seaTwistTick(p) {
 function drawSeaTwist(front) {
   for (const f of L.fx) {
     if (f.x < cam - 3 * T || f.x > cam + VW + 3 * T) continue;
+    if (f.k === 'honu' && !front && !f.gone) bayPic('honu' + (Math.floor(tick / 26) % 2), f.x, f.y + Math.sin(tick * 0.04) * 4, 4, 1);
     if (f.k === 'drift' && !front) {   // a column of bubbles and chevrons
       const top = L.water + 4, bot = GR * T;
       ctx.fillStyle = 'rgba(220,250,255,.10)'; ctx.fillRect(Math.round(f.x), top, f.w, bot - top);
@@ -7876,7 +7917,6 @@ function updateTwist() {
       if (pl.gone > 0) { if (--pl.gone === 0) { pl.y = pl.y0; pl.sink = 0; } else pl.y = 9999; }
       else { pl.y = pl.y0 + Math.max(0, pl.sink - 30) * 0.7; if (pl.sink > 85) { pl.gone = 180; splash(pl.x + pl.w / 2); } if (!pl.on) pl.sink = Math.max(0, pl.sink - 1); }
     }
-    if (pl.k === 'turtle') { pl.x += pl.dir * 0.55; if (pl.x > pl.x1) pl.dir = -1; if (pl.x < pl.x0) pl.dir = 1; pl.y = pl.y0 + Math.sin(tick * 0.05) * 2; }   // Turtle Bay
     if (pl.k === 'crumb') {   // stands for a moment, shakes, then drops; it grows back after a while
       if (pl.gone > 0) { if (--pl.gone === 0) { pl.y = pl.y0; pl.sink = 0; } else pl.y = 9999; }
       else if (pl.sink > 50) { pl.gone = 200; burst(pl.x + pl.w / 2, pl.y0 + 8, '#c2562c', 10, 3); burst(pl.x + pl.w / 2, pl.y0 + 8, '#f2c48a', 6, 3); sfx.stomp(); }
@@ -8032,6 +8072,7 @@ function updatePlayer() {
   if (G.swing) { swingTick(); petTick(); return; }   // on a swing crossing
   if (G.raft) { raftTick(); petTick(); return; }   // on the raft (Slot Canyon)
   if (G.dive) { diveTick(p); petTick(); return; }
+  if (G.hold) { holdTick(p); petTick(); return; }   // Turtle Bay: holding on to a sea turtle
   if (G.ride) { rideTick(p); petTick(); return; }   // the sea: carried through a current tunnel
   if (G.down) { tmDownTick(p); petTick(); return; }   // team run: out of hearts, floating in a rescue bubble   // the sea: swimming through the door that just opened
   if (!(G.freezeT > 0)) updateTwist();   // (and the level's hazards)
@@ -8626,7 +8667,7 @@ function openGate(st) {
   if (G && P && wears('gift-robe') && G.hearts < G.maxHearts) { G.hearts++; floatText(P.x + P.w / 2, P.y - 50, 'Welcome home! +1 heart', '#ff9cc4', 22); }   // Father's robe
   if (G && !st.counted) { st.counted = true; stat('gates'); statBadges(); }   // badges: gates opened
   const ls = MOVES.filter(m => prog.moves[m.name]);   // Kai shows off a move he has learned
-  if (ls.length && G) G.flourish = { pose: ls[R(0, ls.length - 1)].steps[2].pose, t: 30 };
+  if (ls.length && G && !L.bay) G.flourish = { pose: ls[R(0, ls.length - 1)].steps[2].pose, t: 30 };
   if (st.sea) {   // the reef wall stays: only the right door opened. Bubbles pour out and Kai swims down through it.
     const a = st.answers.find(o => o.state === 'right'), y = (a.r + 1) * T, x0 = st.gate[0] * T, bits = [];
     for (let i = 0; i < 26; i++) bits.push({ x: x0 + Math.random() * 2 * T, y: y + (Math.random() - 0.5) * 2 * T, vx: (Math.random() - 0.5) * 2, vy: -1 - Math.random() * 2.5, s: 3 + Math.random() * 5, a: 0 });
@@ -8804,7 +8845,7 @@ function updateWin() {
 }
 
 function updateAmbient() {
-  const k0 = L.world.key, snowy = k0 === 'snow' || !!(L.xs && L.xs.snow) || !!(L.xm && L.xm.snow), k = snowy ? 'snow' : L.xs ? '' : k0;   // (The Star Road: snow instead of petals, nothing in the desert or the dark)
+  const k0 = L.world.key, snowy = k0 === 'snow' || !!(L.xs && L.xs.snow) || !!(L.xm && L.xm.snow), k = snowy ? 'snow' : L.xs ? '' : L.bay ? 'sea' : k0;   // (The Star Road: snow instead of petals, nothing in the desert or the dark)
   if (k === 'snow' && ambient.length < 40 && tick % 4 === 0) ambient.push({ k: 'flake', x: Math.random() * (VW + 200), y: -10, vx: -0.3 - Math.random() * 0.6, vy: 0.6 + Math.random() * 0.8, a: Math.random() * 6 });
   if (k === 'sea' && ambient.length < 24 && tick % 9 === 0) ambient.push({ k: 'bubble', x: Math.random() * VW, y: VH + 5, vx: 0, vy: -0.5 - Math.random() * 0.9, a: Math.random() * 6, s: 2 + Math.random() * 3 });
   if ((k === 'japan' || k === 'lava') && ambient.length < 28 && tick % 6 === 0) {
@@ -8815,7 +8856,7 @@ function updateAmbient() {
   for (const p of ambient) { p.a += 0.05; p.x += p.vx + Math.sin(p.a) * 0.4; p.y += p.vy; }
   for (let i = ambient.length - 1; i >= 0; i--) {
     const p = ambient[i];
-    if (p.y > VH + 20 || p.y < -20 || p.x < -20 || (p.k === 'petal') !== (k === 'japan') || (p.k === 'flake') !== (k === 'snow') || (p.k === 'bubble') !== (k === 'sea') || (p.k === 'bubble' && p.y < (L.abyss ? -10 : SEA_TOP * T + 4))) ambient.splice(i, 1);
+    if (p.y > VH + 20 || p.y < -20 || p.x < -20 || (p.k === 'petal') !== (k === 'japan') || (p.k === 'flake') !== (k === 'snow') || (p.k === 'bubble') !== (k === 'sea') || (p.k === 'bubble' && p.y < (L.abyss ? -10 : L.bay ? bayTop() + 4 : SEA_TOP * T + 4))) ambient.splice(i, 1);
   }
   if (L.xm) xmasAmbient();
 }
@@ -11436,6 +11477,7 @@ const GARDEN_PIX = {
 const GARDEN_COLS = [['#ff6b8a', '#c8405e'], ['#ffb347', '#d07a1a'], ['#c58aff', '#8a52c8'], ['#5ad8c8', '#2a9a8a'], ['#ffe066', '#c8a02a']];
 function drawSeaScenery() {
   const b = GR * T;
+  if (L.bay) drawBayBack(b);
   if (L.boss && L.boss.kind === 'octo') {   // the octopus's den: rocks, and his hoard behind him (it shrinks as he lets go)
     const rx = (L.w - 4) * T;
     seaPix(['....xxxxxx....', '..xxxxxxxxxx..', '.xxxxdxxxxxxx.', 'xxxxxxxxxdxxxx', 'xxdxxxxxxxxxxx', 'xxxxxxxxxxxxdx', 'xxxxxxxxxxxxxx'], rx - 40, b - 7 * 14, 14, { x: '#3a4a6a', d: '#2a3650' });
@@ -11616,6 +11658,7 @@ function drawAngler() {
 // The water's surface, drawn over everything at the end: a soft blue tint under it and a wavy bright line.
 function drawWaterFront() {
   const top = L.abyss ? 0 : L.water, x0 = cam - 20, x1 = cam + VW + 20;
+  if (L.bay) { drawBayFront(x0, x1); return; }
   ctx.fillStyle = 'rgba(40,150,230,.06)'; ctx.fillRect(x0, top, x1 - x0, VH - top);
   if (L.abyss) return;   // the deep sea: no surface in sight
   ctx.fillStyle = 'rgba(255,255,255,.6)';
@@ -11932,7 +11975,6 @@ function drawTwist() {
       if (pl.sink >= 12) { ctx.fillStyle = '#5e2412'; ctx.fillRect(pl.x + sh + pl.w * 0.3, pl.y + 3, 2, 9); ctx.fillRect(pl.x + sh + pl.w * 0.66, pl.y + 6, 2, 8); }
       continue;
     }
-    if (pl.k === 'turtle') { bayTurtle(pl); continue; }
     if (pl.k === 'lily') {
       ctx.fillStyle = '#2f8a3a'; ctx.beginPath(); ctx.ellipse(pl.x + pl.w / 2, pl.y + 6, pl.w / 2 + 4, 9, 0, 0.25, Math.PI * 2 - 0.25); ctx.lineTo(pl.x + pl.w / 2, pl.y + 6); ctx.fill();
       ctx.fillStyle = '#5cc463'; ctx.beginPath(); ctx.ellipse(pl.x + pl.w / 2, pl.y + 4, pl.w / 2, 6, 0, 0.3, Math.PI * 2 - 0.3); ctx.lineTo(pl.x + pl.w / 2, pl.y + 4); ctx.fill();
@@ -12360,8 +12402,8 @@ function drawGround(x, y, c, r, top) {
       break;
     }
     case 'island': {   // warm beach sand, a small shell here and there
-      ctx.fillStyle = '#eccb8c'; ctx.fillRect(x, y, T, T);
-      ctx.fillStyle = '#d6ad6a'; const h = (c * 41 + r * 23) % 9; ctx.fillRect(x + 5 + h, y + 16, 4, 3); ctx.fillRect(x + 22 - h, y + 27, 5, 3);
+      ctx.fillStyle = L.bay ? '#f2dcae' : '#eccb8c'; ctx.fillRect(x, y, T, T);   // (paler under the clear water of Turtle Bay)
+      ctx.fillStyle = L.bay ? '#dfc28a' : '#d6ad6a'; const h = (c * 41 + r * 23) % 9; ctx.fillRect(x + 5 + h, y + 16, 4, 3); ctx.fillRect(x + 22 - h, y + 27, 5, 3);
       if (top) { ctx.fillStyle = '#fbe9bb'; ctx.fillRect(x, y, T, 8); ctx.fillStyle = 'rgba(150,100,40,.18)'; ctx.fillRect(x, y + 8, T, 2); if (c % 7 === 3) { ctx.fillStyle = '#ff9fb0'; ctx.fillRect(x + 14, y + 2, 7, 4); ctx.fillStyle = '#ffd6de'; ctx.fillRect(x + 16, y + 2, 1, 4); ctx.fillRect(x + 19, y + 2, 1, 4); } }
       break;
     }
@@ -12423,7 +12465,7 @@ function drawPillar(k, x, y, c, r) {
   }
 }
 // Each lava level has its own gate: Ash Trail a cracked stone wall, Lava Falls a lavafall, Obsidian Caves black crystal.
-function gateKey() { return L.world.key === 'lava' ? ['ash', 'lava', 'obsidian'][L.def.k] || 'lava' : L.world.key; }
+function gateKey() { return L.bay ? 'bay' : L.world.key === 'lava' ? ['ash', 'lava', 'obsidian'][L.def.k] || 'lava' : L.world.key; }
 function drawGateTile(k, x, y, r, c) {
   if (k === 'ash') {   // grey stone blocks with glowing cracks
     ctx.fillStyle = '#3a3330'; ctx.fillRect(x, y, T, T); ctx.fillStyle = '#6a605a'; ctx.fillRect(x + 2, y + 2, T - 4, T - 4);
@@ -12462,6 +12504,12 @@ function drawGateTile(k, x, y, r, c) {
   if (k === 'snow') {   // thick blocks of ice
     ctx.fillStyle = '#7ab8d8'; ctx.fillRect(x, y, T, T); ctx.fillStyle = '#bfe6fa'; ctx.fillRect(x + 2, y + 2, T - 4, T - 4);
     ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillRect(x + 6, y + 6, 4, 14); ctx.fillRect(x + 12, y + 6, 10, 3);
+    return true;
+  }
+  if (k === 'bay') {   // Turtle Bay: a wall of black lava rock with bits of coral on it
+    ctx.fillStyle = '#34363f'; ctx.fillRect(x, y, T, T); ctx.fillStyle = '#4a4d58'; ctx.fillRect(x + 2, y + 2, T - 4, T - 4);
+    ctx.fillStyle = '#5f6370'; const h = (c * 31 + r * 17) % 9; ctx.fillRect(x + 5 + h, y + 6, 8, 4); ctx.fillRect(x + 20 - h, y + 22, 6, 4);
+    if ((c + r * 3) % 4 === 1) { ctx.fillStyle = ['#ff8fa8', '#ffb95a', '#c79aff'][r % 3]; ctx.fillRect(x + 6 + h, y + 24, 6, 6); ctx.fillRect(x + 12 + h, y + 20, 5, 5); }
     return true;
   }
   if (k === 'sea') {   // a pink coral reef wall
@@ -12598,7 +12646,7 @@ function drawTile(t, x, y, c, r) {
         poly([[cx, cy - 10 * a], [cx + 3, cy - 3], [cx + 10 * a, cy], [cx + 3, cy + 3], [cx, cy + 10 * a], [cx - 3, cy + 3], [cx - 10 * a, cy], [cx - 3, cy - 3]], ctx.fillStyle);
       }
       break;
-    case 'S': if (L.abyss) block(x, y, '#3e4c5e', '#1e2836', '#5a6a7e'); else block(x, y, W.stair[0], W.stair[1], W.stair[2]); break;   // deep sea: dark rock
+    case 'S': if (L.bay) bayRock(x, y, r, c); else if (L.abyss) block(x, y, '#3e4c5e', '#1e2836', '#5a6a7e'); else block(x, y, W.stair[0], W.stair[1], W.stair[2]); break;   // deep sea: dark rock
     case 'W': block(x, y, W.brick[0], W.brick[1], W.brick[2] || W.brick[0]); ctx.strokeStyle = '#1a1a2a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 8, y + 4); ctx.lineTo(x + 16, y + 16); ctx.lineTo(x + 12, y + 22); ctx.lineTo(x + 24, y + 32); ctx.moveTo(x + 16, y + 16); ctx.lineTo(x + 28, y + 12); ctx.stroke(); break;
     case 'P': case 'Q': case 'p': case 'q': {
       const top = t === 'P' || t === 'Q', left = t === 'P' || t === 'p';
@@ -12693,7 +12741,7 @@ function drawAnswer(x, y, c, r) {
   const { st, a } = f;
   if (a.shake) x += Math.sin(a.shake * 1.6) * 4;
   if (a.cells) {   // a door in a sea gate: four tiles, the outer edges framed; the number is drawn by drawSeaDoors
-    const [c1, c2] = a.state === 'wrong' ? ['#9a9a9a', '#4a4a4a'] : a.state === 'done' ? ['#c85a76', '#8a3a52'] : ansCol(st.answers.indexOf(a));
+    const [c1, c2] = a.state === 'wrong' ? ['#9a9a9a', '#4a4a4a'] : a.state === 'done' ? (L.bay ? ['#4a4d58', '#34363f'] : ['#c85a76', '#8a3a52']) : ansCol(st.answers.indexOf(a));
     const i = a.cells.findIndex(([x0, y0]) => x0 === c && y0 === r), left = i % 2 === 0, topRow = i < 2;
     ctx.fillStyle = c1; ctx.fillRect(x, y, T, T); ctx.fillStyle = c2;
     ctx.fillRect(left ? x : x + T - 4, y, 4, T); ctx.fillRect(x, topRow ? y : y + T - 4, T, 4);
@@ -12904,10 +12952,10 @@ function drawSigns() {
   for (const st of [...L.stations, ...(L.walls || [])]) if (st.gfx && st.gfx.t < 120 && Math.abs(st.gfx.x0 - cam - VW / 2) < VW) drawGateFx(st);
   for (const st of L.stations) {
     if (st.star) drawShuriken(st.star.x, st.star.y, st.star.spin, '#d8dfe8', '#5a6472', 16);
-    const x = (st.sea ? st.s + 2 : st.s) * T + 4, y = st.sea ? L.water - (L.abyss ? 1.6 : 2.6) * T : (GR - 3.1) * T, w = 3.5 * T, h = 1.25 * T;
+    const x = (st.sea ? st.s + 2 : st.s) * T + 4, y = st.sea ? L.water - (L.abyss || L.bay ? 1.6 : 2.6) * T : (GR - 3.1) * T, w = 3.5 * T, h = 1.25 * T;
     if (x > cam + VW || x + w < cam) continue;
     if (!st.solved && !(st.need > 1)) continue;   // (review, Nov 23 2026: calmer gates) no "?" signpost: the sign comes up with the finished sum once the gate is answered
-    if (st.sea && L.abyss) {   // deep sea: the sign hangs under a glowing float, tied to a rock on the sea floor
+    if (st.sea && (L.abyss || L.bay)) {   // deep sea (and Turtle Bay): the sign hangs under a glowing float, tied to a rock on the sea floor
       const bob = Math.sin(tick * 0.05 + st.s) * 2, cx = x + w / 2;
       ctx.fillStyle = '#8a7a5a'; ctx.fillRect(cx - 1, y + h, 3, GR * T - y - h - 10);   // the rope
       ctx.fillStyle = '#4a5260'; ctx.fillRect(cx - 12, GR * T - 14, 24, 14); ctx.fillStyle = '#6a7484'; ctx.fillRect(cx - 12, GR * T - 14, 24, 4);   // its rock
@@ -13004,7 +13052,7 @@ function scrollSpot() {
 }
 function line(x0, y0, x1, y1, col, w) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
 function blob(x, y, r, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
-function glowAt(x, y, r, col) { const g = ctx.createRadialGradient(x, y, 2, x, y, r); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
+function glowAt(x, y, r, col) { const g = ctx.createRadialGradient(x, y, 2, x, y, r); g.addColorStop(0, col); g.addColorStop(1, L && L.world && L.world.key === 'island' ? col.replace(/[\d.]+\)$/, '0)') : 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); }   // (the island is so bright that fading through black shows as a grey ring)
 function paperLantern(x, y, s = 1) {
   glowAt(x, y, 34 * s, 'rgba(255,90,60,.45)');
   ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.ellipse(x, y, 11 * s, 15 * s, 0, 0, 7); ctx.fill();
@@ -14416,16 +14464,19 @@ function coconut(x, y, a = 0) {
   ctx.fillStyle = '#2e1c0e'; ctx.fillRect(1, -3, 2, 2); ctx.fillRect(-2, -1, 2, 2); ctx.fillRect(2, 1, 2, 2); ctx.restore();
 }
 // One beach for the whole world: the sea with a green mountain far away over it, palms behind the sand. Small touches per
-// level: an outrigger canoe (Palm Beach), turtles in the bay (Turtle Bay), a low sun (Sunset Surf); the boss: dusk.
+// level: the time of day (Palm Beach: early morning; Turtle Bay: midday, under water, bgBay; Sunset Surf: a low red sun; the
+// boss: dusk) and an outrigger canoe.
 function bgIsland() {
+  if (L.bay) { bgBay(); return; }
   const b = GR * T, boss = !!(L.def && L.def.boss), k = boss ? 3 : L.def ? L.def.k : 0, hz = b - 150;   // hz = the horizon
   const [sea0, sea1, m0, m1, m2, cl, pt, pf] = [
-    ['#2fa4d0', '#98e8e0', '#6cba80', '#4f9f6a', '#3f8a5a', 'rgba(255,255,255,.7)', '#9a7a52', '#5fae74'],
+    ['#7fb9dc', '#d4f1e4', '#8cc0ae', '#6da79b', '#5a938c', 'rgba(255,240,232,.8)', '#a08462', '#74b48a'],
     ['#22a0c8', '#8ff0dc', '#6cba80', '#4f9f6a', '#3f8a5a', 'rgba(255,255,255,.7)', '#9a7a52', '#5fae74'],
     ['#e07a5c', '#ffd08a', '#8a6480', '#74506e', '#62425e', 'rgba(255,225,190,.6)', '#6a4048', '#7a5058'],
     ['#4a4484', '#c8788a', '#4a3a6a', '#3c2e5a', '#30244a', 'rgba(255,190,190,.35)', '#2e2244', '#3a2c54']][k];
   const halo = (x, y, r, c) => { const g = ctx.createRadialGradient(x, y, 2, x, y, r); g.addColorStop(0, `rgba(${c},.6)`); g.addColorStop(1, `rgba(${c},0)`); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); };   // (glowAt fades to black, which greys a bright sky)
-  if (k < 2) { halo(VW * 0.8, 84, 90, '255,250,210'); blob(VW * 0.8, 84, 30, '#fff8d0'); }
+  if (k === 0) { halo(VW * 0.7, hz - 34, 170, '255,236,190'); blob(VW * 0.7, hz - 30, 34, '#fff6d8'); }   // early morning: the sun just up, soft pink and gold
+  if (k === 1) { halo(VW * 0.8, 84, 90, '255,250,210'); blob(VW * 0.8, 84, 30, '#fff8d0'); }
   if (k === 2) { halo(VW * 0.68, hz - 20, 200, '255,240,170'); blob(VW * 0.68, hz - 14, 52, '#fff0b0'); }
   if (boss) for (let i = 0; i < 30; i++) { ctx.fillStyle = `rgba(255,250,220,${0.4 + 0.35 * Math.sin(tick * 0.04 + i * 2.3)})`; ctx.fillRect(Math.round(hash(i + 3) * VW), Math.round(hash(i + 71) * 170), 2, 2); }
   clouds(cl);
@@ -14435,8 +14486,9 @@ function bgIsland() {
     poly([[X(-1), Y(0)], [X(-0.72), Y(0.3)], [X(-0.5), Y(0.42)], [X(-0.26), Y(0.8)], [X(-0.08), Y(1)], [X(-0.16), Y(0.6)], [X(-0.3), Y(0.3)], [X(-0.36), Y(0)]], m0);
     for (const [u, v, d] of [[0.06, 0.8, 0.16], [0.3, 0.58, 0.14], [0.52, 0.44, 0.12]]) poly([[X(u), Y(v)], [X(u + d * 0.5), Y(v * 0.5)], [X(u + d), Y(0)], [X(u + d * 0.1), Y(0)]], m2);
   }, 5);
+  if (k === 0) { const m = ctx.createLinearGradient(0, hz - 70, 0, hz); m.addColorStop(0, 'rgba(255,238,222,0)'); m.addColorStop(1, 'rgba(255,238,222,.75)'); ctx.fillStyle = m; ctx.fillRect(0, hz - 70, VW, 70); }   // morning mist at the mountain's foot
   const g = ctx.createLinearGradient(0, hz, 0, b); g.addColorStop(0, sea0); g.addColorStop(1, sea1); ctx.fillStyle = g; ctx.fillRect(0, hz, VW, b - hz);   // the sea
-  if (k === 2) { ctx.fillStyle = 'rgba(255,244,190,.55)'; for (let i = 0; i < 9; i++) { const w = 30 + i * 9 + Math.sin(tick * 0.05 + i) * 8; ctx.fillRect(VW * 0.68 - w / 2, hz + 5 + i * 11, w, 3); } }   // the sun's path on the water
+  if (k === 2 || k === 0) { ctx.fillStyle = k ? 'rgba(255,244,190,.55)' : 'rgba(255,250,226,.6)'; for (let i = 0; i < 9; i++) { const w = (30 + i * 9) * (k ? 1 : 0.7) + Math.sin(tick * 0.05 + i) * 8; ctx.fillRect(VW * (k ? 0.68 : 0.7) - w / 2, hz + 5 + i * 11, w, 3); } }   // the sun's path on the water
   ctx.fillStyle = 'rgba(255,255,255,.55)';
   for (let i = 0; i < 16; i++) { const y = hz + 8 + (i * 37) % 96, sp = 0.1 + (y - hz) / 400; ctx.fillRect(Math.round((((i * 173 - cam * sp + Math.sin(tick * 0.02 + i) * 10) % (VW + 60)) + VW + 60) % (VW + 60) - 30), y, 12 + (y - hz) * 0.2, 2); }
   if (k === 0 || k === 2) repeat(0.14, 1300, (x, i) => {   // an outrigger canoe with a plain sail
@@ -14444,11 +14496,6 @@ function bgIsland() {
     ctx.fillStyle = d; ctx.fillRect(x - 34, y, 68, 7); ctx.fillRect(x - 40, y - 4, 10, 7); ctx.fillRect(x + 30, y - 4, 10, 7); ctx.fillRect(x - 24, y + 12, 50, 4); ctx.fillRect(x - 16, y + 5, 3, 8); ctx.fillRect(x + 14, y + 5, 3, 8);
     ctx.fillRect(x - 3, y - 48, 3, 48); poly([[x + 2, y - 46], [x + 30, y - 22], [x + 2, y - 6]], sl);
   }, 9);
-  if (k === 1) repeat(0.2, 520, (x, i) => {   // turtles swimming in the bay
-    const X = Math.round(x + Math.sin(tick * 0.006 + i * 2) * 60), y = Math.round(hz + 40 + hash(i + 3) * 50), f = Math.cos(tick * 0.006 + i * 2) > 0 ? 1 : -1, pd = Math.floor(tick / 24 + i) % 2 * 2;
-    ctx.fillStyle = '#3a8a5a'; ctx.fillRect(X - 14, y - 6, 28, 8); ctx.fillRect(X - 9, y - 10, 18, 4); ctx.fillStyle = '#5fae74'; ctx.fillRect(X - 7, y - 8, 5, 4); ctx.fillRect(X + 2, y - 8, 5, 4);
-    ctx.fillStyle = '#8fd08a'; ctx.fillRect(X + (f > 0 ? 14 : -22), y - 7, 8, 6); ctx.fillRect(X - f * 12 - 3, y + 1 + pd, 7, 3); ctx.fillRect(X + f * 8 - 3, y + 1 + pd, 8, 3); ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(X - 20, y + 5, 40, 2);
-  }, 21);
   ctx.fillStyle = k === 2 ? '#f0b880' : boss ? '#8a6080' : '#f2dca4'; ctx.fillRect(0, b - 34, VW, 34);   // wet sand and the last little wave
   ctx.fillStyle = 'rgba(255,255,255,.85)'; const off = cam * 0.4; for (let x = -(off % 24) - 24; x < VW + 24; x += 24) { const n = Math.round((x + off) / 24), y = b - 36 + Math.round(Math.sin(tick * 0.025 + n * 0.7) * 3); ctx.fillRect(Math.round(x), y, 24, 5); }
   repeat(0.5, 430, (x, i) => palmTree(x, b, 130 + hash(i + 6) * 60, i % 2 ? 1 : -1, false, [pt, pf]), 15);
@@ -14458,16 +14505,21 @@ function bgIsland() {
 // carries him along; it never stops while he thinks, it only gets slower. A right answer: the wave swells, he shoots
 // ahead near the top, past gems. A miss: he slips off into chest-deep water, the right answer shows, he climbs back on.
 // Never a heart lost. Kuro surfs right behind him. Phases: board -> ride <-> ask (-> slip) -> off.
+// Each level has its own surf (owner, Dec 28 2026): Palm Beach small gentle waves, Sunset Surf the big one, whose crest curls
+// right over the brothers after a right answer (the tube). amp = the wave's height while he rides and thinks, top = after a
+// right answer, go = the speed then, wide = the wave's width, col = the water from crest to deep.
+const SURF_FEEL = [{ amp: 24, top: 58, v: 2, go: 5.6, wide: 0.8, col: ['#d2f8ec', '#7fdcdc', '#3aa6be'] }, null, { amp: 72, top: 156, v: 2.5, go: 7, wide: 1.5, tube: true, col: ['#ffd8a6', '#3fb0bc', '#1c6488'] }];
+const surfFeel = rf => SURF_FEEL[rf.feel] || SURF_FEEL[0];
 const SURF_SEA = () => GR * T + 8;   // the flat water's surface
 function surfY(rf, g, x) {   // the water's surface at x: small ripples, plus the wave under the board
   const x0 = rf.c0 * T, x1 = rf.c1 * T, edge = clamp((x - x0) / 80, 0, 1) * clamp((x1 - x) / 80, 0, 1);
   let y = SURF_SEA() + Math.sin(x * 0.03 - tick * 0.05) * 3 * edge;
-  if (g && g.amp > 0) { const u = x - (rf.x - g.off), w = u < 0 ? 130 : 52; y -= g.amp * edge * Math.exp(-0.5 * (u / w) ** 2); }
+  if (g && g.amp > 0) { const u = x - (rf.x - g.off), w = (u < 0 ? 130 : 52) * surfFeel(rf).wide; y -= g.amp * edge * Math.exp(-0.5 * (u / w) ** 2); }
   return y;
 }
 function surfTick(g) {
-  const rf = g.rf, p = P, X0 = rf.c0 * T, X1 = rf.c1 * T;
-  if (g.amp == null) { g.amp = 0; g.ampTo = 46; g.off = 34; g.offTo = 34; g.good = 0; }
+  const rf = g.rf, F = surfFeel(rf), p = P, X0 = rf.c0 * T, X1 = rf.c1 * T;
+  if (g.amp == null) { g.amp = 0; g.ampTo = F.amp; g.off = 34; g.offTo = 34; g.good = 0; }
   g.amp += (g.ampTo - g.amp) * 0.06; g.off += (g.offTo - g.off) * 0.06;
   if (p.flipT > 0) p.flipT--;
   if (p.squash > 0) p.squash--; else if (p.squash < 0) p.squash++;
@@ -14488,13 +14540,13 @@ function surfTick(g) {
     if (g.t < 24) hop(24, 26, rf.x - 46, surfY(rf, g, rf.x - 46) + 20);
     else if (g.t < 100) { if (g.t === 24) { splashAt(p.x + p.w / 2); tone(300, 0.25, 'sine', 0.05, 700); } p.x = rf.x - 46 - p.w / 2; p.y = surfY(rf, g, rf.x - 46) + 20 + Math.sin(g.t * 0.12) * 2 - p.h; p.onGround = true; p.face = 1; if (g.t === 99) { g.hop = { x0: p.x + p.w / 2, y0: p.y + p.h }; sfx.jump(); } }
     else if (g.t < 122) { const t0 = g.t; g.t -= 100; hop(22, 34, rf.x, top()); g.t = t0; }
-    else { g.ph = 'ride'; g.t = 0; g.q = null; g.wait = 0; g.v = 0.8; g.ampTo = 46; stand(); p.squash = 6; splashAt(rf.x); }
+    else { g.ph = 'ride'; g.t = 0; g.q = null; g.wait = 0; g.v = 0.8; g.ampTo = F.amp; stand(); p.squash = 6; splashAt(rf.x); }
     return;
   }
   // riding, with or without a question
   const asking = g.ph === 'ask', stop = asking ? Math.min(X0 + (SURF_ASK[g.k] + 12) * T, X1 - 3 * T) : Infinity;
-  if (g.boost > 0 && --g.boost === 0) { g.ampTo = 46; g.offTo = 34; }
-  const want = g.boost > 0 ? 6.4 : asking ? clamp((stop - rf.x) / 70, rf.x < stop ? 0.3 : 0, 2.3) : rf.done ? 4 : 2.3;   // (while he thinks: slower and slower, but the wave keeps rolling)
+  if (g.boost > 0 && --g.boost === 0) { g.ampTo = F.amp; g.offTo = 34; }
+  const want = g.boost > 0 ? F.go : asking ? clamp((stop - rf.x) / 70, rf.x < stop ? 0.3 : 0, F.v) : rf.done ? 4 : F.v;   // (while he thinks: slower and slower, but the wave keeps rolling)
   g.v += (want - g.v) * (g.boost > 0 ? 0.2 : 0.06); rf.x += g.v;
   if (!asking && !rf.done && g.k < 3 && !(g.boost > 0) && rf.x >= X0 + SURF_ASK[g.k] * T) { g.ph = 'ask'; raftNext(g); }
   stand();
@@ -14503,8 +14555,8 @@ function surfTick(g) {
   for (const c of L.coins) if (!c.taken && !c.gold && Math.abs(c.x - rf.x) < 28 && c.y > p.y - 24 && c.y < p.y + p.h + 12) { c.taken = true; G.coins += c.v; G.score += 100 * c.v; gemSound(); flyGem(c.x, c.y, c.v); }
 }
 function surfRight(g) {   // the wave swells under him and he shoots ahead near the top, along a row of gems
-  const rf = g.rf; g.ph = 'ride'; g.q = null; g.good++; g.boost = 76; g.ampTo = 108; g.offTo = 10;
-  for (let i = 0; i < 4; i++) { const x = rf.x + 150 + i * 62; if (x < rf.c1 * T - 60) L.coins.push({ x, y: SURF_SEA() - 104 - 26, v: 1, taken: false }); }
+  const rf = g.rf, F = surfFeel(rf); g.ph = 'ride'; g.q = null; g.good++; g.boost = 76; g.ampTo = F.top; g.offTo = 10;
+  for (let i = 0; i < 4; i++) { const x = rf.x + 150 + i * 62; if (x < rf.c1 * T - 60) L.coins.push({ x, y: SURF_SEA() - F.top - 22, v: 1, taken: false }); }
   tone(260, 0.5, 'sine', 0.05, 900); splashAt(rf.x - 20);
 }
 function surfSlip(g) {
@@ -14521,20 +14573,41 @@ function surfWater(rf, g, x0, x1) {   // the water body from x0 to x1 (steps of 
   for (let x = x0; x < x1; x += 6) { const y = Math.round(surfY(rf, g, x + 3) / 3) * 3; ctx.lineTo(x, y); ctx.lineTo(Math.min(x1, x + 6), y); }
   ctx.lineTo(x1, VH); ctx.closePath(); ctx.fill();
 }
-function surfColor() { const gr = ctx.createLinearGradient(0, SURF_SEA() - 110, 0, VH); gr.addColorStop(0, '#a4f4e8'); gr.addColorStop(0.45, '#52cfd6'); gr.addColorStop(1, '#2396b4'); return gr; }
+function surfColor(rf) { const F = surfFeel(rf), gr = ctx.createLinearGradient(0, SURF_SEA() - F.top, 0, VH); gr.addColorStop(0, F.col[0]); gr.addColorStop(0.45, F.col[1]); gr.addColorStop(1, F.col[2]); return gr; }
+// The tube (Sunset Surf): after a right answer the crest curls over both brothers. Behind them its dark inner wall, in front the
+// falling lip with foam. It grows in, rolls along with them, and opens again.
+function surfTube(rf, g, front) {
+  if (!surfFeel(rf).tube || !(g.boost > 0)) return;
+  const k = clamp(Math.min((76 - g.boost) / 20, g.boost / 14), 0, 1); if (k <= 0) return;
+  const cx = rf.x - 38, cy = surfY(rf, g, rf.x) - 8, rx = 140, ry = 104, end = Math.PI * (1.2 + 0.68 * k), q = v => Math.round(v / 6) * 6;
+  if (!front) {
+    ctx.save(); ctx.beginPath(); for (let dx = -rx; dx < rx * (2 * k - 1) - 6; dx += 6) { const top = q(cy - ry * Math.sqrt(1 - (dx / rx) ** 2)), bot = Math.min(surfY(rf, g, cx + dx) + 6, cy + 20 + Math.max(0, 60 - dx * 0.5)); if (bot > top) ctx.rect(q(cx + dx), top, 6, bot - top); } ctx.clip();   // down to the wave itself, so the tube grows out of it
+    ctx.globalAlpha = 0.9 * k; const gr = ctx.createLinearGradient(0, cy - ry, 0, cy + ry); gr.addColorStop(0, '#2b8ea4'); gr.addColorStop(0.7, '#1b6485'); ctx.fillStyle = gr; ctx.fillRect(cx - rx - 6, cy - ry - 6, rx * 2 + 12, ry * 2 + 60);
+    ctx.fillStyle = 'rgba(190,240,240,.3)'; for (let r = 0; r < 4; r++) for (let a = 0; a < 20; a++) { const t = Math.PI * (1 + ((a / 20 + tick * 0.012 + r * 0.03) % 1)), R = 0.86 - r * 0.2; ctx.fillRect(q(cx + Math.cos(t) * rx * R), q(cy + Math.sin(t) * ry * R), 12, 3); }   // streaks running round
+    ctx.restore(); ctx.globalAlpha = 1; return;
+  }
+  for (let t = Math.PI * 0.82; t < end; t += 0.03) {   // the lip, thick at the back, thin at its falling edge
+    const w = 34 - 20 * (t - Math.PI * 0.82) / Math.PI, x = q(cx + Math.cos(t) * rx), y = q(cy + Math.sin(t) * ry), n = Math.round(w / 6);
+    if (y > surfY(rf, g, x) + 4) continue;
+    for (let j = 0; j < n; j++) { ctx.fillStyle = j === 0 ? '#ffffff' : j === 1 ? '#ffe6c4' : j < n - 1 ? '#4fbcc6' : '#2f98ae'; const d = (j - n / 2) * 6; ctx.fillRect(q(x - Math.cos(t) * d) - 4, q(y - Math.sin(t) * d) - 4, 12, 12); }
+  }
+  const tx = cx + Math.cos(end) * rx, ty = cy + Math.sin(end) * ry;   // foam where it falls
+  for (let i = 0; i < 9; i++) { const f = (tick * 3 + i * 17) % 60; ctx.fillStyle = i % 3 ? '#ffffff' : '#d8f6f6'; ctx.fillRect(q(tx + Math.sin(i * 2.4) * 12 + f * 0.1), q(ty + f), 6 + (i % 2) * 6, 6); }
+}
 function drawSurf(rf) {
   const g = G && G.raft && G.raft.rf === rf ? G.raft : null, X0 = rf.c0 * T, X1 = rf.c1 * T;
   const a = Math.max(X0, Math.floor((cam - 12) / 6) * 6), b = Math.min(X1, cam + VW + 12); if (b <= a) return;
   if (!g) surfboard(rf.done ? X1 - 44 : X0 + SURF_X0, surfY(rf, null, rf.done ? X1 - 44 : X0 + SURF_X0) - 1, 0, '#ff7f6a', '#ffffff');   // the board waits (behind the water's edge)
-  ctx.fillStyle = surfColor(); surfWater(rf, g, a, b);
+  ctx.fillStyle = surfColor(rf); surfWater(rf, g, a, b);
   ctx.fillStyle = 'rgba(255,255,255,.4)';   // streaks on the water; on the wave they run up its face
   for (let i = Math.floor(a / 54); i * 54 < b; i++) { const x = i * 54 + hash(i) * 30 - (tick * 0.6) % 54, x2 = x + 18; if (x < X0 + 4 || x2 > X1 - 4) continue; const y = surfY(rf, g, x + 9); for (let k = 1; k < 4; k++) if (y + k * 20 < VH - 8) ctx.fillRect(Math.round(x + k * 9), Math.round(y + k * 20 - 2), 18 - k * 3, 2); }
   for (let x = a; x < b; x += 6) {   // foam: a thin line on flat water, thick and tumbling along the wave's top
     const y = Math.round(surfY(rf, g, x + 3) / 3) * 3, lift = SURF_SEA() - y, u = g ? x - (rf.x - g.off) : 999;
     ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, 6, lift > 20 && u > -90 && u < 26 ? 6 + Math.round(4 * Math.abs(Math.sin(x * 0.2 + tick * 0.12))) : 3);
-    if (g && g.amp > 60 && u > -60 && u < -6 && (x / 6 + (tick >> 2)) % 3 === 0) { ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillRect(x, y - 5 - (x * 7 + tick) % 9, 4, 4); }
+    if (g && g.amp > (surfFeel(rf).tube ? 60 : 40) && u > -60 && u < -6 && (x / 6 + (tick >> 2)) % 3 === 0) { ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillRect(x, y - 5 - (x * 7 + tick) % 9, 4, 4); }
   }
   if (g) {
+    surfTube(rf, g, false);
     const slope = x => clamp(Math.atan2(surfY(rf, g, x + 16) - surfY(rf, g, x - 16), 32), -0.4, 0.4);
     const kx = rf.x - 84, al = g.ph === 'board' ? g.t / 22 : g.ph === 'off' ? Math.max(0, 1 - g.t / 18) : 1;   // Kuro, one board behind
     if (kx > X0 + 20) { const ky = surfY(rf, g, kx) - 4; ctx.globalAlpha = clamp(al * (kx - X0 - 20) / 60, 0, 1); surfboard(kx, ky, slope(kx), '#ffd23f', '#e63946'); drawBaked(brotherSpr(), g.boost > 24 ? 'jump' : 'stand', false, { x: kx - 12, y: ky - 48, w: 24, h: 44 }); ctx.globalAlpha = 1; }
@@ -14544,7 +14617,7 @@ function drawSurf(rf) {
 }
 function drawSurfFront(g) {   // over Kai: the water he stands in after a slip, and the three answers just ahead of him
   const rf = g.rf;
-  if (g.ph === 'slip' && g.t >= 18 && g.t < 108) { ctx.fillStyle = surfColor(); ctx.globalAlpha = 0.72; const x = Math.floor((P.x - 14) / 6) * 6, x1 = x + 54; ctx.beginPath(); ctx.rect(x, SURF_SEA() - 14, 54, 60); ctx.save(); ctx.clip(); surfWater(rf, g, x, x1); ctx.restore(); ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 6, Math.round(surfY(rf, g, x + 27)) + 2, 42, 3); }
+  if (g.ph === 'slip' && g.t >= 18 && g.t < 108) { ctx.fillStyle = surfColor(rf); ctx.globalAlpha = 0.72; const x = Math.floor((P.x - 14) / 6) * 6, x1 = x + 54; ctx.beginPath(); ctx.rect(x, SURF_SEA() - 14, 54, 60); ctx.save(); ctx.clip(); surfWater(rf, g, x, x1); ctx.restore(); ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 6, Math.round(surfY(rf, g, x + 27)) + 2, 42, 3); }
   g.tiles = null;
   if (!g.q || (g.ph !== 'ask' && !(g.ph === 'slip' && g.t < 100))) return;
   g.tiles = g.opts.map((v, j) => ({ x: rf.x + 46 + j * 62, y: GR * T - 4.6 * T, w: 52, h: 40 }));
@@ -14587,13 +14660,151 @@ function drawCrabArena() {
   const up = o.hop > 0 ? Math.sin(o.hop / 28 * Math.PI) * 16 : 0;
   drawBaked(brotherSpr(), up > 2 ? 'jump' : o.walk && Math.floor(tick / 6) % 2 ? 'walkA' : 'stand', false, { x: o.x, y: b - 44 - up, w: 24, h: 44 });
 }
-function bayTurtle(pl) {   // Turtle Bay: a big sea turtle, its shell is the way across
-  const x = Math.round(pl.x), y = Math.round(pl.y), w = pl.w, f = pl.dir, pd = Math.floor(tick / 14) % 2 * 3;
-  ctx.fillStyle = '#7bc86a'; ctx.fillRect(f > 0 ? x + w - 4 : x - 16, y + 4, 20, 13); ctx.fillStyle = '#16121f'; ctx.fillRect(f > 0 ? x + w + 8 : x - 10, y + 7, 3, 4);
-  ctx.fillStyle = '#5aa850'; ctx.fillRect(x + 6, y + 16 + pd, 16, 7); ctx.fillRect(x + w - 22, y + 19 - pd, 16, 7);
-  ctx.fillStyle = '#1f5a34'; ctx.fillRect(x, y + 5, w, 14); ctx.fillRect(x + 5, y, w - 10, 6);
-  ctx.fillStyle = '#3a8a4a'; ctx.fillRect(x + 3, y + 7, w - 6, 9); ctx.fillRect(x + 8, y + 2, w - 16, 6);
-  ctx.fillStyle = '#6cba66'; for (let i = 0; i < 3; i++) ctx.fillRect(x + 11 + i * (w - 22) / 3, y + 4, 11, 7);
+// ---- Turtle Bay (owner, Dec 28 2026: "a complete underwater level ... lots of hawaiian fish, turtles, dolphins"): seaBuild with
+// L.bay. L.water is the depth Kai swims at (like the deep sea); the water's real surface is bayTop(): at the beach's
+// height while a beach is in sight, then it rises to the top of the screen as he swims out, and comes down again at the end.
+function bayTop() {
+  const ease = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); };
+  return L.water - (L.water - 4) * ease(Math.min((cam - L.bayX0 - T) / (6 * T), ((L.bayX1 || 1e9) - 1.5 * T - cam - VW) / (6 * T)));
+}
+// The animals, in pixels (all face right); baked once with a soft outline (bayPic).
+const BAY_PIX = {
+  tang: [{ y: '#ffe02e', Y: '#e0ae00', w: '#ffffff', e: '#16121f' }, ['.....YYyyY....', '...Yyyyyyyy...', 'Y.yyyyyyyyyy..', 'YYyyyyyyyyeyy.', '.wyyyyyyYyyyyy', 'YYyyyyyYyyyyy.', 'Y.yyyyyyyyyy..', '...Yyyyyyyy...', '.....YYyyY....']],   // yellow tang
+  butter: [{ y: '#ffd02e', w: '#fdf8ea', k: '#26222e', e: '#ffffff', g: '#c8b890' }, ['....yyyyy...', '..yyyyww....', 'y.yywgwwkw..', 'yyyywwgwkww.', 'yyyywgwwkwww', 'yyyywwgwkww.', 'y.yywgwwkw..', '..yyyyww....', '....yyyyy...']],   // butterflyfish
+  idol: [{ k: '#26222e', w: '#fdf8ea', y: '#ffd83a', o: '#ff9a3a', e: '#ffffff' }, ['ww............', '.www..........', '...www........', '.....www......', '.....ykww.....', '....ykkwwk....', 'k..yykkwwkk...', 'kk.yykkwwkkw..', 'kkkyykkwwkewoo', 'kk.yykkwwkkw..', 'k..yykkwwkk...', '....ykkwwk....', '.....kkww.....', '.....kk.......']],   // Moorish idol
+  humu: [{ t: '#cfae7c', s: '#e6cf9c', g: '#ffd23f', k: '#26222e', w: '#f8f2e0', r: '#ff8a6a', b: '#3f9ee8', e: '#ffffff' }, ['.....ttttt.....', '...tttttttttt..', 's.tttttttkettt.', 'ssgkktttkkktttb', '.sgkkktkkkkwwwb', 'ssgkkkkkkkwwwr.', 's.gkkkkkkwwww..', '...gkkkkwwww...', '....kkkwww.....']],   // reef triggerfish (humuhumunukunukuapua'a)
+  parrot: [{ g: '#2fc4b4', b: '#3f8fe0', p: '#ff9ac0', w: '#fdf8ea', e: '#16121f' }, ['......bbbbbb....', 'b...gggggggggg..', 'bb.gpggpggpgegg.', '.bbggggggggggppw', '.bbpggpggpgggggw', 'bb.ggggggggggpp.', 'b...gggggggggg..', '......bbbbb.....']],   // parrotfish
+  honu0: [{ G: '#3f8a4c', g: '#76bc5e', s: '#a8d488', d: '#6a9a58', w: '#f2e6b8', e: '#16121f' }, ['.....GGGGGG.........', '...GGgGGGgGGG.......', '..GggGgggGgggG..sss.', '.GGgGGGgGGGgGGGsssss', 'dGgGggGgggGggGGssess', '.GGGGGGGGGGGGGGsssss', '..wwwwwwwwwwwww.sss.', '..sd......ssss......', '.sd........sssd.....', '............ssd.....', '.............sd.....']],   // green sea turtle, two strokes
+  honu1: [{ G: '#3f8a4c', g: '#76bc5e', s: '#a8d488', d: '#6a9a58', w: '#f2e6b8', e: '#16121f' }, ['.....GGGGGG.........', '...GGgGGGgGGG.......', '..GggGgggGgggG..sss.', '.GGgGGGgGGGgGGGsssss', 'dGgGggGgggGggGGssess', '.GGGGGGGGGGGGGGsssss', '..wwwwwwwwwwwww.sss.', 'ssd.....ssss........', '......ssssd.........', '....sssd............']],
+  dolphin: [{ x: '#5a87a8', m: '#a9c6d6', b: '#f4fafb', e: '#16121f' }, ['...........xx.............', '..........xxx.............', '.........xxxxxxxxxx.......', 'xxxx...xxxxxxxxxxxxxx.....', '..xxxxxxxxxxxxxxxxxxxx....', '...xxxxxxxxxxxxxxxxexxxxx.', '.....mmmmmmmmmmmmmmmmmbbbb', '........bbbbbbbbbbbbbb....', '...........bxxbbbbb.......', '..........xxx.............', '..........xx..............']],   // spinner dolphin: a beak, a round forehead, its tail held flat
+  manta: [{ k: '#2f5a78', w: '#5f8aa4' }, ['..........kk.......', '........kkkk.......', '......kkkkkk.......', '.....kkkkkkkkkk....', '...kkkkkkwwkkkkkkk.', 'kkkkkkkkwwwwkkkk...', '...kkkkkkwwkkkkkkk.', '.....kkkkkkkkkk....', '......kkkkkk.......', '........kkkk.......', '..........kk.......']],
+};
+const bayBaked = {};
+function bayPic(name, x, y, sc, dir = 1, { a = 1, rot = 0, sy = 1, line = true } = {}) {   // centred on x, y
+  const id = name + sc + line; let cv = bayBaked[id];
+  if (!cv) {
+    const [pal, rows] = BAY_PIX[name], h = rows.length, w = Math.max(...rows.map(r => r.length)), at = (i, j) => { const ch = (rows[j] || '')[i]; return ch && ch !== '.' ? ch : null; };
+    cv = bayBaked[id] = document.createElement('canvas'); cv.width = (w + 2) * sc; cv.height = (h + 2) * sc; const c = cv.getContext('2d');
+    for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) {
+      const ch = at(i, j); if (!ch && !(line && (at(i - 1, j) || at(i + 1, j) || at(i, j - 1) || at(i, j + 1)))) continue;
+      c.fillStyle = ch ? pal[ch] : '#1f3a4a'; c.fillRect((i + 1) * sc, (j + 1) * sc, sc, sc);
+    }
+  }
+  const smooth = ctx.imageSmoothingEnabled, al = ctx.globalAlpha; ctx.save(); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = al * a;
+  ctx.translate(Math.round(x), Math.round(y)); if (dir < 0) ctx.scale(-1, 1); if (rot) ctx.rotate(rot); if (sy !== 1) ctx.scale(1, sy);
+  ctx.drawImage(cv, -cv.width / 2, -cv.height / 2); ctx.restore(); ctx.imageSmoothingEnabled = smooth;
+}
+// Behind everything: the midday sky while the surface is in view, clear light water, sun rays, far reefs, and the far animals.
+function bgBay() {
+  const top = bayTop(), b = GR * T, up = clamp((top - 40) / 100, 0, 1);
+  if (top > 6) {
+    clouds('rgba(255,255,255,.8)'); blob(VW * 0.78, 40, 24, '#fff8d0');
+    repeat(0.04, 1100, x => { poly([[x - 330, top], [x - 230, top - 34], [x - 150, top - 50], [x - 80, top - 96], [x - 20, top - 120], [x + 40, top - 100], [x + 110, top - 70], [x + 190, top - 52], [x + 340, top]], '#5aa878'); poly([[x + 30, top - 104], [x + 110, top - 70], [x + 190, top - 52], [x + 340, top], [x + 90, top]], '#4a9468'); }, 5);   // the island's green mountain
+  }
+  const g = ctx.createLinearGradient(0, top, 0, b); g.addColorStop(0, '#a6f2ec'); g.addColorStop(0.3, '#5cd6de'); g.addColorStop(0.75, '#35b4cf'); g.addColorStop(1, '#5cc8cc'); ctx.fillStyle = g; ctx.fillRect(0, top, VW, VH - top);
+  repeat(0.12, 230, (x, i) => { const sw = Math.sin(tick * 0.008 + i * 1.7) * 26, w = 26 + hash(i + 4) * 44, al = 0.1 + 0.07 * Math.sin(tick * 0.02 + i * 2.1), gr = ctx.createLinearGradient(0, top, 0, b); gr.addColorStop(0, `rgba(255,255,235,${al * 2})`); gr.addColorStop(1, 'rgba(255,255,235,0)'); poly([[x, top], [x + w, top], [x + w * 2.1 - 110 + sw, b], [x - 130 + sw, b]], gr); }, 37);   // sun rays
+  // far away: pale coral heads, sand, a lava-rock arch
+  repeat(0.14, 300, (x, i) => { const h = 50 + hash(i + 11) * 60; ctx.fillStyle = '#4dbfca'; for (let j = 0; j < 7; j++) { const hh = Math.round(h * (1 - Math.abs(j - 3) / 4.4) / 8) * 8; ctx.fillRect(Math.round(x + j * 24), b - hh, 25, hh); } }, 41);
+  repeat(0.24, 980, x => { ctx.fillStyle = '#3fa3b8'; for (const [dx, dy, w, h] of [[0, 130, 40, 130], [8, 160, 170, 40], [24, 176, 120, 20], [140, 134, 46, 134], [-14, 40, 60, 40], [130, 30, 74, 30]]) ctx.fillRect(Math.round(x + dx), b - dy, w, h); }, 53);
+  // a manta ray far off, a pod of spinner dolphins, a turtle, schools of little fish
+  const pass = (cyc, off, pad) => ((tick + off) % cyc) / cyc * (VW + pad * 2) - pad;
+  bayPic('manta', pass(2600, 900, 160), top + 90 + Math.sin(tick * 0.008) * 16, 6, 1, { a: 0.42, sy: 0.72 + 0.24 * Math.sin(tick * 0.03), line: false });
+  for (let k = 0; k < 4; k++) {   // the pod: under water it swims by in easy arcs; with the surface in sight it leaps
+    const x = pass(1500, 1000 - k * 70, 330), w = Math.sin(x * 0.014 + k * 0.5), y = up > 0.5 ? top + 26 - Math.max(0, w) * 84 : top + 80 + (k % 2) * 46 + w * 16;
+    if (up > 0 && (w < -0.25 && up > 0.5 || x + cam < L.bayX0 + 8 * T || x + cam > (L.bayX1 || 1e9) - 9 * T)) continue;   // (never over a beach)
+    bayPic('dolphin', x, y, 4, 1, { a: 0.85, rot: Math.cos(x * 0.014 + k * 0.5) * (up > 0.5 ? -0.75 : 0.2), line: false });
+  }
+  bayPic('honu' + (Math.floor(tick / 30) % 2), VW + 90 - pass(2100, 300, 90), top + 190 + Math.sin(tick * 0.015) * 14, 3, -1, { a: 0.75, line: false });
+  for (let sc = 0; sc < 3; sc++) { const ph = tick * 0.0035 + sc * 2.1, cx = VW * (0.2 + sc * 0.32) + Math.sin(ph) * 230, d = Math.cos(ph) > 0, cy = Math.max(top + 30, 120) + sc * 86; ctx.globalAlpha = 0.5; for (let f = 0; f < 9; f++) seaPix(SEA_FISH, cx + ((f * 37) % 96) - 48, cy + ((f * 23) % 44) + Math.sin(tick * 0.04 + f) * 3, 3, { x: ['#fff0a0', '#e8fbff', '#ffd0b0'][sc], e: '#2a6a80' }, !d); ctx.globalAlpha = 1; }
+}
+// Close by, behind the blocks: the start beach's palm, arch legs, and the reef fish. A school opens up around Kai and closes again.
+function drawBayBack(b) {
+  if (cam < 14 * T) { palmTree(5.6 * T, L.water, 128, -1); surfboard(3 * T, L.water - 6, 0, '#ffd23f', '#e63946'); }
+  for (const a of L.arcs) if (a.x > cam - 260 && a.x < cam + VW + 60) for (const [dx, w] of [[0, 30], [a.w - 30, 30]]) { ctx.fillStyle = '#3b4a58'; ctx.fillRect(a.x + dx, a.y - 8, w, b - a.y + 8); ctx.fillStyle = '#4c5d6b'; for (let y = a.y + 8; y < b - 8; y += 26) ctx.fillRect(a.x + dx + 5 + (y % 3) * 4, y, 12, 6); }
+  for (const s of L.life) {
+    if (s.x < cam - 260 || s.x > cam + VW + 260) continue;
+    const ph = tick * 0.006 + s.ph, dir = Math.cos(ph) >= 0 ? 1 : -1, cx = s.x + Math.sin(ph) * 60;
+    for (let i = 0; i < s.n; i++) {
+      const nc = Math.ceil(Math.sqrt(s.n * 1.3)), tall = s.kind === 'idol' ? 46 : 34;   // a loose grid, every other row shifted
+      let x = cx + (i % nc - (nc - 1) / 2 + (Math.floor(i / nc) % 2) * 0.5) * 56 + hash(i * 7 + s.ph) * 14, y = clamp(s.y + Math.floor(i / nc) * tall, L.water + 4, b - 30 - (Math.ceil(s.n / nc) - 1 - Math.floor(i / nc)) * tall) + hash(i * 13 + s.ph) * 10 + Math.sin(tick * 0.05 + i * 2) * 3, d = dir;
+      if (P) { const dx = x - P.x - P.w / 2, dy = y - P.y - P.h / 2, r = Math.hypot(dx, dy) || 1, k = 105 - r; if (k > 0) { x += dx / r * k; y = clamp(y + dy / r * k * 0.8, L.water - 20, b - 24); if (k > 14) d = dx > 0 ? 1 : -1; } }
+      if (solid(Math.floor(x / T), Math.floor(y / T))) continue;   // (never half inside a rock)
+      bayPic(s.kind, x, y, 3, d);
+    }
+  }
+}
+// Over everything: a hint of blue, light playing on the sand, and the surface (from below: a bright band).
+function drawBayFront(x0, x1) {
+  const top = bayTop(), b = GR * T;
+  ctx.fillStyle = 'rgba(60,190,220,.05)'; ctx.fillRect(x0, top, x1 - x0, VH - top);
+  ctx.fillStyle = 'rgba(255,255,255,.3)'; for (let i = Math.floor(x0 / 46); i * 46 < x1; i++) { const x = i * 46 + Math.sin(tick * 0.02 + i) * 10; if (x > L.bayX0 + 6 * T && x < (L.bayX1 || 1e9) - 7 * T) for (let k = 0; k < 2; k++) ctx.fillRect(Math.round(x + k * 19), b + 14 + ((i * 7 + k * 5) % 4) * 9, 14 + Math.round(6 * Math.sin(tick * 0.03 + i * 2 + k)), 2); }
+  ctx.fillStyle = 'rgba(255,255,255,.7)'; for (let x = Math.floor(x0 / 12) * 12; x < x1; x += 12) ctx.fillRect(x, top - 2 + Math.round(Math.sin(x * 0.05 + tick * 0.06) * 2), 12, 3);
+  ctx.fillStyle = 'rgba(255,255,255,.22)'; for (let x = Math.floor(x0 / 30) * 30; x < x1; x += 30) ctx.fillRect(x + Math.round(Math.sin(tick * 0.03 + x) * 6), top + 6 + (x / 30 & 1) * 5, 20, 3);
+}
+function bayRock(x, y, r, c) {   // black lava rock, a little coral growing on its top
+  const at = (i, j) => (L.map[r + j] || '')[c + i] === 'S';
+  ctx.fillStyle = '#4a4d58'; ctx.fillRect(x, y, T, T); const h = (c * 29 + r * 13) % 11;
+  ctx.fillStyle = '#3b3e48'; ctx.fillRect(x + 3 + h, y + 9, 11, 7); ctx.fillRect(x + 20 - h, y + 23, 9, 6); ctx.fillStyle = '#60646f'; ctx.fillRect(x + 20 - h, y + 5, 7, 4); ctx.fillRect(x + 4 + h, y + 26, 6, 3);
+  ctx.fillStyle = '#2e3038'; if (!at(-1, 0)) ctx.fillRect(x, y, 4, T); if (!at(1, 0)) ctx.fillRect(x + T - 4, y, 4, T); if (!at(0, 1) && r < GR - 1) ctx.fillRect(x, y + T - 4, T, 4);
+  if (L.map[r - 1] && L.map[r - 1][c] === '.') { ctx.fillStyle = '#8fb86a'; ctx.fillRect(x, y, T, 4); if ((c * 5 + r) % 3 === 0) { ctx.fillStyle = ['#ff8fa8', '#ffb95a', '#c79aff'][c % 3]; ctx.fillRect(x + 8, y - 9, 4, 10); ctx.fillRect(x + 16, y - 13, 4, 14); ctx.fillRect(x + 24, y - 7, 4, 8); ctx.fillRect(x + 8, y - 3, 20, 4); } }
+}
+// Swimming: leaning into the water, one arm ahead, legs kicking; upright while he rests. fig: null = Kai.
+function baySwimPose(lean, k, hold) {
+  const s = [0, 1, 0, -1][k % 4];
+  return lean < 20 ? null : { r: lean, y: Math.round(lean / 6), arm: hold ? [-62, 15] : [-60 + s * 34, 14], arm2: hold ? [-50, 13] : [-10 - s * 40, 11], leg: [92 + s * 24, 9] };
+}
+const bayLean = (o, vx, vy) => { const want = Math.abs(vx) > 0.8 ? clamp(62 + vy * 7, 34, 88) : 0; o.lean = (o.lean || 0) + (want - (o.lean || 0)) * 0.14; return Math.round(o.lean / 7) * 7; };
+let gearCv = null;
+function drawBaySwimmer(p, k) {
+  const hold = G.hold || (G.dive && G.tow), lean = bayLean(G.kaiSwim || (G.kaiSwim = {}), G.ride ? 1 : hold ? 3 : p.vx, G.ride ? -4 : hold ? 0 : p.vy), ps = baySwimPose(lean, Math.floor(tick / 7), hold);
+  if (!ps) { drawGearOn(p, k, 'back', false); drawBaked(SPR, 'jump', p.face < 0, p); drawGearOn(p, k, 'front', false); return; }
+  const f = p.face < 0 ? -1 : 1, q = { ...p, x: p.x - f * Math.round(lean / 5) }, any = Object.values(prog.gear || {}).some(Boolean);
+  const gear = layer => {   // what he wears leans with him: drawn upright on a small canvas first
+    if (!any) return;
+    if (!gearCv) { gearCv = document.createElement('canvas'); gearCv.width = gearCv.height = 180; }
+    const c = gearCv.getContext('2d'), keep = ctx, cx = q.x + q.w / 2, fy = q.y + q.h; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 180, 180); c.setTransform(1, 0, 0, 1, Math.round(90 - cx), Math.round(120 - fy)); c.imageSmoothingEnabled = false;
+    ctx = c; drawGearOn(q, 'stand', layer, false); ctx = keep;
+    ctx.save(); ctx.translate(cx, fy - ps.y); ctx.rotate(f * lean * Math.PI / 180); ctx.drawImage(gearCv, -90, -120); ctx.restore();
+  };
+  gear('back'); drawKaiPose(q, ps); gear('front');
+}
+// Every frame: Kuro keeps about 1.3 tiles behind on Kai's own path, and the animal that gives a tow comes and goes.
+let KURO_SNK = null;
+const KURO_PAL = { r: '#e63946', R: '#a91d2b', n: '#1c1a24', N: '#3d3a52', b: '#1c1a24' };
+function bayTick() {
+  const p = P, tr = G.trail || (G.trail = [{ x: p.x - 46, y: p.y, land: true }]), l = tr[tr.length - 1], land = !inWater(p);
+  if (Math.hypot(p.x - l.x, p.y - l.y) > 3) { tr.push({ x: p.x, y: p.y, land }); if (tr.length > 60) tr.shift(); }
+  let left = 48, j = tr.length - 1, at = tr[j]; left -= Math.hypot(p.x - at.x, p.y - at.y);
+  while (j > 0 && left > 0) { const a = tr[j], b = tr[--j]; left -= Math.hypot(a.x - b.x, a.y - b.y); at = b; }
+  const k = G.kuro || (G.kuro = { x: at.x, y: at.y, vx: 0, vy: 0, face: 1 }), ox = k.x, oy = k.y;
+  k.x += (at.x - k.x) * 0.3; k.y += (at.y - k.y) * 0.3; k.vx = k.x - ox; k.vy = k.y - oy; k.land = at.land; if (Math.abs(k.vx) > 0.4) k.face = k.vx > 0 ? 1 : -1;
+  if (!k.land && tick % 44 === 0) G.parts.push({ k: 'bit', x: k.x + 12 + k.face * 8, y: k.y + 4, vx: 0, vy: -1.2, up: true, life: 40, col: 'rgba(235,250,255,.85)', s: 4 });
+  const want = G.hold || G.dive ? 'honu' : G.ride ? 'dolphin' : null, w = G.tow;
+  if (want) {
+    const [tx, ty] = want === 'honu' ? [p.x + p.w / 2 + 62, p.y + p.h / 2 + 2] : [p.x + p.w / 2 + 4, p.y + p.h + 2];
+    if (!w || w.k !== want || w.out) G.tow = { k: want, x: G.hold ? G.hold.f.x : p.x - 40, y: ty + (G.hold ? 0 : 30), a: G.hold ? 1 : 0, out: 0 };
+    const o = G.tow; o.a = Math.min(1, o.a + 0.12); o.x += (tx - o.x) * 0.3; o.y += (ty - o.y) * 0.3;
+  } else if (w) { w.out++; w.x += 4.6; w.y -= w.k === 'dolphin' ? 2.4 : 1.1; w.a = Math.max(0, 1 - w.out / 60); if (w.out > 60) G.tow = null; }
+}
+function holdTick(p) {   // the turtle's swoop: down along the gems and up again; Kai holds on
+  const h = G.hold, N = 130, u = Math.min(1, ++h.t / N), e = u * u * (3 - 2 * u), [x, y] = honuPath(h.f, e), k = Math.min(1, h.t / 14);
+  p.x = h.x0 + (x - p.w / 2 - h.x0) * k; p.y = h.y0 + (y - p.h / 2 - h.y0) * k; p.vx = 0; p.vy = 0; p.face = 1; p.onGround = false;
+  for (const c of L.coins) if (!c.taken && !c.gold && Math.abs(c.x - p.x - p.w / 2) < 30 && Math.abs(c.y - p.y - p.h / 2) < 40) { c.taken = true; G.coins += c.v; G.score += 100 * c.v; gemSound(); flyGem(c.x, c.y, c.v); }
+  if (tick % 5 === 0) G.parts.push({ k: 'bit', x: p.x, y: p.y + Math.random() * p.h, vx: -1, vy: -0.6, up: true, life: 26, col: 'rgba(235,250,255,.85)', s: 4 });
+  if (u >= 1) { G.hold = null; p.vx = 3; }
+}
+function drawTow() {
+  const w = G.tow; if (!w) return;
+  if (w.k === 'honu') bayPic('honu' + (Math.floor(tick / 12) % 2), w.x, w.y, 4, 1, { a: w.a, rot: w.out ? -0.2 : 0 });
+  else bayPic('dolphin', w.x, w.y, 4, 1, { a: w.a, rot: w.out ? -0.35 : Math.sin(tick * 0.2) * 0.06 });
+}
+function drawKuroSwim() {
+  const k = G.kuro; if (!k || ((mode === 'win' || mode === 'done') && k.x > (L.castleC + 2.2) * T)) return;
+  if (!KURO_SNK) KURO_SNK = bakeSnorkel(KURO_PAL);
+  const box = { x: k.x, y: k.y + (k.land ? 0 : Math.sin(tick * 0.05) * 3), w: 24, h: 44, face: k.face }, lean = k.land ? 0 : bayLean(k, k.vx, k.vy), ps = baySwimPose(lean, Math.floor(tick / 7) + 2, false);
+  if (!ps) { drawBaked(KURO_SNK, k.land ? (Math.abs(k.vx) > 0.5 && Math.floor(tick / 6) % 2 ? 'walkA' : 'stand') : 'jump', k.face < 0, box); return; }
+  box.x -= k.face * Math.round(lean / 5);
+  drawKaiPose(box, ps, { set: KURO_SNK, ...KAI_LIMBS, near: KURO_PAL.N, back: KURO_PAL.n, inner: '#0e0d12', cloth: [KURO_PAL.n, KURO_PAL.N], skin: KAI_PAL.s, foot: KAI_PAL.f });
 }
 // No Jetpack flying over the crossings that are crossed with math: stepping stones, number bridges, swings and the ski lift.
 function noFlyHere(p) {
@@ -14666,6 +14877,7 @@ function drawPlayer() {
     for (let i = 0; i < 6; i++) { const a = u * 6.28 + i * 0.35; ctx.fillRect(Math.round(cx + Math.cos(a) * 34), Math.round(cy + Math.sin(a) * 34), 4, 4); }
     k = 'jump';
   }
+  if (L.bay && !pose && !(p.flipT > 0) && inWater(p)) { drawBaySwimmer(p, k); ctx.restore(); if (van) { ctx = keepCtx; ctx.globalAlpha = 0.2; ctx.drawImage(VAN.c, VAN.ox, VAN.oy); ctx.globalAlpha = 1; vanishDots(p); } return; }
   const diver = L.world && L.world.key === 'sea' && !L.boss && !L.room && (L.abyss || G.suit);
   if (!(pose && !(p.flipT > 0))) drawGearOn(p, k, 'back', diver);   // the Gear Pack: things on his back go behind him
   if (diver) drawBaked(DIVER || (DIVER = bakeDiver(heroPal())), k === 'jump' || k === 'walkA' ? k : 'stand', p.face < 0, p);
@@ -15297,7 +15509,7 @@ function render() {
   if (L.boss && G && L.world.key === 'island') drawCrabArena();
   drawBoss();
   if (L.boss) { drawOrbs(); }
-  if (G) { drawTeamGhost(); drawTeamTwin(); drawDolphin(); drawRunner(); drawShopPow(); drawOwlEyes(); drawClone(); drawGifts(); drawHelpers(); drawDemo(); drawStripeFx(); if (L.fe) drawFeastFront(); drawPet(); drawPlayer(); if (L.xs) drawKaiLantern(); drawRunQ(); drawTeamFx(); drawGearFx(); drawCarriedScroll(); drawProjectiles(); drawParticles(); }
+  if (G) { drawTeamGhost(); drawTeamTwin(); drawDolphin(); if (L.bay) drawTow(); drawRunner(); drawShopPow(); drawOwlEyes(); drawClone(); drawGifts(); drawHelpers(); drawDemo(); drawStripeFx(); if (L.fe) drawFeastFront(); drawPet(); drawPlayer(); if (G.raft && G.raft.rf.surf) surfTube(G.raft.rf, G.raft, true); if (L.xs) drawKaiLantern(); drawRunQ(); drawTeamFx(); drawGearFx(); drawCarriedScroll(); drawProjectiles(); drawParticles(); }
   if (G && G.raft && G.raft.rf.surf) drawSurfFront(G.raft);
   if (L.twist && G) drawTwistFront();
   if (L.flavor && G) drawFlavorFront();
@@ -15399,6 +15611,7 @@ function startStage(i) {
   LAYOUT = null;
   LEVEL_MIX = null; FOCUS = false;
   P = { x: 1.5 * T, y: GR * T - 44, w: 24, h: 44, vx: 0, vy: 0, onGround: false, face: 1, inv: 0, anim: 0, coyote: 0, jbuf: 0, throwT: 0 };
+  if (L.bay) P.y = L.water - P.h;   // Turtle Bay starts on its little beach
   const hearts = (prog.easy ? 5 : 3) + (wears('band-sensei') ? 1 : 0);   // Sensei's headband: Blessing
   G = { idx: i, skill: L.skill, hearts, maxHearts: hearts, coins: 0, score: 0, shake: 0, shakeAmp: 0, freeze: 0, slow: 0, flash: 0, flyers: [], pulse: 0, chain: 0, lastGem: -99, mistakes: 0, streak: 0, bestStreak: 0, solved: 0, fastN: 0, lightN: 0, missed: [], practice: new Map(), power: null, powerN: 0, carry: null, saved: null,
     pet: prog.equip.pet ? { x: P.x, y: P.y, mood: null, moodT: 0 } : null, glide: 0, alarm: 0, climb: false, hidden: false, bubble: null, tip: null, mbox: null, dash: 0, cross: null, wrongRun: 0, tipSoon: !!(plan && plan.mode === 'back'), byTrack: plan ? {} : null, checkpoint: 1.5 * T, time: 0, parts: [], shots: [], bumps: new Map(), winT: 0 };
@@ -15407,9 +15620,9 @@ function startStage(i) {
   placeStory(i);   // what Kuro spoiled in this world, his note, a glimpse of him, a boss friend who helps
   placePresent(L, i);   // December: a small present somewhere in the level (an object, the map stays the same)
   xmasDress(L, i);   // December: one level per world dressed for Christmas (decoration only)
-  KAI_STRIPES = stripesNow(); SPR = bakeNinja(heroPal());   // equipped headband and suit, plus the belt you've earned (and its stripes)
+  KAI_STRIPES = stripesNow(); SPR = (L.bay ? bakeSnorkel : bakeNinja)(heroPal());   // (Turtle Bay: with a mask and snorkel) equipped headband and suit, plus the belt you've earned (and its stripes)
   const bandIt = ITEM[prog.equip.band], suitIt = ITEM[prog.equip.suit];   // an animated suit (Rainbow) wins over an animated headband
-  SPR_ANIM = suitIt && suitIt.anim ? suitIt.anim.map(c => bakeNinja({ ...heroPal(), n: c[0], N: c[1] })) : bandIt && bandIt.anim ? bandIt.anim.map(c => bakeNinja({ ...heroPal(), r: c[0], R: c[1] })) : null;
+  SPR_ANIM = suitIt && suitIt.anim ? suitIt.anim.map(c => (L.bay ? bakeSnorkel : bakeNinja)({ ...heroPal(), n: c[0], N: c[1] })) : bandIt && bandIt.anim ? bandIt.anim.map(c => (L.bay ? bakeSnorkel : bakeNinja)({ ...heroPal(), r: c[0], R: c[1] })) : null;
   DIVER = null;
   if (prog.vanishNext === i) G.friendPow = { vanish: true };   // Mei was freed in the level before: Ninja vanish here too (kept on a restart)
   if (prog.dolphinLeft && prog.dolphinLeft[i] && !L.special) G.friendPow = { ...(G.friendPow || {}), dolphin: true };
