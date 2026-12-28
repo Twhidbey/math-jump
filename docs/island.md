@@ -12,26 +12,40 @@ A real 8th entry at the END of `WORLDS` (key `island`, slot 21-23) and `STAGES` 
 - **Lock:** `unlockedCount` opens the island only when the story's last boss is beaten; playing the island (with Unlock all on) never opens story levels. `newestStage()` = where Kai stands at home (with Unlock all on he stays in the story until it is finished).
 - Belts count its points like any level. Its golden gems show a ★ on the card but do not count for Golden Hunter. Its hungry animals count for Animal Friend.
 - No scrolls, story marks, notes or journal page (`placeStory` returns early; the bosses Kai won over still help). Each level wins back a fruit (`FRUIT`: pineapple, coconut, mango; the boss: the basket; `drawScroll` draws them here), won for the beach feast. Kuro waits by the hut at the end (`drawBrotherWaiting`).
+- The animals' tows, the reef fish and the time of day are drawing only; no saves changed.
 - Not in it: a training room, a lost friend, a Gear Pack chest, a shop shelf, a number-stone bridge, a swing.
 - Story pages (`storyPages`) and map label (`MAP_SPOTS`) for the island show only once Kuro is home (map: once it is open).
 
 ## Look
 
-One background `bgIsland` (sea, a green mountain far off, palms). Small touches: outrigger canoe (Palm Beach), turtles in the bay (Turtle Bay), low sun (Sunset Surf), dusk (boss). `palmTree`, `beachHut`, `islandTable`; gates are bamboo poles tied with rope; pillars are black shore stones; walkers are little crabs (`walkerFor` `crab`; `spd` on the stage = their speed). Song `SONGS.island`. Pictures `SCENES.island` / `SCENES.crab` (`islandScene`, `scBrother`, `feastMat`).
+One background `bgIsland` (sea, a green mountain far off, palms) at a different **time of day per level** (owner, Dec 28 2026; `skies` + the colour rows in `bgIsland`): Palm Beach early morning (sun just up, mist), Turtle Bay bright midday (under water, `bgBay`), Sunset Surf sunset, the boss dusk. An outrigger canoe on levels 1 and 3. `glowAt` fades to clear (not through black) on the island. `palmTree`, `beachHut`, `islandTable`; gates are bamboo poles tied with rope; pillars are black shore stones; walkers are little crabs (`walkerFor` `crab`; `spd` on the stage = their speed). Song `SONGS.island`. Pictures `SCENES.island` / `SCENES.crab` (`islandScene`, `scBrother`, `feastMat`).
 
 **The water is shallow everywhere:** pit kind `lagoon`; a fall is a splash and Kai is back on the sand (`islandCatch`), never a heart (it looks like the surf water, so it behaves like it).
 
 ## Surfing
 
-`surfChunk` in `buildLevel`: two rides a level (gates 2 and `n - 2`), `SURF_LEN` 54 tiles, three questions each (`SURF_ASK`). It runs on the raft's rails: an `L.rafts` entry with `surf: true`, state in `G.raft`, `raftTarget` / `raftPick` (buttons, keys, tapping the tiles), so everything that waits for the raft waits for this. `surfTick` phases: `board` (Kai hops on by himself), `ride`, `ask`, `slip`, `off`.
+`surfChunk` in `buildLevel` (Palm Beach and Sunset Surf; Turtle Bay has none): two rides a level (gates 2 and `n - 2`), `SURF_LEN` 54 tiles, three questions each (`SURF_ASK`). It runs on the raft's rails: an `L.rafts` entry with `surf: true`, state in `G.raft`, `raftTarget` / `raftPick` (buttons, keys, tapping the tiles), so everything that waits for the raft waits for this. `surfTick` phases: `board` (Kai hops on by himself), `ride`, `ask`, `slip`, `off`.
 - The wave (`surfY`: a hump under the board, height `g.amp`) carries him while he thinks, slower and slower; after about 10 s he holds his place on the rolling wave. No timer.
+- **Each level has its own surf** (`SURF_FEEL`, `rf.feel` = the level's k): Palm Beach small gentle waves (24 px, 58 after a right answer, slower), Sunset Surf the big one (72 px, 156 after a right answer, faster), and there a right answer curls the crest right over both brothers (`surfTube`: back wall behind them in `drawSurf`, the lip after `drawPlayer`). Same questions and answers.
 - Right (`surfRight`): the wave swells, he shoots ahead near its top along four gems. All three right: a flip onto the sand, 2 more gems.
 - Miss (`surfSlip`): the right answer shows (tile turns green, `missPicture`), he slips into chest-deep water, climbs back on, goes on to the next question. Never a heart.
 - Kuro surfs one board behind (`drawSurf`). After a ride is done, going back over it is free (no questions).
 
 ## Levels
 
-About 20-22 problems: 6 gates (Palm Beach) or 7, 4 stepping stones, an animal, 6 on the surfboard, 2-3 math ? boxes (older kids: one gate is a pattern wall). Palm Beach: palms to brush past (a coconut drops, a gem), seal + fish. Turtle Bay: twist `turtles` (wide pools, a big turtle to ride, `bayTurtle`), sea turtle + leaf. Sunset Surf: `blowholes` (spouts that lift Kai), a nene (the island's wild goose) + berries.
+About 20-22 problems: 6 gates (Palm Beach) or 7, 4 stepping stones, an animal, 6 on the surfboard, 2-3 math ? boxes (older kids: one gate is a pattern wall). Palm Beach: palms to brush past (a coconut drops, a gem), seal + fish. Turtle Bay: see below. Sunset Surf: `blowholes` (spouts that lift Kai), a nene (the island's wild goose) + berries.
+
+## Turtle Bay: all under water (owner, Dec 28 2026: "a complete underwater level ... lots of hawaiian fish, turtles, dolphons")
+
+- **Built by the Coral Sea's `seaBuild`** with `L.bay = true` (so swimming, depth gates, clams, the counting bubbles, the current tunnel, ? boxes and the ▼ button come from there, see `docs/sea.md`). Everything different is behind `L.bay`; the Coral Sea is unchanged. The look and extras are together at "Turtle Bay" just before `noFlyHere`.
+- **No surf ride and nothing that hurts:** no enemies at all (so no reef fish has to be feared), no rafts, vents or leap island, no dark.
+- **The surface** is `bayTop()`: at the beach's height while a beach is in sight, then it rises to the top of the screen as Kai swims out and comes down again at the end. `L.water` is only the depth he drifts to (like the deep sea); ▲ takes him higher, ▼ lower. Start and end: a beach (`L.bayX0`, `L.bayX1`), with the fruit table and the hut.
+- About 20-22 problems: 7 gates, 4 counting bubbles (3 in Easy), 2 currents, 3 clams, 1 animal (sea turtle + leaf), 4-5 math ? boxes (every gate a door: no pattern wall here).
+- **Right answers move him:** a sea turtle pulls Kai through the open door (`G.dive`), a dolphin carries him through the current (`G.ride`), a clam opens. `bayTick` (from `petTick`) runs the animal (`G.tow`, `drawTow`). A miss works as in the sea.
+- **Twist `turtles`:** three times a sea turtle waits; touching it, Kai holds on for a swoop past gems (`G.hold`, `holdTick`, `honuPath`). No math.
+- **Life** (`BAY_PIX`, `bayPic`): yellow tang, butterflyfish, Moorish idol, reef triggerfish (humuhumunukunukuapua'a), parrotfish in schools (`L.life`) that open up around Kai; far off a manta ray, a pod of spinner dolphins (they leap while the surface is in sight), a turtle, little fish. Kept off the doors, foods, bubbles, clams and the tunnel. No clownfish: they don't live in Hawaii.
+- Gates are black lava rock (`gateKey` 'bay'), rock is `bayRock`, arches `L.arcs` (only the top is solid; the golden gem's cave is open at both ends, so nobody gets stuck).
+- **Kai and Kuro wear a mask and snorkel** (`bakeSnorkel`) and lean into the water when they swim (`baySwimPose`, gear leans too: `drawBaySwimmer`). Kuro keeps 48 px behind on Kai's own path (`G.trail`, `G.kuro`, `drawKuroSwim`), walks on the beaches.
 
 ## The Big Grumpy Crab
 
@@ -41,4 +55,4 @@ About 20-22 problems: 6 gates (Palm Beach) or 7, 4 stepping stones, an animal, 6
 
 A save with `best` for 0-27 opens it. A bot can step `update()` by hand: right, jump at walls and gaps, answer with `answerTarget()` / `tapAnswer`.
 
-**Kuro follows the whole level (owner, Dec 28 2026):** on the island `drawGifts` draws the cloak's follower (`followAt(34)`) for every player, cloak or not (the Brother's boost still needs the cloak); not during a surf ride (`G.raft`: he has his own board) or the boss fight (`L.bro`). He no longer waits by the hut (`drawBrotherWaiting` is unused).
+**Kuro follows the whole level (owner, Dec 28 2026):** on the island `drawGifts` draws the cloak's follower (`followAt(34)`) for every player, cloak or not (the Brother's boost still needs the cloak); not during a surf ride (`G.raft`: he has his own board) or the boss fight (`L.bro`). When Kai stops he stands just beside him, not inside him (`G.broSide`). In Turtle Bay he swims (`drawKuroSwim`). He no longer waits by the hut (`drawBrotherWaiting` is unused).
