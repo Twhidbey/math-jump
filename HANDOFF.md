@@ -2,6 +2,10 @@
 
 Everything is in `index.html`. `CLAUDE.md` is the short index of the code notes and records the owner's decisions; the detail per area is in `docs/` (open only the file for the area you are changing); older history is in `docs/HISTORY.md`; `STORY.md` is the story text; `README.md` is for people; `MATH_GOALS.md` holds the math-learning ideas. Work on **`main`** of this repo (`Twhidbey/math-jump`) and push there: pushing IS publishing (GitHub Pages). After every change: update the build stamp (search `class="build"`), commit, push, and tell the owner it's live (bump `?v=` on the link if the phone shows the old one). This repo is public: keep personal details out of the notes.
 
+## Newest (Dec 28 2026): Aloha Island (bonus world 8) is built but NOT live
+
+Owner asked for a Hawaii world; chose bonus world after the end, surfing, 3 levels + boss, the kid's own math. Built on branch `hawaii` (last commit `c4a2931`; notes in `docs/island.md` on that branch). **Not merged into `main`**: the owner wants to try it before the kids see it. `try-island.html` on `main` is a try-out copy of the branch's `index.html` (its own save keys `mnisland-*`, everything open, no family link); delete it when the island is published. To publish: merge `origin/hawaii` into `main`, set the build stamp, remove `try-island.html`.
+
 ## Newest (Dec 18 2026): Extra practice turns itself off after 3 days of play
 
 Owner asked; chose "days he played" (days off don't count) and "don't end early when the set is finished". Game: `focusOn`, `focusDays`, `focusMark`, `FOCUS_DAYS`; parent page: `focusN`, `focusEnd`, "Day 2 of 3". Detail in `docs/parent.md`. Checked in the game with a pretend calendar (three played days on, off the day after, a new pick starts again); the parent page's part (chip going back to Off against the real database) is not tested.
