@@ -702,7 +702,7 @@
   </div>
   <div id="special"></div>
   <div class="worlds" id="worlds"></div>
-  <div class="build">Updated Dec 18, 2026 · Extra practice turns itself off after 3 days of play</div>
+  <div class="build">Updated Dec 28, 2026 · Less guessing at gates; Never get hurt on the parent page</div>
 </div>
 
 <div id="settings" class="overlay hidden">
@@ -1275,7 +1275,34 @@ function factStatus(key) {
   const f = prog.facts[key];
   if (!f) return 'new';
   if (f.weak) return 'weak';
-  return f.days.length >= 2 ? 'gold' : f.days.length ? 'silver' : 'new';
+  return f.days.length >= 2 && !lucky(f) ? 'gold' : f.days.length ? 'silver' : 'new';
+}
+// Gold by luck (Dec 2026, from the kids' data: 8 × 8 had turned gold after 83 misses and 10 right, by guessing at the gate):
+// a fact missed more often than it was got right needs 3 right-and-fast answers in a row (`f.run`) before it is gold.
+function lucky(f) { return (f.miss || 0) > (f.ok || 0) && (f.run || 0) < 3; }
+function isGold(f) { return !!f && !f.weak && !!f.days && f.days.length >= 2 && !lucky(f); }
+// Facts beyond the kid's grade (Dec 2026: a kindergartner practised 18 ÷ 2 from a badge tile for a prize, 1 right and 39
+// wrong, and then got it in every Daily Dojo) still count for that badge, but stay out of the kid's reviews, the Daily
+// Dojo, "needs practice" and the parent page's tricky lists. In reach = the skills of the kid's grade and the next one,
+// the skill they play with, and the parent page's Extra practice set. No grade set: everything is in reach.
+let reachCache = null;
+function inReach(f) {
+  if (!f || !f.q || typeof curPlayer !== 'function') return true;
+  const pl = curPlayer(), gi = GRADES.findIndex(g => g.id === (pl && pl.grade));
+  if (gi < 0) return true;
+  const fo = typeof focusOn === 'function' ? focusOn() : '', key = `${gi}|${prog.skill}|${fo}`;
+  if (!reachCache || reachCache.key !== key) {
+    const ids = new Set([prog.skill]);
+    for (let g = 0; g <= Math.min(gi + 1, GRADES.length - 1); g++) gradeTracks(g).forEach(t => t.ids.forEach(id => ids.add(id)));
+    if (fo) (FOCUS_SETS[fo] ? FOCUS_SETS[fo].split(' ') : (GRADE_TRACKS[GRADES[gi].id] || []).concat(GRADE_TRACKS[(GRADES[gi + 1] || {}).id] || []).filter(([n]) => n === fo).flatMap(([, s]) => s.split(' '))).forEach(id => ids.add(id));
+    const keys = new Set(), open = new Set();   // open: kinds that have a skill with no fact list (two-digit, Think): any fact of that kind is in reach
+    ids.forEach(id => { const k = SKILL[id]; if (!k) return; const l = factList(k); if (l) l.forEach(q => keys.add(factKey(q))); else open.add(k.cat); });
+    reachCache = { key, ids, keys, open };
+  }
+  if (f.q.sk) return reachCache.ids.has(f.q.sk);
+  if (reachCache.keys.has(factKey(f.q))) return true;
+  const cat = { '+': 'add', '−': 'sub', '×': 'mul', '÷': 'div', think: 'think', frac: 'frac', of: 'frac' }[f.q.op];
+  return !cat || reachCache.open.has(cat);
 }
 // "Fast" means answered from memory, not counted out. Times and divide facts should come in about 3 s
 // (6 s when Kai has to walk or bonk); adding and taking away get 5 s (10 s).
@@ -1297,8 +1324,8 @@ function noteFact(q, right, fast, skill) {
   const { retry, review, ...keep } = q;
   const f = prog.facts[key] || (prog.facts[key] = { q: keep, days: [], ok: 0, miss: 0, last: d });
   f.last = d;
-  if (right && fast) { f.ok++; f.weak = false; f.slow = 0; f.practice = false; if (!f.days.includes(d)) f.days = [...f.days, d].slice(-3); }
-  else if (!right) { f.miss++; f.weak = true; f.days = []; f.slow = 0; }
+  if (right && fast) { f.ok++; f.run = (f.run || 0) + 1; f.weak = false; f.slow = 0; f.practice = false; if (!f.days.includes(d)) f.days = [...f.days, d].slice(-3); }
+  else if (!right) { f.miss++; f.run = 0; f.weak = true; f.days = []; f.slow = 0; }
   else if (fast === false && (f.slow = (f.slow || 0) + 1) >= 2) f.practice = true;   // right but slow twice in a row: probably counted out, so it comes back to practise (fast = null: time unknown)
   if (skill && !review && !factList(skill)) {
     const w = prog.win[skill.id] || (prog.win[skill.id] = []);
@@ -1325,7 +1352,7 @@ function skillProgressRaw(k) {
 // Facts to bring back: missed ones first, then ones learned on an earlier day that are due again.
 function reviewPool(exclude) {
   const d = today();
-  return Object.entries(prog.facts).filter(([k, f]) => k !== exclude && (f.weak || f.practice || (f.days.length === 1 && f.days[0] < d) || (f.days.length >= 2 && d - f.last >= 4))).map(([, f]) => f);
+  return Object.entries(prog.facts).filter(([k, f]) => k !== exclude && inReach(f) && (f.weak || f.practice || (f.days.length === 1 && f.days[0] < d) || (lucky(f) && f.days.length && f.last < d) || (f.days.length >= 2 && d - f.last >= 4))).map(([, f]) => f);
 }
 // In auto mode about 1 question in 5 is a review: a fact to practice, or one due again.
 // Each level, boss or race gets its own generator that never asks the same fact twice
@@ -4235,11 +4262,26 @@ function remember(q) {
 }
 // Three answer blocks, or five close ones (in order) once the skill is mostly learned.
 function gateChoices(q, n) { return n === 5 ? rowChoices(q, 5) : choices(q, n); }
-function setStationQ(st, q) {
+function setStationQ(st, q, avoid = -1) {   // avoid: the block the right answer was on (a missed question comes back with it elsewhere)
   st.q = q; st.shownAt = G.time;
   if (st.sea) { seaDoors(st, L.map); return; }   // the doors move to their new depths
-  gateChoices(q, st.answers.length).forEach((v, j) => { const a = st.answers[j]; a.val = v; a.state = 'idle'; L.map[a.r][a.c] = 'A'; });
+  let vals = gateChoices(q, st.answers.length);
+  for (let i = 0; i < 12 && avoid >= 0 && vals.indexOf(q.ans) === avoid; i++) vals = gateChoices(q, st.answers.length);
+  vals.forEach((v, j) => { const a = st.answers[j]; a.val = v; a.state = 'idle'; L.map[a.r][a.c] = 'A'; });
 }
+// Button-mashing (Dec 2026: the kids' data showed guessing at gates, e.g. 6 × 9 missed 86 times). An answer within
+// MASH_T frames of the question showing is ignored (the block just wobbles): too fast to have read it. After a miss the
+// blocks rest for AGAIN_T frames while the picture of the right answer shows, then the same question comes back once or
+// twice with the answer on another block (`st.again`); answering it opens the gate but gives no silver (it was just shown).
+// The fact still comes back later in the level as before. `mashNote` keeps a count per day for the parent page.
+const MASH_T = 30, AGAIN_T = 120, QUICK_MISS = 90;
+const tooQuick = (q, at) => !!q && at != null && G.time - at < MASH_T;
+function mashNote(kind) {   // 'ok' an answer, 'quick' a wrong one within 1.5 s, 'skip' a tap ignored as too fast
+  const d = dayStr(new Date()), m = prog.mash || (prog.mash = {}), e = m[d] || (m[d] = { n: 0, q: 0, x: 0 });
+  if (kind === 'skip') e.x++; else { e.n++; if (kind === 'quick') e.q++; }
+  const old = dayStr(new Date(Date.now() - 14 * 864e5)); for (const k of Object.keys(m)) if (k < old) delete m[k];
+}
+function gateSeen(st) { return st.seenQ === st.q ? st.seenAt : null; }
 // First-try answers build a streak that multiplies the points.
 function streakUp(x, y) {
   G.vanCool = 0; G.dolCool = 0; G.runCool = 0; G.gearCool = 0; G.jetFuel = JET_FUEL;
@@ -4305,6 +4347,7 @@ const ANS_COLS = {
 const ansCol = i => (ANS_COLS[L.world.key] || ANS_COLS.japan)[i % 5];
 function gateAnswer(st, i) {
   const a = st.answers[i]; if (!a || st.solved || st.swap || st.star || st.sdLock || a.state !== 'idle') return;
+  if (tooQuick(st.q, gateSeen(st))) { a.shake = 12; sfx.bump(); mashNote('skip'); return; }   // too fast to have read it
   st.shotT = G.time; st.quick = !st.blocked;
   st.star = { x: P.x + P.w / 2, y: P.y + 10, a };
   P.throwT = 14; sfx.throw();
@@ -4312,22 +4355,28 @@ function gateAnswer(st, i) {
 function answer(c, r) {   // a head bump on an answer block
   const f = findAnswer(c, r);
   if (!f || f.st !== currentStation() || f.st.solved || f.st.swap || f.st.star || f.st.sdLock || f.a.state !== 'idle') { sfx.bump(); return; }   // any part of Kai's head counts, even an edge
+  if (tooQuick(f.st.q, gateSeen(f.st))) { f.a.shake = 12; sfx.bump(); mashNote('skip'); return; }
   f.st.shotT = G.time; f.st.quick = !f.st.blocked;
   resolveAnswer(f.st, f.a);
 }
 function resolveAnswer(st, a) {
   const cx = a.c * T + (a.cells ? T : T / 2), cy = a.r * T;
+  const took = (st.shotT ?? G.time) - (gateSeen(st) ?? st.shownAt ?? G.time), again = st.q.again || 0;
   if (a.val !== st.q.ans) {
-    // A miss swaps in a new question, so trying every block doesn't work.
-    noteFact(st.q, false, false, L.skill);
-    a.state = 'wrong'; a.shake = 20; G.mistakes++; G.streak = 0;
-    remember(st.q); st.swap = 50; missed(st.q);
+    // A miss: the blocks rest while the right answer shows, then the same question comes back with the answer on
+    // another block (twice at most, then a new question), so trying every block doesn't work.
+    mashNote(took < QUICK_MISS ? 'quick' : 'ok');
+    if (!again) { noteFact(st.q, false, false, L.skill); remember(st.q); }   // (the repeat was just shown: the fact is already marked)
+    a.state = 'wrong'; a.shake = 20; G.mistakes++; G.streak = 0; st.blocked = true;
+    st.again = again < 2 ? { ...st.q, again: again + 1, retry: false } : null; st.avoid = st.answers.findIndex(o => o.val === st.q.ans);
+    st.swap = AGAIN_T; missed(st.q);
     burst(cx, cy + T / 2, '#9a9a9a', 10, 3); sfx.wrong();
     floatText(cx, cy - 20, `Oops! ${qSolved(st.q)}`, '#ff6b6b', 30);   // always show the right answer: it comes back later
     return;
   }
-  const fast = (st.shotT ?? G.time) - (st.shownAt ?? G.time) <= fastFrames(L.skill, st.q);
-  noteFact(st.q, true, fast, L.skill); G.solved++; if (fast) G.fastN++;
+  mashNote('ok');
+  const fast = !again && (st.shotT ?? G.time) - (st.shownAt ?? G.time) <= fastFrames(L.skill, st.q);
+  noteFact(st.q, true, again ? null : fast, L.skill); G.solved++; if (fast) G.fastN++;   // (a repeat after a miss: right, but no silver)
   // the right block shatters into gems (a sea door opens)
   const seaHold = st.sea && st.need - st.got <= 1 && tmGateHold(st);   // team run in the sea: the door itself stays shut until the partner has answered too
   if (seaHold) st.tmDoor = a; else for (const [c, r] of a.cells || [[a.c, a.r]]) L.map[r][c] = '.';
@@ -4411,7 +4460,14 @@ function syncAnsBar() {
   show('ansbar');
 }
 function tapAnswer(i) {
-  const m = mode === 'play' && miniTarget(); if (m) { if (i >= 0 && i < m.vals.length) miniAnswer(m, i); syncAnsBar(); return; }
+  const m = mode === 'play' && miniTarget();
+  if (m) {
+    if (i < 0 || i >= m.vals.length || (m.off && m.off[i])) return;
+    const plain = m.kind !== 'wall' && m.kind !== 'train', at = G.miniQ === m.q ? G.miniAt : null;
+    if (plain && tooQuick(m.q, at)) { sfx.bump(); mashNote('skip'); return; }   // too fast to have read it
+    if (plain) mashNote(m.vals[i] !== m.q.ans && at != null && G.time - at < QUICK_MISS ? 'quick' : 'ok');
+    miniAnswer(m, i); syncAnsBar(); return;
+  }
   const t = answerTarget(), st = t && currentStation(); if (!st || i < 0 || i >= t.vals.length) return;
   if (st === L.arena) { const o = st.orbs[i]; if (o && o.state === 'idle') hitOrb(o); }
   else gateAnswer(st, i);
@@ -6023,7 +6079,7 @@ const wears = id => !!prog && (prog.equip.suit === id || prog.equip.band === id 
 // (a small gem magnet), 3 Night sight (more light in dark levels), 4 Swoop (bops an enemy ahead now and then), 5 Owl
 // wings (hold jump to glide). Each level keeps the ones before.
 const OWL_AT = [0, 40, 100, 200, 350, 500, 700], OWL_POW = ['Owl eyes', 'Gem catcher', 'Night sight', 'Swoop', 'Owl wings', 'Shadow clone', 'Time freeze'];   // (levels 6 and 7 added Nov 22: the owner picked the clone and time freeze)
-const goldFacts = () => Object.values((prog && prog.facts) || {}).filter(f => f.days && f.days.length >= 2 && !f.weak).length;
+const goldFacts = () => Object.values((prog && prog.facts) || {}).filter(isGold).length;
 function owlLevel() { const g = goldFacts(); let lv = 1; for (let i = 1; i < OWL_AT.length; i++) if (g >= OWL_AT[i]) lv = i + 1; return lv; }
 const owl = n => wears('pet-owl') && owlLevel() >= n;
 function owlPowerText() {
@@ -8580,6 +8636,7 @@ function tickGateFx(st) {   // the opening effect of a gate (also used by patter
 }
 function updateGates() {
   updateWalls();
+  const cur = currentStation();
   for (const st of L.stations) {
     if (st.gfx && st.gfx.t < 120) tickGateFx(st);
     if (st.shakeT > 0) st.shakeT--;
@@ -8591,8 +8648,11 @@ function updateGates() {
       else { z.x += dx / d * 16; z.y += dy / d * 16; }
     }
     for (const a of st.answers) if (a.shake > 0) a.shake--;
-    if (st.swap && --st.swap === 0) setStationQ(st, freshQ(st.q.text));
+    if (st.swap && --st.swap === 0) { const q = st.again; st.again = null; setStationQ(st, q || freshQ(st.q.text), q ? st.avoid : -1); }
+    if (st === cur && !st.swap && !st.star && st.seenQ !== st.q && gateNear(st)) { st.seenQ = st.q; st.seenAt = G.time; }   // when its question is up (too-fast taps)
   }
+  const m = mode === 'play' ? miniTarget() : null;   // the same for the animal, ? boxes, stones and the rest
+  if (m && G.miniQ !== m.q) { G.miniQ = m.q; G.miniAt = G.time; }
 }
 
 // ---------------------------------------------------------------- boss entrances (owner approved: a short cinematic + name slam)
@@ -16410,7 +16470,7 @@ let fbSum = true;   // the Fact Book opens on the summary page; tapping a skill 
 function openFacts() { fbAt = Math.max(0, PATH.indexOf(prog.skill)); fbSum = true; hide('menu'); renderFacts(); show('facts'); }
 function factSkill(id) { const i = PATH.indexOf(id); if (i < 0) return; fbAt = i; fbSum = false; audio(); renderFacts(); }
 // Facts the player misses most (missed, or right but slow twice), for the summary's "Needs practice" box.
-const weakFacts = (n = 8) => Object.values(prog.facts).filter(f => f.weak || f.practice).sort((a, b) => (b.weak - a.weak) || (b.miss - a.miss) || (b.last - a.last)).slice(0, n);
+const weakFacts = (n = 8) => Object.values(prog.facts).filter(f => (f.weak || f.practice) && inReach(f)).sort((a, b) => (b.weak - a.weak) || (b.miss - a.miss) || (b.last - a.last)).slice(0, n);
 // The summary (owner asked: an easy-to-read overview first, tap to dive in): what he's working on now, one row per kind
 // of math in his grade track (a gold / silver / practice / new bar over all its facts, skill chips), kinds still to come,
 // and the facts that need practice with a Practice button.
@@ -16516,10 +16576,10 @@ function dojoQuestions() {
   // facts first, then new ones from the skill the kid is on in that set.
   const fplan = focusOn() && prog.auto ? trackPlan() : null, fx = fplan ? focusState(fplan, focusOn()) : null;
   const fsk = fx ? SKILL[fx.t.ids[Math.min(fx.f, fx.t.ids.length - 1)]] : null, fop = fsk && { add: '+', sub: '−', mul: '×', div: '÷' }[fsk.cat];
-  const all = Object.values(prog.facts).filter(f => !fop || (f.q && f.q.op === fop));
+  const all = Object.values(prog.facts).filter(f => inReach(f) && (!fop || (f.q && f.q.op === fop)));
   shuffle(all.filter(f => f.weak || f.practice)).slice(0, 4).forEach(f => add(f.q));
   shuffle(all.filter(f => !f.weak && !f.practice && f.days.length === 1 && f.days[0] < d)).slice(0, 4).forEach(f => add(f.q));
-  shuffle(all.filter(f => !f.weak && f.days.length >= 2 && d - f.last >= 4)).slice(0, 2).forEach(f => add(f.q));
+  shuffle(all.filter(f => isGold(f) && d - f.last >= 4)).slice(0, 2).forEach(f => add(f.q));
   for (let i = 0; out.length < DOJO_N && i < 60; i++) add((fsk || curSkill()).gen());
   return shuffle(out);
 }
@@ -17817,11 +17877,11 @@ function famMath() {   // what the parent page shows: grade, belt, each kind of 
   const pl = curPlayer(), plan = trackPlan(), facts = Object.values(prog.facts || {});
   const said = f => qSolved(f.q);
   const tracks = plan ? plan.sts.map(x => ({ n: x.t.name, p: Math.round(x.frac * 100), now: x.done ? '' : SKILL[x.t.ids[x.f]].name, wait: !!x.waiting, lock: !!x.locked })) : [];
-  const weak = facts.filter(f => f.weak).sort((a, b) => b.miss - a.miss || b.last - a.last).slice(0, 8).map(said);
-  const slow = facts.filter(f => !f.weak && f.practice).sort((a, b) => b.last - a.last).slice(0, 8).map(said);
+  const weak = facts.filter(f => f.weak && inReach(f)).sort((a, b) => b.miss - a.miss || b.last - a.last).slice(0, 8).map(said);
+  const slow = facts.filter(f => !f.weak && f.practice && inReach(f)).sort((a, b) => b.last - a.last).slice(0, 8).map(said);
   const sk = SKILL[prog.skill], kp = sk ? skillProgress(sk) : null;
   return { grade: plan ? GRADES[plan.gi].name : GRADE[pl.grade] ? GRADE[pl.grade].name : '', skill: sk ? sk.name : '', skillP: kp ? Math.round(kp.learned / Math.max(1, kp.n) * 100) : 0,
-    belt: currentBelt().name, focus: typeof focusReport === 'function' ? focusReport() : null, tracks, weak, slow, gold: facts.filter(f => f.days && f.days.length >= 2 && !f.weak).length, levels: Object.keys(prog.best || {}).length, auto: !!prog.auto, gid: GRADE[pl.grade] ? pl.grade : '' };
+    belt: currentBelt().name, focus: typeof focusReport === 'function' ? focusReport() : null, tracks, weak, slow, gold: facts.filter(isGold).length, levels: Object.keys(prog.best || {}).length, auto: !!prog.auto, gid: GRADE[pl.grade] ? pl.grade : '' };
 }
 function famSuggest(m) {   // a few plain sentences for the parent
   const out = [];
@@ -17880,7 +17940,7 @@ function famPush(keep) {   // send this player's report
   const days = {}; for (let i = 0; i < 7; i++) { const d = new Date(); d.setDate(d.getDate() - i); const k = dayStr(d); days[k] = famSecs(k); }
   const pl = curPlayer(), m = famMath(), where = mode === 'play' && G && STAGES[G.idx] ? (STAGES[G.idx].boss ? `${WORLDS[STAGES[G.idx].w].boss.name}` : STAGES[G.idx].name) : mode === 'race' ? 'a race' : '';
   if (!playerIconURL[pl.icon]) playerIcon(pl.icon);
-  const body = { pic: playerIconURL[pl.icon] || '', grade: pl.grade || '', seen: { '.sv': 'timestamp' }, where, days, math: m, sugg: famSuggest(m), v: 1, more: prog.moreUsed || 0 };
+  const body = { pic: playerIconURL[pl.icon] || '', grade: pl.grade || '', seen: { '.sv': 'timestamp' }, where, days, math: m, sugg: famSuggest(m), v: 1, more: prog.moreUsed || 0, safe: !!prog.safe, mash: famMash() };
   fetch(famUrl(`/kids/${famKid()}`), { method: 'PATCH', body: JSON.stringify(body), keepalive: !!keep }).catch(() => {});
   fetch(famUrl(`/time/${famKid()}/${famDev}`), { method: 'PUT', body: JSON.stringify(prog.time || {}), keepalive: !!keep }).catch(() => {});   // this device's own play time
 }
@@ -17909,10 +17969,21 @@ function famMathSet(lm) {
   else if (prog.gtrack && prog.gtrack.down) prog.gtrack.down = {};
   prog.auto = true; prog.pickOnce = false; prog.downN = 0;
 }
+// Never get hurt from the parent page (owner, Dec 28 2026): `safe: { on, n }` in limits/<kid>, applied once per pick.
+function famSafeSet(lm) {
+  const s = lm && lm.safe; if (!s || !s.n || s.n === prog.safeN) return;
+  prog.safeN = s.n; setSafe(!!s.on);
+}
+// The guessing check for the parent page (Dec 2026): the last 7 days of `prog.mash`.
+function famMash() {
+  const m = prog.mash || {}, out = { n: 0, q: 0, x: 0 };
+  for (let i = 0; i < 7; i++) { const d = new Date(); d.setDate(d.getDate() - i); const e = m[dayStr(d)]; if (e) { out.n += e.n || 0; out.q += e.q || 0; out.x += e.x || 0; } }
+  return out;
+}
 async function famPull() {   // the time limit for this player (and the parent PIN's hash)
   if (!famCode) return;
   fetch(famUrl('/pin')).then(r => r.json()).then(h => { try { if (typeof h === 'string') localStorage.setItem(FAM_PIN_KEY, h); } catch (e) { /* no storage */ } }).catch(() => {});
-  try { const lm = await fetch(famUrl(`/limits/${famKid()}`)).then(r => r.json()); prog.limit = lm && typeof lm.mins === 'number' ? lm : null; famMathSet(prog.limit); save(); } catch (e) { /* offline: keep the last one */ }
+  try { const lm = await fetch(famUrl(`/limits/${famKid()}`)).then(r => r.json()); prog.limit = lm && typeof lm.mins === 'number' ? lm : null; famMathSet(prog.limit); famSafeSet(lm); save(); } catch (e) { /* offline: keep the last one */ }
   try {   // the other devices' play time today (and this fortnight), so the limit counts all of them
     const kid = famKid(), all = (await fetch(famUrl(`/time/${kid}`)).then(r => r.json())) || {}, days = {};
     for (const [dev, t] of Object.entries(all)) if (dev !== famDev && t && typeof t === 'object') for (const [d, v] of Object.entries(t)) if (typeof v === 'number') days[d] = (days[d] || 0) + v;

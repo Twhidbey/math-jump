@@ -78,3 +78,9 @@ Only when the level's generator is the extra-practice one (`mixGen` sets `fn.fx 
 - **C. The Daily Dojo** (`dojoQuestions`) takes that kind: its missed / slow / due facts first, then new ones from the skill the kid is on in the set.
 - Checked: a question appears after 5 s, the top box and buttons show it, right and wrong answers do the above, it gives way at a gate; the dojo list is all the practised table; box counts with it off and on. Not checked: how many running questions a real kid gets in a whole level (estimate 6 to 10), or on a phone.
 
+
+## Never get hurt and the Guessing line (owner, Dec 28 2026)
+
+- **Play settings > Never get hurt** switch per kid: writes `safe: { on, n }` into `limits/<kidId>`; the game's `famSafeSet` (from `famPull`, with the raw limits so it works with the time limit off) applies each pick once (`prog.safeN`) via `setSafe`. The report sends `safe`; the page shows the pick as waiting ("picks it up within a minute") for up to 10 minutes until the report agrees.
+- **Guessing** (under Math): from the report's `mash` = 7-day `{n answers, q quick wrong taps, x taps ignored as too fast}` (see the end of `docs/math.md`); red when quick misses are 10% or more.
+- **Weekly reports** are delivered into the owner's Claude Code chat by a scheduled task (it reads the family data; nothing about it is in this repo).
