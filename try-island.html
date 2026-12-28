@@ -704,7 +704,7 @@
   </div>
   <div id="special"></div>
   <div class="worlds" id="worlds"></div>
-  <div class="build">TRY-OUT COPY · Aloha Island · its own save, everything open</div>
+  <div class="build">TRY-OUT COPY · Aloha Island · Kuro follows the whole level</div>
 </div>
 
 <div id="settings" class="overlay hidden">
@@ -6283,7 +6283,7 @@ function forgive(e) {   // Fallen stinger: the first 3 enemies that bump Kai in 
 }
 function drawGifts() {
   if (!P || !G.hist) return;
-  if (wears('gift-cloak')) {   // Kuro runs with his little brother
+  if (wears('gift-cloak') || (L.world.key === 'island' && !L.boss && !G.raft)) {   // Kuro runs with his little brother (on the island: always, owner Dec 28 2026; on a wave he has his own board, in the boss fight his own place)
     const f = followAt(34), kb = G.kboost;
     if (!KURO_SPR) KURO_SPR = bakeNinja({ r: '#e63946', R: '#a91d2b', n: '#1c1a24', N: '#3d3a52', b: '#1c1a24' });
     if (kb) {   // the boost: Kuro is under Kai for a moment (he pushes up, then drops away), then back to running behind
@@ -13252,7 +13252,6 @@ function drawGoal() {
   }
   const cx = L.castleC * T;
   if (cx < cam + VW + 60 && cx + 5 * T > cam - 60) (L.abyss ? divingBell : HOMES[L.world.key])(cx, b);
-  if (L.world.key === 'island') drawBrotherWaiting(cx, b);   // Kuro waits by the hut
   if (L.suit && !L.suit.got) {   // Kelp Forest: the diving suit on a little stand on the beach
     const sx = L.suit.c * T + T / 2;
     glowAt(sx, b - 22, 40, `rgba(255,230,140,${0.3 + 0.15 * Math.sin(tick * 0.1)})`);
