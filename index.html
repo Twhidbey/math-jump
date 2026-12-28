@@ -2541,8 +2541,9 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
       if (i === 2 || i === def.n - 3 || (bay && i === def.n - 1)) clamChunk();
       if (bay && (i === calm || i === def.n - 2)) seaChunk('boxes');   // (as many problems as the island's other levels)
       if (bay && i === def.n - 3) {   // Turtle Bay: a race with a dolphin, three rings of gems (ISLE.race)
-        const c0 = flat(41), o = { k: 'race', c0, c1: c0 + 40, done: false }; L.isle.push(o);
-        for (let k = 0; k < 3; k++) for (const d of [-1, 0, 1]) L.coins.push({ x: (c0 + 12.4 + k * 11) * T + Math.abs(d) * 10, y: L.water - 6 + d * 30, v: 10, taken: false, one: true });
+        const c0 = flat(41), o = { k: 'race', c0, c1: c0 + 40, done: false, low: VW < 700 ? 66 : 0 };   // (low: on an upright phone they race deeper, below the question)
+        L.isle.push(o);
+        for (let k = 0; k < 3; k++) for (const d of [-1, 0, 1]) L.coins.push({ x: (c0 + 12.4 + k * 11) * T + Math.abs(d) * 10, y: L.water - 6 + o.low + d * 30, v: 10, taken: false, one: true });
       } else if (i === def.n - 3) {   // the current tunnel (the sea's crossing): two stretches of strong current; a right answer turns each one Kai's way
         const s0 = flat(21), c0 = s0 + 3;
         for (let c = c0; c < c0 + 15; c++) {
@@ -15052,7 +15053,7 @@ ISLE.race = {
     [1800, 2400].forEach((f, i) => tone(f, 0.12, 'sine', 0.03, f + 600, i * 0.14));
   },
   ride(p) {
-    const g = G.isle, o = g.o, lane = L.water - 6, cx = p.x + p.w / 2; g.t++; if (g.wait > 0) g.wait--;
+    const g = G.isle, o = g.o, lane = L.water - 6 + o.low, cx = p.x + p.w / 2; g.t++; if (g.wait > 0) g.wait--;
     const X0 = (o.c0 + 5 + g.k * RACE_LEG) * T, hold = X0 + 3.4 * T;
     let want = 2.6, tx = cx + 46, ty = p.y + p.h + 22, k = 0.12;
     if (g.ph === 'meet') { if (g.t > 40) { g.ph = 'ask'; g.t = 0; ISLE.race.next(g); } }
@@ -15079,13 +15080,13 @@ ISLE.race = {
     if (right) { g.good++; g.ph = 'dash'; g.q = null; tone(300, 0.5, 'sine', 0.05, 1100); } else { g.ph = 'circle'; g.wait = 110; }
   },
   back(o) {
-    for (let k = 0; k < 3; k++) drawRing(raceRing(o, k), L.water - 6, false, G.isle && G.isle.o === o && G.isle.k === k);
+    for (let k = 0; k < 3; k++) drawRing(raceRing(o, k), L.water - 6 + o.low, false, G.isle && G.isle.o === o && G.isle.k === k);
     const g = G.isle; if (g && g.o === o) bayPic('dolphin', g.dx, g.dy, 4, g.face || 1, { a: g.ph === 'meet' ? Math.min(1, g.t / 12) : 1, rot: g.rot + (g.ph === 'dash' ? Math.sin(tick * 0.4) * 0.07 : 0) });
   },
   front(o) {
-    for (let k = 0; k < 3; k++) drawRing(raceRing(o, k), L.water - 6, true, G.isle && G.isle.o === o && G.isle.k === k);
+    for (let k = 0; k < 3; k++) drawRing(raceRing(o, k), L.water - 6 + o.low, true, G.isle && G.isle.o === o && G.isle.k === k);
     const g = G.isle; if (!g || g.o !== o) return; g.tiles = null;
-    if (g.q && (g.ph === 'ask' || g.ph === 'circle')) { g.tiles = g.opts.map((v, j) => ({ x: P.x + 58 + j * 62, y: L.water + 2.5 * T, w: 52, h: 40 })); drawAskTiles(g); }
+    if (g.q && (g.ph === 'ask' || g.ph === 'circle')) { g.tiles = g.opts.map((v, j) => ({ x: P.x + 58 + j * 62, y: L.water + 2.5 * T + o.low, w: 52, h: 40 })); drawAskTiles(g); }
   },
 };
 function drawRing(x, y, front, on) {   // a ring of light bubbles to swim through: its far side behind Kai, its near side in front
@@ -15101,6 +15102,7 @@ const headHit = (p, x, y, w) => p.vy < 0 && Math.abs(p.x + p.w / 2 - x) < w && p
 ISLE.bowl = {
   tick(o, p) {
     o.t++; const Y = GR * T - 13;
+    if (o.st === 'ask' && o.on && o.t % 26 === 0) tone([330, 392, 494][o.t / 26 % 3], 0.07, 'triangle', 0.028, 200);   // knock, knock, knock: the coconuts hop in turn, asking to be bonked
     if (o.st === 'ask' && o.on) for (let i = 0; i < 3 && o.st === 'ask'; i++) if (headHit(p, o.nuts[i].x, GR * T - ISLE_LOG + 6, 34)) { p.vy = 1; const m = miniTarget(); if (m && m.q === o.q) tapAnswer(i); }   // (the same way as the buttons: the too-fast check, the guess count)
     for (const n of o.nuts) {
       if (n.st !== 'roll' && n.st !== 'drop') continue;
@@ -15130,13 +15132,16 @@ ISLE.bowl = {
       drawGem(o.pins - 12, b - 48, 5, tick * 0.05); drawGem(o.pins + 13, b - 48, 5, 1 + tick * 0.05);
       [[-24, 0], [0, 0], [24, 0], [-12, 34], [12, 34], [0, 68]].forEach(([dx, dy], i) => drawPin(o.pins + dx, b - 18 - dy, i % 2 ? 0.05 : -0.05));
     } else for (const l of o.logs) drawPin(l.x, l.y, l.a);
+    const hopOf = i => { const k = (o.t - i * 26 + 78) % 78; return k < 22 ? Math.sin(k / 22 * Math.PI) * 12 : 0; };
+    if (o.st === 'ask' && o.on) glowAt(o.pins, b - 48, 60, `rgba(255,226,120,${0.45 + 0.15 * Math.sin(tick * 0.09)})`);
     o.nuts.forEach((n, i) => {
-      const lit = o.st === 'wrong' && n.val === o.q.ans; if (n.st === 'log' && (o.on || lit)) glowAt(n.x, n.y, 30, lit ? 'rgba(120,255,160,.7)' : 'rgba(255,240,170,.5)');
-      bigNut(n.x, n.y - (o.on && n.st === 'log' ? Math.abs(Math.sin(tick * 0.08 + i)) * 2 : 0), n.a);
+      const lit = o.st === 'wrong' && n.val === o.q.ans; if (n.st === 'log' && (o.on || lit)) glowAt(n.x, n.y, lit ? 30 : 38 + hopOf(i), lit ? 'rgba(120,255,160,.7)' : `rgba(255,236,140,${0.6 + hopOf(i) * 0.03})`);
+      bigNut(n.x, n.y - (o.on && n.st === 'log' ? hopOf(i) : 0), n.a);
       if (n.st !== 'log') return;
-      const [c1] = ansCol(i); ctx.globalAlpha = o.st !== 'ask' && !lit ? 0.4 : 1; ctx.fillStyle = lit ? '#2ecc71' : c1; rrect(n.x - 25, n.y - 48, 50, 32, 8); ctx.fill(); ctx.fillStyle = lit ? '#d4ffe2' : '#ffffff'; rrect(n.x - 22, n.y - 45, 44, 26, 6); ctx.fill();   // its number, on a white plate
-      ctx.font = `${String(n.val).length > 3 ? 16 : 20}px "Lilita One", "Trebuchet MS", sans-serif`; ctx.fillStyle = '#1a1426'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.on || o.st !== 'ask' ? n.val : '?', n.x, n.y - 31); ctx.globalAlpha = 1;
-      if (!isTouch && o.on) keyTag(ANS_KEYS(3)[i], n.x + 24, n.y - 46);
+      const ny = n.y - (o.on ? hopOf(i) : 0);   // (its number hops with it)
+      const [c1] = ansCol(i); ctx.globalAlpha = o.st !== 'ask' && !lit ? 0.4 : 1; ctx.fillStyle = lit ? '#2ecc71' : c1; rrect(n.x - 25, ny - 48, 50, 32, 8); ctx.fill(); ctx.fillStyle = lit ? '#d4ffe2' : '#ffffff'; rrect(n.x - 22, ny - 45, 44, 26, 6); ctx.fill();   // its number, on a white plate
+      ctx.font = `${String(n.val).length > 3 ? 16 : 20}px "Lilita One", "Trebuchet MS", sans-serif`; ctx.fillStyle = '#1a1426'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.on || o.st !== 'ask' ? n.val : '?', n.x, ny - 31); ctx.globalAlpha = 1;
+      if (!isTouch && o.on) keyTag(ANS_KEYS(3)[i], n.x + 24, ny - 46);
     });
   },
 };
@@ -15946,10 +15951,11 @@ function drawTipPic(pic, x, y, w, h, big = 18) {   // big: the largest ten-frame
       }
     }
   } else if (pic.k === 'array') {   // rows of dots; every fifth column is a different colour to help counting
-    const cell = Math.min(16, h / pic.rows, (w - 40) / pic.cols), x0 = x + (w - cell * pic.cols) / 2, y0 = y + (h - cell * pic.rows) / 2;
+    const tight = w < 230 && L.world.key === 'island';   // (a narrow box: the words get their own room on the left. The island only, so far)
+    const cell = Math.min(16, h / pic.rows, (w - (tight ? 78 : 40)) / pic.cols), x0 = tight ? x + 72 + (w - 74 - cell * pic.cols) / 2 : x + (w - cell * pic.cols) / 2, y0 = y + (h - cell * pic.rows) / 2;
     for (let r = 0; r < pic.rows; r++) for (let c = 0; c < pic.cols; c++) dot(x0 + c * cell + cell / 2, y0 + r * cell + cell / 2, cell * 0.36, Math.floor(c / 5) % 2 ? '#4aa8ff' : '#ff5a5a');
     ctx.font = '15px "Lilita One", "Trebuchet MS", sans-serif'; ctx.fillStyle = '#ffd23f';
-    ctx.fillText(`${pic.rows} rows of ${pic.cols}`, x0 - 40 < x ? x + w - 46 : x0 - 46, y + h / 2);
+    ctx.fillText(`${pic.rows} rows of ${pic.cols}`, tight ? x + 36 : x0 - 40 < x ? x + w - 46 : x0 - 46, y + h / 2, tight ? 64 : undefined);
   } else if (pic.k === 'groups') {   // circles with the same number of dots in each
     const g = pic.g, rad = Math.min(h / 2 - 4, (w - 10) / g / 2.2), per = pic.each;
     for (let i = 0; i < g; i++) {
@@ -16124,11 +16130,12 @@ function drawHUD() {
     for (let i = 0; i < n; i++) { const dx = VW / 2 + (i - (n - 1) / 2) * 14; ctx.fillStyle = i < done ? '#ffd23f' : 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(dx, dy, 4, 0, 7); ctx.fill(); }
   }
   if (G.missPic && G.missPic.t > 0) {   // after a miss: the right answer as a picture, with its equation
-    const mp = G.missPic, pw = narrow ? 300 : 360, ph = 70, px = VW / 2 - pw / 2, py = L.water ? GR * T + 8 : by + 92;
+    const mp = G.missPic, pw = narrow ? 300 : 360, ph = 70, px = VW / 2 - pw / 2, py = L.bay ? VH - ph - 4 : L.water ? GR * T + 8 : by + 92;
     ctx.globalAlpha = Math.min(1, mp.t / 20, (170 - mp.t + 1) / 10);
     ctx.fillStyle = 'rgba(20,20,50,.8)'; rrect(px, py, pw, ph, 12); ctx.fill(); ctx.strokeStyle = '#ff9aa5'; ctx.lineWidth = 2; ctx.stroke();
     drawTipPic(mp.pic, px + 4, py + 4, pw * 0.58, ph - 8, 22);
     ctx.font = '24px "Lilita One", "Trebuchet MS", sans-serif'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    { const tw = ctx.measureText(mp.txt).width, room = pw * 0.4; if (L.world.key === 'island' && tw > room) ctx.font = `${Math.floor(24 * room / tw)}px "Lilita One", "Trebuchet MS", sans-serif`; }   // (a long equation shrinks to fit the box)
     ctx.fillText(mp.txt, px + pw * 0.79, py + ph / 2 + 1); ctx.globalAlpha = 1;
   } else if (pic) {   // the picture in a small panel under the banner, same style as the banner
     const pw = narrow ? 210 : 250, px = VW / 2 - pw / 2, py = L.water ? GR * T + 8 : by + 92;   // the sea: down on the sand, clear of Kai at the surface
