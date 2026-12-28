@@ -1768,7 +1768,7 @@ const FLAVORS = ['sakura', 'grove', 'frogs', 'vents', 'bubbles', 'shrooms', 'ste
 const TWISTS = ['kite', 'spring', 'koi', 'rocks', 'chase', 'dark', 'gears', 'conveyor', 'lasers', 'ice', 'icicles', 'avalanche', 'walljump', 'ladders', 'sneak', 'drift', 'kelp', 'barrels', 'crumble', 'devil', 'quicksand', null, 'turtles', null];   // (…, the desert's three, then the bonus world: surfing is what makes it different; Turtle Bay is under water: hold on to a turtle)
 // Turtle Bay (island level 2, all under water): its reef fish, and the swoop a sea turtle takes Kai on (x, y at 0..1).
 // Which of the island's own things comes before which gate (level: gate).
-const ISLE_PLAN = [{ 0: 'bowl', 5: 'bowl' }, {}, { 4: 'dune' }];
+const ISLE_PLAN = [{ 0: 'bowl', 3: 'bounce', 5: 'bowl' }, {}, { 4: 'dune' }];
 // The slide dune: how high its sand is at x px from its foot (up, over the top, down to a dip and a little ramp).
 const DUNE_UP = 10 * 36, DUNE_TOP = 6 * 36, DUNE_LEN = 26 * 36;
 function duneH(x) {
@@ -2673,6 +2673,11 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
   // Aloha Island's own things (ISLE), one or two between the gates; each on plain flat sand of its own.
   function isleChunk(k) {
     const add = o => { L.isle.push(o); return o; };
+    if (k === 'bounce') {   // a springy palm leaf on the sand, then three beach umbrellas in a row (ISLE.bounce)
+      const s = flat(32), h = [0.5, 2.1, 2.7, 2.1], xs = [3, 9, 15, 21].map(c => (s + c) * T);
+      add({ k, c0: s, c1: s + 31, pads: xs.map((x, i) => ({ x, y: GR * T - h[i] * T, w: i ? 100 : 84, i, sq: 0 })) });
+      for (let i = 0; i < 4; i++) for (const [du, up, v] of [[0.22, 3.6, 1], [0.42, 4.7, 1], [0.42, 6.6, 5], [0.66, 4.2, 1]]) if (i < 3 || up < 6) L.coins.push({ x: xs[i] + du * 6 * T, y: GR * T - (h[i] + up) * T, v, taken: false, one: true });
+    }
     if (k === 'dune') {   // a long dune: run up, slide down past gems, fly off the little ramp (ISLE.dune)
       const s = flat(42), o = add({ k, c0: s, c1: s + 41, x: (s + 3) * T });
       for (let i = 0; i < 11; i++) { const x = o.x + DUNE_UP + 40 + i * 38; L.coins.push({ x, y: GR * T - duneH(x - o.x) - 26, v: 1, taken: false, one: true }); }
@@ -9584,7 +9589,7 @@ function drawHelp() {   // (drawStory) world space, behind Kai
 function helpHeart(X, Y, a) { ctx.globalAlpha = a; ctx.fillStyle = '#ff4d6d'; ctx.fillRect(X, Y, 4, 4); ctx.fillRect(X + 6, Y, 4, 4); ctx.fillRect(X, Y + 3, 10, 4); ctx.fillRect(X + 2, Y + 7, 6, 2); ctx.fillRect(X + 4, Y + 9, 2, 2); ctx.globalAlpha = 1; }
 function openCol(c0) {   // a column of plain open ground near c0 (searching forward first), clear of every crossing and gate; -1 if none
   const spans = [], add = (a, b) => spans.push([a - 3, b + 3]);
-  (L.swings || []).forEach(w => add(w.s, w.e)); (L.steps || []).forEach(z => add(z.c0, z.c0 + z.w)); (L.bridges || []).forEach(z => add(z.c0, z.c0 + z.w)); (L.rafts || []).forEach(r => add(r.c0, r.c1));
+  (L.swings || []).forEach(w => add(w.s, w.e)); (L.steps || []).forEach(z => add(z.c0, z.c0 + z.w)); (L.bridges || []).forEach(z => add(z.c0, z.c0 + z.w)); (L.rafts || []).forEach(r => add(r.c0, r.c1)); (L.isle || []).forEach(o => add(o.c0, o.c1));
   (L.stations || []).forEach(z => add(z.gate[0], z.gate[1] || z.gate[0])); (L.doors || []).forEach(d => add(d.c, d.c));
   const ok = c => c > 3 && c < L.w - 12 && !spans.some(([a, b]) => c >= a && c <= b) && [-1, 0, 1, 2].every(d => SOLID.has(L.map[GR][c + d]) && L.map[GR - 1][c + d] === '.' && L.map[GR - 2][c + d] === '.');
   for (let d = 0; d < 60; d++) { if (ok(c0 + d)) return c0 + d; if (d && d < 25 && ok(c0 - d)) return c0 - d; }
@@ -15067,6 +15072,39 @@ ISLE.dune = {
       ctx.fillStyle = x - o.x > DUNE_UP ? C[2] : C[1]; for (let y = 22; y < h - 4; y += 26) if (Math.sin(x * 0.03 + y) > 0.1) ctx.fillRect(x, b - h + y + Math.round(Math.sin(x * 0.05 + y * 2) * 3), 6, 3);   // wind ripples
     }
     for (const [dx, k] of [[60, 1], [110, 0], [170, 1]]) { const x = o.x + dx, y = b - duneH(dx); ctx.fillStyle = '#5f9a5a'; for (let i = -2; i <= 2; i++) ctx.fillRect(x + i * 4 + Math.round(Math.sin(tick * 0.04 + i + dx) * 2), y - 12 - (2 - Math.abs(i)) * 5 * (k ? 1 : 0.7), 3, 16); }   // beach grass
+  },
+};
+// Bouncy things (Palm Beach): a big springy palm leaf lying on the sand throws Kai up, then beach umbrellas pass him on from one to
+// the next as he keeps running; hold jump and the bounce is much higher (blue gems up there). In the air his speed is set so that he
+// comes down on the next one: nothing to aim. Walking under them is fine too.
+ISLE.bounce = {
+  move(o, p, feet, fall) {
+    const cx = p.x + p.w / 2;
+    for (const q of o.pads) {
+      if (Math.abs(cx - q.x) > q.w / 2 + 6) continue;
+      if (q.i ? !(fall > 0 && feet <= q.y + 8 && p.y + p.h >= q.y) : !(p.onGround && p.y + p.h > q.y)) continue;
+      const big = keys.jump, vy = big ? -17.6 : -14.2, next = o.pads[q.i + 1], top = q.y - vy * vy / 1.1;
+      p.y = q.y - p.h; p.vy = vy; p.bounce = true; p.onGround = false; p.squash = -10; p.jbuf = 0; q.sq = 16;
+      const air = -vy / 0.55 + Math.sqrt(Math.max(0, (next ? next.y : GR * T) - top) / 0.275); G.hopV = next ? { v: (next.x - cx) / air, t: air + 4 } : null;
+      tone(big ? 300 : 240, 0.28, 'triangle', 0.055, big ? 1000 : 720); burst(cx, q.y, q.i ? '#ffffff' : '#7ed07a', 6, 2);
+    }
+  },
+  tick(o, p) {
+    for (const q of o.pads) if (q.sq > 0) q.sq--;
+    const h = G.hopV; if (h && isleNear(o)) { if (p.onGround || --h.t < 0 || keys.left) G.hopV = null; else if (keys.right) p.vx = h.v - 0.38; }   // (−0.38: what the run key adds back in this frame)
+  },
+  back(o) {
+    for (const q of o.pads) {
+      const d = q.sq > 0 ? Math.sin(q.sq / 16 * Math.PI) * 11 : 0, x = Math.round(q.x), y = Math.round(q.y + d), b = GR * T;
+      if (!q.i) {   // the leaf: a long green blade, arched, on its stalk
+        for (let i = -7; i <= 7; i++) { const yy = y + Math.round(i * i * 0.28); ctx.fillStyle = '#2f7a45'; ctx.fillRect(x + i * 6 - 3, yy, 6, 9); ctx.fillStyle = i % 2 ? '#5cc06a' : '#4aab5a'; ctx.fillRect(x + i * 6 - 3, yy, 6, 6); ctx.fillStyle = '#a5e59a'; ctx.fillRect(x + i * 6 - 3, yy, 6, 2); }
+        ctx.fillStyle = '#2f7a45'; ctx.fillRect(x - 3, y + 8, 6, b - y - 8); continue;
+      }
+      ctx.fillStyle = '#c9c2b2'; ctx.fillRect(x - 3, y + 20, 6, b - y - 20); ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 3, y + 20, 2, b - y - 20);   // the pole
+      const cols = [['#ff7f6a', '#ffffff'], ['#4cc0d8', '#ffffff'], ['#ffd23f', '#ffffff']][q.i - 1], r = q.w / 2 + 4;
+      for (let dx = -r; dx < r; dx += 4) { const u = (dx + 2) / r, yy = y + Math.round((1 - Math.sqrt(1 - u * u)) * (32 - d) / 2) * 2, seg = Math.floor((dx + r) / (2 * r / 6)); ctx.fillStyle = cols[seg % 2]; ctx.fillRect(x + dx, yy, 4, y + 34 - yy - (seg % 1)); ctx.fillStyle = 'rgba(40,30,60,.16)'; ctx.fillRect(x + dx, y + 27, 4, 7); ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillRect(x + dx, yy, 4, 3); }
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 3, y - 6, 6, 7);
+    }
   },
 };
 // ---- end of the island's things
