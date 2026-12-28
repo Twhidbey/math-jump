@@ -33,21 +33,37 @@ One background `bgIsland` (sea, a green mountain far off, palms) at a different 
 
 ## Levels
 
-About 20-22 problems: 6 gates (Palm Beach) or 7, 4 stepping stones, an animal, 6 on the surfboard, 2-3 math ? boxes (older kids: one gate is a pattern wall). Palm Beach: palms to brush past (a coconut drops, a gem), seal + fish. Turtle Bay: see below. Sunset Surf: `blowholes` (spouts that lift Kai), a nene (the island's wild goose) + berries.
+18-22 problems a level (wide screen / phone, where Easy mode is on): Palm Beach 21 / 20 (6 gates, 4 or 3 stepping stones, seal + fish, 6 on the surfboard, 2 bowling, 2 ? boxes), Turtle Bay 21 / 20 (7 gates, 4 or 3 counting bubbles, turtle + leaf, 3 in the dolphin race, 3 clams, 3 ? boxes), Sunset Surf 20 / 19 (7 gates, 4 or 3 stones, goose + berries, 6 surf, 2 ? boxes). Older kids: one gate is a pattern wall. Palms to brush past (a coconut drops, a gem); Sunset Surf `blowholes`.
+
+## The island's own things (`ISLE`, owner, Dec 28 2026: "make levels more fun ... think other games like mario")
+
+`L.isle` = a list of `{ k, c0, c1, ... }`, placed by `isleChunk` (`ISLE_PLAN`: level, gate) or `seaBuild`, on the island only. Each kind has its handlers in `ISLE[k]`: `tick`, `move` (after Kai's normal move), `ride` (while he is carried: `G.isle`), `target` / `pick` (a question: buttons, keys, taps, through `miniTarget` kind `'isle'`; `isleMark` = Fact Book, streak, gem / right answer shown), `back` / `front` / `pit` (drawing). Nothing else stands in `c0..c1` (`nearGate`, `busy`, `openCol`). One commit each, so any can go.
+
+With math:
+- **Dolphin race** (`race`, Turtle Bay, instead of the current tunnel): Kai glides along beside a dolphin; right = he grabs its fin and shoots through a ring of gems; a miss = the dolphin swims a circle round him, then they go on. Three questions.
+- **Coconut bowling** (`bowl`, Palm Beach, two spots, one question each): bonk (or pick) the right coconut on the log: it rolls and knocks over the driftwood pins (5 gems). Wrong: it thuds down, the right one lights up. May be passed by.
+- **Outrun the wave** (Sunset Surf's last ride, `rf.chase`, `SURF_CHASE`, `drawChaseWave`): a great breaking wave behind them (`g.gap`); right = well ahead, a miss = it catches Kai and tumbles him into the shallows (no heart). It keeps its distance while he thinks: no clock. (The curl over their heads, `surfTube`, is on Sunset Surf's first ride.)
+- **Sandcastle** (`castle`): by the hut, a piece for every two right answers, rising as Kai comes near; no misses = a golden flag and a crab. Turtle Bay: a coral garden (a coral per right answer; no misses = a baby turtle).
+
+Just play:
+- **Dune slide** (`dune`, Sunset Surf, `duneH` = its shape, not tiles): run up, slide down past gems, fly off the ramp. **Umbrellas** (`bounce`, Palm Beach): a springy leaf, then three umbrellas; `G.hopV` sets his speed in the air so he comes down on the next one; jump held = much higher. **Gem rush shell** (`conch`, both land levels): touch the big shell, gems pop up ahead for about 7 s. **Secret tide cave** (`tide`, Sunset Surf before the last gate): a hole in black rocks; `tideCave` makes a small level of its own (`L.tide`, `L.vault`, `G.saved`), gems and a chest, a spout at its end brings him back further along.
+- **Beach pirates** (owner: "bounce on them, Mario-style"; the island only): walkers with a wooden cutlass (`pirate`, mostly instead of the crabs, each keeps to its own spot), a row of three to bounce along (`crew`), a barrel roller (`roller`; barrels can be jumped or bounced on), a cannon in a rowing boat (`cannon`: slow ball, a red ring where it lands; not while a question is up). Palm Beach has walkers only. `pirateBop`: Kai bounces up and on to the next, the pirate sits dizzy and harmless, a gem (more for a chain). From the side: `hurt()`, so "Never get hurt" and shields count. None in Turtle Bay (it stays peaceful). (Walkers in the story worlds can be landed on too and always could; that is unchanged.)
 
 ## Turtle Bay: all under water (owner, Dec 28 2026: "a complete underwater level ... lots of hawaiian fish, turtles, dolphons")
 
 - **Built by the Coral Sea's `seaBuild`** with `L.bay = true` (so swimming, depth gates, clams, the counting bubbles, the current tunnel, ? boxes and the ▼ button come from there, see `docs/sea.md`). Everything different is behind `L.bay`; the Coral Sea is unchanged. The look and extras are together at "Turtle Bay" just before `noFlyHere`.
 - **No surf ride and nothing that hurts:** no enemies at all (so no reef fish has to be feared), no rafts, vents or leap island, no dark.
 - **The surface never moves** (owner: a surface that rose with the camera "changed depth strangely"): `L.bayY` = row 3 (`BAY_TOP`) everywhere, with a thin strip of midday sky and the mountain above it. Both beaches are tall sand banks up to that height that drop steeply to the sea floor (`BAY_BANK`, `L.bayX0`, `L.bayX1`). `L.water` is only the depth he drifts to (like the deep sea). Within 9 tiles of a beach (`bayShore`) he can come up to the surface, leap, and climb out: swimming against the sand carries him up and hops him onto it (`seaWall`); elsewhere ▲ stops below the question box. The hut is drawn at 0.7 size to fit; no "Get the fruit!" box here (it covered the fruit).
-- About 20-22 problems: 7 gates, 4 counting bubbles (3 in Easy), 2 currents, 3 clams, 1 animal (sea turtle + leaf), 4-5 math ? boxes (every gate a door: no pattern wall here).
-- **Right answers move him:** a sea turtle pulls Kai through the open door (`G.dive`), a dolphin carries him through the current (`G.ride`), a clam opens. `bayTick` (from `petTick`) runs the animal (`G.tow`, `drawTow`). A miss works as in the sea.
+- Every gate is a door: no pattern wall here.
+- **Right answers move him:** a sea turtle pulls Kai through the open door (`G.dive`), the dolphin race, a clam opens. `bayTick` (from `petTick`) runs the animal (`G.tow`, `drawTow`). A miss works as in the sea.
 - **Twist `turtles`:** three times a sea turtle waits; touching it, Kai holds on for a swoop past gems (`G.hold`, `holdTick`, `honuPath`). No math.
 - **Life** (`BAY_PIX`, `bayPic`): yellow tang, butterflyfish, Moorish idol, reef triggerfish (humuhumunukunukuapua'a), parrotfish in schools (`L.life`) that open up around Kai; far off a manta ray, a pod of spinner dolphins, two more that leap out of the water,, a turtle, little fish. Kept off the doors, foods, bubbles, clams and the tunnel. No clownfish: they don't live in Hawaii.
 - **Everything solid is coral reef blocks** (owner: "instead of bricks underwater lets do coral reef blocks"): `bayCoral` draws round lumps in pink, orange, cream and purple (`REEF_COLS`) with small coral on the open tops, for rock (`S`), bricks (`B`, always orange: they open), gate walls (`gateKey` 'bay', from the sea floor to one row out of the water) and the drawn legs of the arches (`L.arcs`: only the top is solid; the legs are tinted as if further back). Number doors are white with a thick coloured edge; doors not taken grow shut. The golden gem's cave is open at both ends, so nobody gets stuck.
 - **Kai and Kuro wear a mask and snorkel** (`bakeSnorkel`) and lean into the water when they swim (`baySwimPose`, gear leans too: `drawBaySwimmer`). Kuro keeps 48 px behind on Kai's own path (`G.trail`, `G.kuro`, `drawKuroSwim`), walks on the beaches.
 
-## The Big Grumpy Crab
+## Captain Crab (was "The Big Grumpy Crab")
+
+The pirates' captain (Dec 28 2026): a captain's hat in his sprite; two of the crew walk in and sit down at the mat when he shares (`L.crewT`, `drawCrabArena`). His lines are unchanged.
 
 `BOSS_SPECS.crab`, 7 hits, attack `coco` (a coconut tossed high, then one rolled to jump), entrance `dig`. He took the feast because nobody asked him. After the held-out hand (`runOutro`): "Come and eat with us." / "Me? But I took it all." / Kuro: "I ran off once. They saved me a place." / "Then we share!". Kuro in the arena: `L.bro`, `broTick`, `drawCrabArena` (also the feast on its mat). Win card "Everyone eats!".
 

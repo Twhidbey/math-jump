@@ -2406,7 +2406,7 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
   const coin = (c, r, v = 1) => L.coins.push({ x: c * T + T / 2, y: r * T + T / 2, v, taken: false });
   const speed = (def.spd || 0.9 + def.si * 0.05) * (easy ? 0.7 : 1);
   const walker = W.key === 'snow' && def.k === 2 ? 'bear' : W.key === 'desert' && def.k === 2 ? 'snake' : W.walker;   // Blizzard Peak: polar bear ninjas instead of penguins (owner)
-  const maybeEnemy = c => { if (rng() < def.enemy * (easy ? 0.4 : 1)) L.enemies.push(walkerFor(W.key === 'island' && rng() < 0.7 ? 'pirate' : walker, c, speed)); };   // (Aloha Island: mostly beach pirates, a crab now and then)
+  const maybeEnemy = c => { if (rng() < def.enemy * (easy ? 0.4 : 1)) { const e = walkerFor(W.key === 'island' && rng() < 0.7 ? 'pirate' : walker, c, speed); if (e.kind === 'pirate') { e.x0 = (c - 2.5) * T; e.x1 = (c + 1) * T; } L.enemies.push(e); } };   // (Aloha Island: mostly beach pirates, who keep to their own spot, a crab now and then)
   if (W.key === 'sea' || (W.key === 'island' && def.k === 1)) return seaBuild();   // (Turtle Bay is all under water: L.bay)
 
   // The sea world (owner, Nov 2026): Kai floats at the surface and dives to get past things. Rafts float on the
