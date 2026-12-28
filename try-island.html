@@ -704,7 +704,7 @@
   </div>
   <div id="special"></div>
   <div class="worlds" id="worlds"></div>
-  <div class="build">TRY-OUT COPY · Aloha Island · dune blended into the beach</div>
+  <div class="build">TRY-OUT COPY · Aloha Island · bug fixes, kinder pirates</div>
 </div>
 
 <div id="settings" class="overlay hidden">
@@ -1288,7 +1288,34 @@ function factStatus(key) {
   const f = prog.facts[key];
   if (!f) return 'new';
   if (f.weak) return 'weak';
-  return f.days.length >= 2 ? 'gold' : f.days.length ? 'silver' : 'new';
+  return f.days.length >= 2 && !lucky(f) ? 'gold' : f.days.length ? 'silver' : 'new';
+}
+// Gold by luck (Dec 2026, from the kids' data: 8 × 8 had turned gold after 83 misses and 10 right, by guessing at the gate):
+// a fact missed more often than it was got right needs 3 right-and-fast answers in a row (`f.run`) before it is gold.
+function lucky(f) { return (f.miss || 0) > (f.ok || 0) && (f.run || 0) < 3; }
+function isGold(f) { return !!f && !f.weak && !!f.days && f.days.length >= 2 && !lucky(f); }
+// Facts beyond the kid's grade (Dec 2026: a kindergartner practised 18 ÷ 2 from a badge tile for a prize, 1 right and 39
+// wrong, and then got it in every Daily Dojo) still count for that badge, but stay out of the kid's reviews, the Daily
+// Dojo, "needs practice" and the parent page's tricky lists. In reach = the skills of the kid's grade and the next one,
+// the skill they play with, and the parent page's Extra practice set. No grade set: everything is in reach.
+let reachCache = null;
+function inReach(f) {
+  if (!f || !f.q || typeof curPlayer !== 'function') return true;
+  const pl = curPlayer(), gi = GRADES.findIndex(g => g.id === (pl && pl.grade));
+  if (gi < 0) return true;
+  const fo = typeof focusOn === 'function' ? focusOn() : '', key = `${gi}|${prog.skill}|${fo}`;
+  if (!reachCache || reachCache.key !== key) {
+    const ids = new Set([prog.skill]);
+    for (let g = 0; g <= Math.min(gi + 1, GRADES.length - 1); g++) gradeTracks(g).forEach(t => t.ids.forEach(id => ids.add(id)));
+    if (fo) (FOCUS_SETS[fo] ? FOCUS_SETS[fo].split(' ') : (GRADE_TRACKS[GRADES[gi].id] || []).concat(GRADE_TRACKS[(GRADES[gi + 1] || {}).id] || []).filter(([n]) => n === fo).flatMap(([, s]) => s.split(' '))).forEach(id => ids.add(id));
+    const keys = new Set(), open = new Set();   // open: kinds that have a skill with no fact list (two-digit, Think): any fact of that kind is in reach
+    ids.forEach(id => { const k = SKILL[id]; if (!k) return; const l = factList(k); if (l) l.forEach(q => keys.add(factKey(q))); else open.add(k.cat); });
+    reachCache = { key, ids, keys, open };
+  }
+  if (f.q.sk) return reachCache.ids.has(f.q.sk);
+  if (reachCache.keys.has(factKey(f.q))) return true;
+  const cat = { '+': 'add', '−': 'sub', '×': 'mul', '÷': 'div', think: 'think', frac: 'frac', of: 'frac' }[f.q.op];
+  return !cat || reachCache.open.has(cat);
 }
 // "Fast" means answered from memory, not counted out. Times and divide facts should come in about 3 s
 // (6 s when Kai has to walk or bonk); adding and taking away get 5 s (10 s).
@@ -1310,8 +1337,8 @@ function noteFact(q, right, fast, skill) {
   const { retry, review, ...keep } = q;
   const f = prog.facts[key] || (prog.facts[key] = { q: keep, days: [], ok: 0, miss: 0, last: d });
   f.last = d;
-  if (right && fast) { f.ok++; f.weak = false; f.slow = 0; f.practice = false; if (!f.days.includes(d)) f.days = [...f.days, d].slice(-3); }
-  else if (!right) { f.miss++; f.weak = true; f.days = []; f.slow = 0; }
+  if (right && fast) { f.ok++; f.run = (f.run || 0) + 1; f.weak = false; f.slow = 0; f.practice = false; if (!f.days.includes(d)) f.days = [...f.days, d].slice(-3); }
+  else if (!right) { f.miss++; f.run = 0; f.weak = true; f.days = []; f.slow = 0; }
   else if (fast === false && (f.slow = (f.slow || 0) + 1) >= 2) f.practice = true;   // right but slow twice in a row: probably counted out, so it comes back to practise (fast = null: time unknown)
   if (skill && !review && !factList(skill)) {
     const w = prog.win[skill.id] || (prog.win[skill.id] = []);
@@ -1338,7 +1365,7 @@ function skillProgressRaw(k) {
 // Facts to bring back: missed ones first, then ones learned on an earlier day that are due again.
 function reviewPool(exclude) {
   const d = today();
-  return Object.entries(prog.facts).filter(([k, f]) => k !== exclude && (f.weak || f.practice || (f.days.length === 1 && f.days[0] < d) || (f.days.length >= 2 && d - f.last >= 4))).map(([, f]) => f);
+  return Object.entries(prog.facts).filter(([k, f]) => k !== exclude && inReach(f) && (f.weak || f.practice || (f.days.length === 1 && f.days[0] < d) || (lucky(f) && f.days.length && f.last < d) || (f.days.length >= 2 && d - f.last >= 4))).map(([, f]) => f);
 }
 // In auto mode about 1 question in 5 is a review: a fact to practice, or one due again.
 // Each level, boss or race gets its own generator that never asks the same fact twice
@@ -2070,7 +2097,8 @@ function gearPal(id) {
 }
 const polishReady = id => (prog.gearOwned || []).includes(id) && !GEAR[id].duel && shineOf(id) < 2 && (prog.gearDay || {})[id] !== today();
 function gearPix(c, id, ox, oy, px, flip) {
-  const g = GEAR[id], trim = shineTrim(shineOf(id)), pal = gearPal(id);
+  const g = GEAR[id]; if (!g) return;   // (a piece from a newer build)
+  const trim = shineTrim(shineOf(id)), pal = gearPal(id);
   g.rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const ch = row[i]; if (ch === '.') continue; const cx = g.gx + i; c.fillStyle = ch === 'k' ? trim : pal[ch]; c.fillRect(ox + (flip ? 15 - cx : cx) * px, oy + (g.gy + j) * px, px, px); } });
 }
 // "Play 7s" from the Badge Book (set by startStage for that one level): questions favour the facts not gold yet.
@@ -2514,8 +2542,9 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
       if (i === 2 || i === def.n - 3 || (bay && i === def.n - 1)) clamChunk();
       if (bay && (i === calm || i === def.n - 2)) seaChunk('boxes');   // (as many problems as the island's other levels)
       if (bay && i === def.n - 3) {   // Turtle Bay: a race with a dolphin, three rings of gems (ISLE.race)
-        const c0 = flat(41), o = { k: 'race', c0, c1: c0 + 40, done: false }; L.isle.push(o);
-        for (let k = 0; k < 3; k++) for (const d of [-1, 0, 1]) L.coins.push({ x: (c0 + 12.4 + k * 11) * T + Math.abs(d) * 10, y: L.water - 6 + d * 30, v: 10, taken: false, one: true });
+        const c0 = flat(41), o = { k: 'race', c0, c1: c0 + 40, done: false, low: VW < 700 ? 66 : 0 };   // (low: on an upright phone they race deeper, below the question)
+        L.isle.push(o);
+        for (let k = 0; k < 3; k++) for (const d of [-1, 0, 1]) L.coins.push({ x: (c0 + 12.4 + k * 11) * T + Math.abs(d) * 10, y: L.water - 6 + o.low + d * 30, v: 10, taken: false, one: true });
       } else if (i === def.n - 3) {   // the current tunnel (the sea's crossing): two stretches of strong current; a right answer turns each one Kai's way
         const s0 = flat(21), c0 = s0 + 3;
         for (let c = c0; c < c0 + 15; c++) {
@@ -2681,8 +2710,9 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
   function isleChunk(k) {
     const add = o => { L.isle.push(o); return o; };
     if (k === 'crew') {   // three beach pirates in a row, just right to bounce from one to the next
-      const s = flat(24); add({ k, c0: s, c1: s + 23 }); [7, 11, 15].forEach((c, i) => { const e = walkerFor('pirate', s + c, 0.5); e.look = i; e.x0 = (s + c - 0.8) * T; e.x1 = (s + c + 0.8) * T; L.enemies.push(e); });
-      for (let i = 0; i < 4; i++) L.coins.push({ x: (s + 9.4 + i * 4) * T, y: GR * T - 4.3 * T, v: i === 3 ? 5 : 1, taken: false, one: true });
+      // (Palm Beach is where he meets them: first one alone with plenty of sand, then two, then the row of three)
+      const first = def.k === 0, n = first ? 54 : 24, s = flat(n), at = first ? [9, 21, 25, 37, 41, 45] : [7, 11, 15], look = first ? [0, 1, 2, 0, 1, 2] : [0, 1, 2]; add({ k, c0: s, c1: s + n - 1 }); at.forEach((c, i) => { const e = walkerFor('pirate', s + c, 0.5); e.look = look[i]; e.x0 = (s + c - 0.8) * T; e.x1 = (s + c + 0.8) * T; L.enemies.push(e); });
+      at.forEach((c, i) => { const last = at[i + 1] !== c + 4; L.coins.push({ x: (s + c + 2.4) * T, y: GR * T - 4.3 * T, v: last && i ? 5 : 1, taken: false, one: true }); });
     }
     if (k === 'roll') {   // a pirate who rolls barrels along the sand
       const s = flat(26), e = walkerFor('roller', s + 20, 0); e.look = 1; e.stop = (s + 2) * T; add({ k, c0: s, c1: s + 25, e }); L.enemies.push(e);
@@ -4257,10 +4287,19 @@ function loadProg(id) {
     if (prog.seenWorld[5]) { prog.seenWorld[6] = true; delete prog.seenWorld[5]; }
   }
   prog.layout = 7;
+  // The gear he wears: a piece this build doesn't know (a save from a newer one) comes off; it stays in gearOwned. The
+  // Captain's Hat is kept in its own field (prog.hat, see save), because builds from before the island crash on it.
+  gearIn(prog);
 }
+function gearIn(o) {
+  if (o.gear) for (const sl of Object.keys(o.gear)) if (o.gear[sl] && (!GEAR[o.gear[sl]] || GEAR[o.gear[sl]].slot !== sl)) o.gear[sl] = null;
+  if (o.hat && GEAR[o.hat] && GEAR[o.hat].slot === 'head' && !(o.gear || {}).head) o.gear = { ...(o.gear || {}), head: o.hat };
+  delete o.hat; return o;
+}
+function gearOut(o) { const h = (o.gear || {}).head; return h && GEAR[h] && GEAR[h].duel ? { ...o, gear: { ...o.gear, head: null }, hat: h } : o; }   // (what is written: this device and the family backup)
 if (!players.list.some(x => x.id === players.cur)) players.cur = players.list[0].id;
 loadProg(players.cur);
-function save() { try { localStorage.setItem(keyFor(players.cur), JSON.stringify(prog)); } catch (e) { /* no storage */ } }
+function save() { try { localStorage.setItem(keyFor(players.cur), JSON.stringify(gearOut(prog))); } catch (e) { /* no storage */ } }
 const totalPoints = () => Object.values(prog.best).reduce((a, b) => a + b.pts, 0);
 const curSkill = () => SKILL[prog.skill] || SKILL.add10;
 const beltFor = pts => BELTS.filter(b => b.need <= pts).pop();
@@ -4395,11 +4434,26 @@ function remember(q) {
 }
 // Three answer blocks, or five close ones (in order) once the skill is mostly learned.
 function gateChoices(q, n) { return n === 5 ? rowChoices(q, 5) : choices(q, n); }
-function setStationQ(st, q) {
+function setStationQ(st, q, avoid = -1) {   // avoid: the block the right answer was on (a missed question comes back with it elsewhere)
   st.q = q; st.shownAt = G.time;
   if (st.sea) { seaDoors(st, L.map); return; }   // the doors move to their new depths
-  gateChoices(q, st.answers.length).forEach((v, j) => { const a = st.answers[j]; a.val = v; a.state = 'idle'; L.map[a.r][a.c] = 'A'; });
+  let vals = gateChoices(q, st.answers.length);
+  for (let i = 0; i < 12 && avoid >= 0 && vals.indexOf(q.ans) === avoid; i++) vals = gateChoices(q, st.answers.length);
+  vals.forEach((v, j) => { const a = st.answers[j]; a.val = v; a.state = 'idle'; L.map[a.r][a.c] = 'A'; });
 }
+// Button-mashing (Dec 2026: the kids' data showed guessing at gates, e.g. 6 × 9 missed 86 times). An answer within
+// MASH_T frames of the question showing is ignored (the block just wobbles): too fast to have read it. After a miss the
+// blocks rest for AGAIN_T frames while the picture of the right answer shows, then the same question comes back once or
+// twice with the answer on another block (`st.again`); answering it opens the gate but gives no silver (it was just shown).
+// The fact still comes back later in the level as before. `mashNote` keeps a count per day for the parent page.
+const MASH_T = 30, AGAIN_T = 120, QUICK_MISS = 90;
+const tooQuick = (q, at) => !!q && at != null && G.time - at < MASH_T;
+function mashNote(kind) {   // 'ok' an answer, 'quick' a wrong one within 1.5 s, 'skip' a tap ignored as too fast
+  const d = dayStr(new Date()), m = prog.mash || (prog.mash = {}), e = m[d] || (m[d] = { n: 0, q: 0, x: 0 });
+  if (kind === 'skip') e.x++; else { e.n++; if (kind === 'quick') e.q++; }
+  const old = dayStr(new Date(Date.now() - 14 * 864e5)); for (const k of Object.keys(m)) if (k < old) delete m[k];
+}
+function gateSeen(st) { return st.seenQ === st.q ? st.seenAt : null; }
 // First-try answers build a streak that multiplies the points.
 function streakUp(x, y) {
   G.vanCool = 0; G.dolCool = 0; G.runCool = 0; G.gearCool = 0; G.jetFuel = JET_FUEL;
@@ -4466,6 +4520,7 @@ const ANS_COLS = {
 const ansCol = i => (ANS_COLS[L.world.key] || ANS_COLS.japan)[i % 5];
 function gateAnswer(st, i) {
   const a = st.answers[i]; if (!a || st.solved || st.swap || st.star || st.sdLock || a.state !== 'idle') return;
+  if (tooQuick(st.q, gateSeen(st))) { a.shake = 12; sfx.bump(); mashNote('skip'); return; }   // too fast to have read it
   st.shotT = G.time; st.quick = !st.blocked;
   st.star = { x: P.x + P.w / 2, y: P.y + 10, a };
   P.throwT = 14; sfx.throw();
@@ -4473,22 +4528,28 @@ function gateAnswer(st, i) {
 function answer(c, r) {   // a head bump on an answer block
   const f = findAnswer(c, r);
   if (!f || f.st !== currentStation() || f.st.solved || f.st.swap || f.st.star || f.st.sdLock || f.a.state !== 'idle') { sfx.bump(); return; }   // any part of Kai's head counts, even an edge
+  if (tooQuick(f.st.q, gateSeen(f.st))) { f.a.shake = 12; sfx.bump(); mashNote('skip'); return; }
   f.st.shotT = G.time; f.st.quick = !f.st.blocked;
   resolveAnswer(f.st, f.a);
 }
 function resolveAnswer(st, a) {
   const cx = a.c * T + (a.cells ? T : T / 2), cy = a.r * T;
+  const took = (st.shotT ?? G.time) - (gateSeen(st) ?? st.shownAt ?? G.time), again = st.q.again || 0;
   if (a.val !== st.q.ans) {
-    // A miss swaps in a new question, so trying every block doesn't work.
-    noteFact(st.q, false, false, L.skill);
-    a.state = 'wrong'; a.shake = 20; G.mistakes++; G.streak = 0;
-    remember(st.q); st.swap = 50; missed(st.q);
+    // A miss: the blocks rest while the right answer shows, then the same question comes back with the answer on
+    // another block (twice at most, then a new question), so trying every block doesn't work.
+    mashNote(took < QUICK_MISS ? 'quick' : 'ok');
+    if (!again) { noteFact(st.q, false, false, L.skill); remember(st.q); }   // (the repeat was just shown: the fact is already marked)
+    a.state = 'wrong'; a.shake = 20; G.mistakes++; G.streak = 0; st.blocked = true;
+    st.again = again < 2 ? { ...st.q, again: again + 1, retry: false } : null; st.avoid = st.answers.findIndex(o => o.val === st.q.ans);
+    st.swap = AGAIN_T; missed(st.q);
     burst(cx, cy + T / 2, '#9a9a9a', 10, 3); sfx.wrong();
     floatText(cx, cy - 20, `Oops! ${qSolved(st.q)}`, '#ff6b6b', 30);   // always show the right answer: it comes back later
     return;
   }
-  const fast = (st.shotT ?? G.time) - (st.shownAt ?? G.time) <= fastFrames(L.skill, st.q);
-  noteFact(st.q, true, fast, L.skill); G.solved++; if (fast) G.fastN++;
+  mashNote('ok');
+  const fast = !again && (st.shotT ?? G.time) - (st.shownAt ?? G.time) <= fastFrames(L.skill, st.q);
+  noteFact(st.q, true, again ? null : fast, L.skill); G.solved++; if (fast) G.fastN++;   // (a repeat after a miss: right, but no silver)
   // the right block shatters into gems (a sea door opens)
   const seaHold = st.sea && st.need - st.got <= 1 && tmGateHold(st);   // team run in the sea: the door itself stays shut until the partner has answered too
   if (seaHold) st.tmDoor = a; else for (const [c, r] of a.cells || [[a.c, a.r]]) L.map[r][c] = '.';
@@ -4572,7 +4633,14 @@ function syncAnsBar() {
   show('ansbar');
 }
 function tapAnswer(i) {
-  const m = mode === 'play' && miniTarget(); if (m) { if (i >= 0 && i < m.vals.length) miniAnswer(m, i); syncAnsBar(); return; }
+  const m = mode === 'play' && miniTarget();
+  if (m) {
+    if (i < 0 || i >= m.vals.length || (m.off && m.off[i])) return;
+    const plain = m.kind !== 'wall' && m.kind !== 'train', at = G.miniQ === m.q ? G.miniAt : null;
+    if (plain && tooQuick(m.q, at)) { sfx.bump(); mashNote('skip'); return; }   // too fast to have read it
+    if (plain) mashNote(m.vals[i] !== m.q.ans && at != null && G.time - at < QUICK_MISS ? 'quick' : 'ok');
+    miniAnswer(m, i); syncAnsBar(); return;
+  }
   const t = answerTarget(), st = t && currentStation(); if (!st || i < 0 || i >= t.vals.length) return;
   if (st === L.arena) { const o = st.orbs[i]; if (o && o.state === 'idle') hitOrb(o); }
   else gateAnswer(st, i);
@@ -6193,7 +6261,7 @@ const wears = id => !!prog && (prog.equip.suit === id || prog.equip.band === id 
 // (a small gem magnet), 3 Night sight (more light in dark levels), 4 Swoop (bops an enemy ahead now and then), 5 Owl
 // wings (hold jump to glide). Each level keeps the ones before.
 const OWL_AT = [0, 40, 100, 200, 350, 500, 700], OWL_POW = ['Owl eyes', 'Gem catcher', 'Night sight', 'Swoop', 'Owl wings', 'Shadow clone', 'Time freeze'];   // (levels 6 and 7 added Nov 22: the owner picked the clone and time freeze)
-const goldFacts = () => Object.values((prog && prog.facts) || {}).filter(f => f.days && f.days.length >= 2 && !f.weak).length;
+const goldFacts = () => Object.values((prog && prog.facts) || {}).filter(isGold).length;
 function owlLevel() { const g = goldFacts(); let lv = 1; for (let i = 1; i < OWL_AT.length; i++) if (g >= OWL_AT[i]) lv = i + 1; return lv; }
 const owl = n => wears('pet-owl') && owlLevel() >= n;
 function owlPowerText() {
@@ -6980,6 +7048,7 @@ function drawGroom() {
 // A gear item on its own (Gear Pack page, the chest): its rows at a cell size, cached.
 const gearImgs = {};
 function gearImg(id, px) {
+  if (!GEAR[id]) return document.createElement('canvas');   // (a piece from a newer build)
   const key = id + px + '_' + shineOf(id); if (gearImgs[key]) return gearImgs[key];
   const g = GEAR[id], w = Math.max(...g.rows.map(r => r.length)), c = document.createElement('canvas'); c.width = w * px; c.height = g.rows.length * px; const trim = shineTrim(shineOf(id)), pal = gearPal(id);
   const x = c.getContext('2d'); g.rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const ch = row[i]; if (ch === '.') continue; x.fillStyle = ch === 'k' ? trim : pal[ch]; x.fillRect(i * px, j * px, px, px); } });
@@ -8418,7 +8487,7 @@ function updateEnemies() {
       if (fiery()) {
         e.dead = 'flip'; e.vy = -7; G.score += 200; sfx.stomp();
         burst(e.x + e.w / 2, e.y + e.h / 2, '#ff6a00', 10); floatText(e.x + e.w / 2, e.y, '+200');
-      } else if ((e.kind === 'pirate' || e.kind === 'roller') && P.vy > 0 && P.y + P.h - e.y < 24) pirateBop(e);
+      } else if (e.kind === 'pirate' || e.kind === 'roller') pirateHit(e);
       else if (P.vy > 0 && P.y + P.h - e.y < 18) {
         e.dead = 'squash'; e.t = 0; P.vy = keys.jump ? -11 : -7; shake(6, 3);
         burst(e.x + e.w / 2, e.y + e.h, '#ffffff', 6, 2);
@@ -8803,6 +8872,7 @@ function tickGateFx(st) {   // the opening effect of a gate (also used by patter
 }
 function updateGates() {
   updateWalls();
+  const cur = currentStation();
   for (const st of L.stations) {
     if (st.gfx && st.gfx.t < 120) tickGateFx(st);
     if (st.shakeT > 0) st.shakeT--;
@@ -8814,8 +8884,11 @@ function updateGates() {
       else { z.x += dx / d * 16; z.y += dy / d * 16; }
     }
     for (const a of st.answers) if (a.shake > 0) a.shake--;
-    if (st.swap && --st.swap === 0) setStationQ(st, freshQ(st.q.text));
+    if (st.swap && --st.swap === 0) { const q = st.again; st.again = null; setStationQ(st, q || freshQ(st.q.text), q ? st.avoid : -1); }
+    if (st === cur && !st.swap && !st.star && st.seenQ !== st.q && gateNear(st)) { st.seenQ = st.q; st.seenAt = G.time; }   // when its question is up (too-fast taps)
   }
+  const m = mode === 'play' ? miniTarget() : null;   // the same for the animal, ? boxes, stones and the rest
+  if (m && G.miniQ !== m.q) { G.miniQ = m.q; G.miniAt = G.time; }
 }
 
 // ---------------------------------------------------------------- boss entrances (owner approved: a short cinematic + name slam)
@@ -10722,7 +10795,10 @@ function storyPages() {
   };
   WORLDS.slice(0, STORY_W).forEach(world);
   pages.push(['The Castle Falls', endBody.falls()], ['Morning', endBody.morning()], ['Welcome Home', endBody.home()]);
-  if (prog.best[bossOf(STORY_W - 1)]) world(WORLDS[STORY_W], STORY_W);   // the brothers' trip (only once Kuro is home: it would give the ending away)
+  // The brothers' trip: each page once its own stage is won (the first level; the Crab at the feast), so nothing is given away.
+  const isle = STORY_W * 4, won = i => !!prog.best[i], W = WORLDS[STORY_W];
+  if (won(isle)) pages.push([`World ${STORY_W + 1}: ${W.name}`, `${sceneHTML(W.key)}<p>${W.intro}</p>`]);
+  if (won(bossOf(STORY_W))) pages.push([W.boss.name, `${sceneHTML(W.boss.kind)}<p class="freed">${BOSS_CARD[W.boss.kind]}</p>`]);
   return pages;
 }
 function storyBook(i) {
@@ -14473,7 +14549,7 @@ function raftPick(g, i) {
 function splashAt(x) { for (let i = 0; i < 10; i++) G.parts.push({ k: 'bit', x: x + (Math.random() - 0.5) * 40, y: GR * T + 8, vx: (Math.random() - 0.5) * 4, vy: -2 - Math.random() * 3, life: 30, col: ['#bfefff', '#ffffff', '#7fd0e0'][i % 3], s: 4 }); }
 // A fall into the river (a jump off the dock): back on the dock, no heart lost.
 function raftCatch(p) {
-  if (p.y < GR * T + 10) return false;
+  if (p.y < GR * T + (L.world.key === 'island' ? 8 : 10)) return false;   // (the island: as soon as islandCatch, so a finished ride returns him to the nearer beach)
   const cx = p.x + p.w / 2, rf = (L.rafts || []).find(r => cx > r.c0 * T - 10 && cx < r.c1 * T + 10);
   if (!rf) return false;
   const back = rf.done && cx > (rf.c0 + rf.c1) / 2 * T;   // after the ride: the nearer dock
@@ -14751,7 +14827,7 @@ function drawSurfFront(g) {   // over Kai: the water he stands in after a slip, 
   if (g.ph === 'slip' && g.t >= 18 && g.t < 108 && !(rf.chase && g.big > 0.3)) { ctx.fillStyle = surfColor(rf); ctx.globalAlpha = 0.72; const x = Math.floor((P.x - 14) / 6) * 6, x1 = x + 54; ctx.beginPath(); ctx.rect(x, SURF_SEA() - 14, 54, 60); ctx.save(); ctx.clip(); surfWater(rf, g, x, x1); ctx.restore(); ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 6, Math.round(surfY(rf, g, x + 27)) + 2, 42, 3); }
   g.tiles = null;
   if (!g.q || (g.ph !== 'ask' && !(g.ph === 'slip' && g.t < 100))) return;
-  g.tiles = g.opts.map((v, j) => ({ x: rf.x + 46 + j * 62, y: GR * T - 4.6 * T, w: 52, h: 40 }));
+  const x0 = Math.min(rf.x + 46, cam + VW - 190); g.tiles = g.opts.map((v, j) => ({ x: x0 + j * 62, y: GR * T - 4.6 * T, w: 52, h: 40 }));
   drawAskTiles(g);
 }
 function islandTable(px, b) {   // a little bamboo table for the fruit
@@ -14963,8 +15039,8 @@ function isleMark(q, right, shownAt, x, y) {   // what every answer does: the Fa
   else { G.mistakes++; G.streak = 0; remember(q); missed(q); sfx.wrong(); floatText(x, y - 40, `Oops! ${qSolved(q)}`, '#ff6b6b', 24); }
 }
 function isleGems(p, r = 28) { for (const c of L.coins) if (!c.taken && !c.gold && Math.abs(c.x - p.x - p.w / 2) < r && c.y > p.y - 16 && c.y < p.y + p.h + 14) { c.taken = true; G.coins += c.v; G.score += 100 * c.v; gemSound(); flyGem(c.x, c.y, c.v); } }
-function isleTick(p) { const hp = G.hopV; if (hp) { if (p.onGround || --hp.t < 0 || keys.left) G.hopV = null; else if (keys.right) p.vx = hp.v - 0.38; } for (const o of L.isle) { const h = ISLE[o.k]; if (h.tick) h.tick(o, p); } return !!G.isle && ISLE[G.isle.o.k].ride(p); }
-function isleMove(p, feet, fall) { for (const o of L.isle) { const h = ISLE[o.k]; if (h.move) h.move(o, p, feet, fall); } }
+function isleTick(p) { const hp = G.hopV; if (hp) { if (p.onGround || --hp.t < 0 || keys.left) G.hopV = null; else if (keys.right) p.vx = hp.v - 0.38; } const lv = L; for (const o of lv.isle) { const h = ISLE[o.k]; if (h.tick) h.tick(o, p); if (L !== lv) return true; } headPull(p); return (!!G.isle && ISLE[G.isle.o.k].ride(p)) || (!!L.tide && hatHold(L.isle[0], p)); }   // (stops when a thing takes him to another level: in or out of the tide cave)
+function isleMove(p, feet, fall) { const lv = L; for (const o of lv.isle) { const h = ISLE[o.k]; if (h.move) h.move(o, p, feet, fall); if (L !== lv) return; } }
 function drawIsle(part) { for (const o of L.isle) if (isleNear(o)) { const h = ISLE[o.k]; if (h[part]) h[part](o); } }
 // The dolphin race (Turtle Bay, in place of the current tunnel): a dolphin joins Kai and they swim on together. A right answer: he
 // grabs its fin and they shoot ahead through a ring of gems. A miss: the dolphin swims a circle round him while the right answer
@@ -14978,7 +15054,7 @@ ISLE.race = {
     [1800, 2400].forEach((f, i) => tone(f, 0.12, 'sine', 0.03, f + 600, i * 0.14));
   },
   ride(p) {
-    const g = G.isle, o = g.o, lane = L.water - 6, cx = p.x + p.w / 2; g.t++; if (g.wait > 0) g.wait--;
+    const g = G.isle, o = g.o, lane = L.water - 6 + o.low, cx = p.x + p.w / 2; g.t++; if (g.wait > 0) g.wait--;
     const X0 = (o.c0 + 5 + g.k * RACE_LEG) * T, hold = X0 + 3.4 * T;
     let want = 2.6, tx = cx + 46, ty = p.y + p.h + 22, k = 0.12;
     if (g.ph === 'meet') { if (g.t > 40) { g.ph = 'ask'; g.t = 0; ISLE.race.next(g); } }
@@ -15005,13 +15081,13 @@ ISLE.race = {
     if (right) { g.good++; g.ph = 'dash'; g.q = null; tone(300, 0.5, 'sine', 0.05, 1100); } else { g.ph = 'circle'; g.wait = 110; }
   },
   back(o) {
-    for (let k = 0; k < 3; k++) drawRing(raceRing(o, k), L.water - 6, false, G.isle && G.isle.o === o && G.isle.k === k);
+    for (let k = 0; k < 3; k++) drawRing(raceRing(o, k), L.water - 6 + o.low, false, G.isle && G.isle.o === o && G.isle.k === k);
     const g = G.isle; if (g && g.o === o) bayPic('dolphin', g.dx, g.dy, 4, g.face || 1, { a: g.ph === 'meet' ? Math.min(1, g.t / 12) : 1, rot: g.rot + (g.ph === 'dash' ? Math.sin(tick * 0.4) * 0.07 : 0) });
   },
   front(o) {
-    for (let k = 0; k < 3; k++) drawRing(raceRing(o, k), L.water - 6, true, G.isle && G.isle.o === o && G.isle.k === k);
+    for (let k = 0; k < 3; k++) drawRing(raceRing(o, k), L.water - 6 + o.low, true, G.isle && G.isle.o === o && G.isle.k === k);
     const g = G.isle; if (!g || g.o !== o) return; g.tiles = null;
-    if (g.q && (g.ph === 'ask' || g.ph === 'circle')) { g.tiles = g.opts.map((v, j) => ({ x: P.x + 58 + j * 62, y: L.water + 2.5 * T, w: 52, h: 40 })); drawAskTiles(g); }
+    if (g.q && (g.ph === 'ask' || g.ph === 'circle')) { g.tiles = g.opts.map((v, j) => ({ x: P.x + 58 + j * 62, y: L.water + 2.5 * T + o.low, w: 52, h: 40 })); drawAskTiles(g); }
   },
 };
 function drawRing(x, y, front, on) {   // a ring of light bubbles to swim through: its far side behind Kai, its near side in front
@@ -15027,7 +15103,8 @@ const headHit = (p, x, y, w) => p.vy < 0 && Math.abs(p.x + p.w / 2 - x) < w && p
 ISLE.bowl = {
   tick(o, p) {
     o.t++; const Y = GR * T - 13;
-    if (o.st === 'ask' && o.on) for (let i = 0; i < 3 && o.st === 'ask'; i++) if (headHit(p, o.nuts[i].x, GR * T - ISLE_LOG + 6, 34)) { p.vy = 1; ISLE.bowl.pick(o, i); }
+    if (o.st === 'ask' && o.on && o.t % 26 === 0) tone([330, 392, 494][o.t / 26 % 3], 0.07, 'triangle', 0.028, 200);   // knock, knock, knock: the coconuts hop in turn, asking to be bonked
+    if (o.st === 'ask' && o.on) for (let i = 0; i < 3 && o.st === 'ask'; i++) if (headHit(p, o.nuts[i].x, GR * T - ISLE_LOG + 6, 34)) { p.vy = 1; const m = miniTarget(); if (m && m.q === o.q) tapAnswer(i); }   // (the same way as the buttons: the too-fast check, the guess count)
     for (const n of o.nuts) {
       if (n.st !== 'roll' && n.st !== 'drop') continue;
       n.vy += 0.5; n.x += n.vx; n.y += n.vy; n.a += n.vx * 0.075;
@@ -15056,13 +15133,16 @@ ISLE.bowl = {
       drawGem(o.pins - 12, b - 48, 5, tick * 0.05); drawGem(o.pins + 13, b - 48, 5, 1 + tick * 0.05);
       [[-24, 0], [0, 0], [24, 0], [-12, 34], [12, 34], [0, 68]].forEach(([dx, dy], i) => drawPin(o.pins + dx, b - 18 - dy, i % 2 ? 0.05 : -0.05));
     } else for (const l of o.logs) drawPin(l.x, l.y, l.a);
+    const hopOf = i => { const k = (o.t - i * 26 + 78) % 78; return k < 22 ? Math.sin(k / 22 * Math.PI) * 12 : 0; };
+    if (o.st === 'ask' && o.on) glowAt(o.pins, b - 48, 60, `rgba(255,226,120,${0.45 + 0.15 * Math.sin(tick * 0.09)})`);
     o.nuts.forEach((n, i) => {
-      const lit = o.st === 'wrong' && n.val === o.q.ans; if (n.st === 'log' && (o.on || lit)) glowAt(n.x, n.y, 30, lit ? 'rgba(120,255,160,.7)' : 'rgba(255,240,170,.5)');
-      bigNut(n.x, n.y - (o.on && n.st === 'log' ? Math.abs(Math.sin(tick * 0.08 + i)) * 2 : 0), n.a);
+      const lit = o.st === 'wrong' && n.val === o.q.ans; if (n.st === 'log' && (o.on || lit)) glowAt(n.x, n.y, lit ? 30 : 38 + hopOf(i), lit ? 'rgba(120,255,160,.7)' : `rgba(255,236,140,${0.6 + hopOf(i) * 0.03})`);
+      bigNut(n.x, n.y - (o.on && n.st === 'log' ? hopOf(i) : 0), n.a);
       if (n.st !== 'log') return;
-      const [c1] = ansCol(i); ctx.globalAlpha = o.st !== 'ask' && !lit ? 0.4 : 1; ctx.fillStyle = lit ? '#2ecc71' : c1; rrect(n.x - 25, n.y - 48, 50, 32, 8); ctx.fill(); ctx.fillStyle = lit ? '#d4ffe2' : '#ffffff'; rrect(n.x - 22, n.y - 45, 44, 26, 6); ctx.fill();   // its number, on a white plate
-      ctx.font = `${String(n.val).length > 3 ? 16 : 20}px "Lilita One", "Trebuchet MS", sans-serif`; ctx.fillStyle = '#1a1426'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.on || o.st !== 'ask' ? n.val : '?', n.x, n.y - 31); ctx.globalAlpha = 1;
-      if (!isTouch && o.on) keyTag(ANS_KEYS(3)[i], n.x + 24, n.y - 46);
+      const ny = n.y - (o.on ? hopOf(i) : 0);   // (its number hops with it)
+      const [c1] = ansCol(i); ctx.globalAlpha = o.st !== 'ask' && !lit ? 0.4 : 1; ctx.fillStyle = lit ? '#2ecc71' : c1; rrect(n.x - 25, ny - 48, 50, 32, 8); ctx.fill(); ctx.fillStyle = lit ? '#d4ffe2' : '#ffffff'; rrect(n.x - 22, ny - 45, 44, 26, 6); ctx.fill();   // its number, on a white plate
+      ctx.font = `${String(n.val).length > 3 ? 16 : 20}px "Lilita One", "Trebuchet MS", sans-serif`; ctx.fillStyle = '#1a1426'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.on || o.st !== 'ask' ? n.val : '?', n.x, ny - 31); ctx.globalAlpha = 1;
+      if (!isTouch && o.on) keyTag(ANS_KEYS(3)[i], n.x + 24, ny - 46);
     });
   },
 };
@@ -15114,7 +15194,7 @@ ISLE.dune = {
   move(o, p) {
     const x = p.x + p.w / 2 - o.x, h = duneH(x); if (h <= 0 || p.y + p.h < GR * T - h - 5 || p.vy < 0) return;
     p.y = GR * T - h - p.h; p.vy = 0; p.onGround = true;
-    if (x > DUNE_UP + 6 && x < DUNE_LEN) { G.isle = { o, ph: 'slide', v: Math.max(2.5, p.vx), t: 0 }; tone(500, 0.9, 'sine', 0.035, 200); }
+    if (x > DUNE_UP + 6 && x < DUNE_LEN && !(keys.left && !keys.right)) { G.isle = { o, ph: 'slide', v: Math.max(2.5, p.vx), t: 0 }; tone(500, 0.9, 'sine', 0.035, 200); }
   },
   ride(p) {
     const g = G.isle, o = g.o; g.t++; p.face = 1; p.inv = Math.max(p.inv, 0); keys.jumpPressed = false; p.jbuf = 0;
@@ -15160,7 +15240,7 @@ ISLE.bounce = {
     for (const q of o.pads) {
       if (Math.abs(cx - q.x) > q.w / 2 + 6) continue;
       if (q.i ? !(fall > 0 && feet <= q.y + 8 && p.y + p.h >= q.y) : !(p.onGround && p.y + p.h > q.y)) continue;
-      const big = keys.jump, vy = big ? -17.6 : -14.2, next = o.pads[q.i + 1], top = q.y - vy * vy / 1.1;
+      const slam = endPound(), big = keys.jump || slam, vy = slam ? -19 : big ? -17.6 : -14.2, next = o.pads[q.i + 1], top = q.y - vy * vy / 1.1;
       p.y = q.y - p.h; p.vy = vy; p.bounce = true; p.onGround = false; p.squash = -10; p.jbuf = 0; q.sq = 16;
       const air = -vy / 0.55 + Math.sqrt(Math.max(0, (next ? next.y : GR * T) - top) / 0.275); G.hopV = next ? { v: (next.x - cx) / air, t: air + 4 } : null;
       tone(big ? 300 : 240, 0.28, 'triangle', 0.055, big ? 1000 : 720); burst(cx, q.y, q.i ? '#ffffff' : '#7ed07a', 6, 2);
@@ -15236,18 +15316,26 @@ ISLE.tide = {
     const x = o.out, y = GR * T; poly([[x - 34, y], [x - 24, y - 14], [x - 8, y - 20], [x + 12, y - 18], [x + 26, y - 10], [x + 34, y]], '#3a3a44'); poly([[x - 24, y - 14], [x - 8, y - 20], [x + 12, y - 18], [x + 4, y - 12]], '#5c5c68'); ctx.fillStyle = '#9fe6f2'; ctx.fillRect(x - 9, y - 21, 18, 5);
   },
 };
+const HAT_ON = 110, HAT_END = 150;   // the hat rises from the chest and lands on his head: both brothers wait and watch
+function wearHat() { if (!gearOn('captain')) wearGear('captain'); save(); }
+function hatHold(o, p) {
+  if (!(o.rise > 0 && o.rise < HAT_END)) return false;
+  p.vx = 0; p.vy = Math.min(p.vy + 0.55, 12); moveY(p); if (p.onGround) p.bounce = false; if (o.rise === HAT_ON) { p.vy = -6; p.onGround = false; }
+  p.face = o.x > p.x + p.w / 2 ? 1 : -1; p.jbuf = 0; keys.jumpPressed = keys.gearPressed = false; if (p.squash > 0) p.squash--; else if (p.squash < 0) p.squash++; G.pound = null; G.charge = 0;
+  return true;
+}
 ISLE.cave = {
   tick(o, p) {
-    if (o.open > 0 && o.open < 40) o.open++; giftTick(p);   // (Kuro comes along)
+    if (o.open > 0 && o.open < 40) o.open++; if (!(o.rise > 0 && o.rise < HAT_END)) giftTick(p);   // (Kuro comes along; during the hat's moment updatePlayer does this)
     const mate = L.isle[1]; if (o.rise > 0 && o.rise < 200) o.rise++;
     if (!o.open && mate.hp <= 0 && overlap(p, { x: o.x - 26, y: o.y - 36, w: 52, h: 36 })) {   // the treasure: the lid pops, gems pour out; the first time the captain's hat rises out of it and onto Kai's head
       const first = !(prog.gearOwned || []).includes('captain'); o.open = 1; payGems(o.x, o.y - 40, first ? 15 : 10); sfx.win(); shake(8, 4); G.broHop = 90; confetti(o.x, o.y - 40);
       for (let i = 0; i < 26; i++) G.parts.push({ k: 'bit', x: o.x + (Math.random() - 0.5) * 30, y: o.y - 34, vx: (Math.random() - 0.5) * 7, vy: -6 - Math.random() * 7, life: 60, col: ['#3ae374', '#4cc9f0', '#ffd23f', '#ff5a6e'][i % 4], s: 7 });
       if (first) { o.rise = 1; prog.gearOwned = [...new Set([...(prog.gearOwned || []), 'captain'])]; prog.newPack = true; save(); }   // (owned at once, so nothing is lost if he leaves)
     }
-    if (o.rise === 110) { if (!gearOn('captain')) wearGear('captain'); save(); [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.18, 'triangle', 0.05, null, i * 0.09)); burst(p.x + p.w / 2, p.y, '#ffd23f', 14, 3); }
+    if (o.rise === HAT_ON) { wearHat(); G.broHop = 60; [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.18, 'triangle', 0.05, null, i * 0.09)); burst(p.x + p.w / 2, p.y, '#ffd23f', 14, 3); }
     if (p.x > 46.4 * T || p.x < 1.9 * T) {   // a spout carries him up and out: one behind the treasure, one by the way in (so he can always leave)
-      const x = G.tideOut; puff(); L = G.saved.L; G.saved = null; p.x = x - p.w / 2; p.y = GR * T - p.h - 20; p.vx = 3.5; p.vy = -13.5; p.bounce = true; p.onGround = false; G.hist = []; G.parts = []; G.checkpoint = Math.max(G.checkpoint, x);
+      const x = G.tideOut; if (o.rise > 0 && o.rise < HAT_ON) { o.rise = HAT_ON; wearHat(); } puff(); L = G.saved.L; G.saved = null; p.x = x - p.w / 2; p.y = GR * T - p.h - 20; p.vx = 3.5; p.vy = -13.5; p.bounce = true; p.onGround = false; G.hist = []; G.parts = []; G.checkpoint = Math.max(G.checkpoint, x);
       splashAt(x); for (let i = 0; i < 24; i++) G.parts.push({ k: 'bit', x: x + (Math.random() - 0.5) * 20, y: GR * T - 16, vx: (Math.random() - 0.5) * 3, vy: -5 - Math.random() * 7, life: 44, col: ['#ffffff', '#bfefff', '#7fd8e8'][i % 3], s: 5 }); tone(300, 0.5, 'sine', 0.05, 900);
     }
   },
@@ -15258,6 +15346,7 @@ ISLE.cave = {
     if (up) { ctx.fillStyle = '#ffd23f'; ctx.fillRect(x - 24, y - 32, 48, 7); for (let i = 0; i < 5; i++) drawGem(x - 20 + i * 10, y - 34, i % 2 ? 5 : 1, i); }
     ctx.fillStyle = '#a0703a'; ctx.fillRect(x - 28, y - 40 - up * 16, 56, up ? 10 : 15); ctx.fillStyle = '#c99a3a'; ctx.fillRect(x - 28, y - 40 - up * 16, 56, 3); ctx.fillStyle = '#ffd23f'; if (!up) ctx.fillRect(x - 5, y - 29, 10, 9);
     if (o.rise > 0 && o.rise < 112) { const u = Math.min(1, o.rise / 45), v = clamp((o.rise - 70) / 40, 0, 1), hx = x + (P.x + P.w / 2 - x) * v, hy = y - 40 - u * 74 + (P.y - 6 - (y - 114)) * v; glowAt(hx, hy + 8, 62, 'rgba(255,226,120,.8)'); gearPix(ctx, 'captain', Math.round(hx) - 36, Math.round(hy) + 20, 4, false); }
+    if (L.isle[1].hp <= 0) glowAt(47.4 * T, GR * T - 90, 130, `rgba(255,236,150,${0.55 + 0.2 * Math.sin(tick * 0.08)})`);   // this way out!
     for (const sx of [1.6 * T, 47.4 * T]) {   // the spouts
       const b = GR * T, h = b - 2.4 * T; ctx.fillStyle = 'rgba(200,244,255,.5)'; for (let i = 0; i < 7; i++) ctx.fillRect(sx - 20 + i * 6, b - h + Math.sin(tick * 0.2 + i) * 10, 5, h);
       ctx.fillStyle = '#ffffff'; for (let i = 0; i < 12; i++) ctx.fillRect(sx - 22 + (i * 17) % 44, b - ((tick * 7 + i * 41) % (b - 60)), 5, 12); ctx.fillStyle = '#3a3a44'; ctx.fillRect(sx - 26, b - 10, 52, 12);
@@ -15279,7 +15368,25 @@ function tideRock(x, y, r, c) {   // dark sea rock, wet on top
 // one who rolls barrels, one with a little cannon in a rowing boat. Landing on a pirate bounces Kai up (much higher with jump held, and
 // on to the next one while he keeps running); the pirate plops down dizzy and stays out of it, a gem pops out. From the side they cost
 // a heart like any walker (hurt(): "Never get hurt", shields and so on all count).
-function isleHop(p, vy, y, next) { p.vy = vy; p.bounce = true; p.onGround = false; p.jbuf = 0; const air = 2 * -vy / 0.55; G.hopV = next ? { v: clamp((next(air) - p.x - p.w / 2) / air, 0.6, 4.6), t: air + 6 } : null; }
+// A bounce always ends a Ground Pound (the Samurai Helmet): without this Kai hung over the pad for ever, pounding and bouncing.
+function endPound() { const on = !!G.pound; G.pound = null; if (on) { shake(10, 5); tone(70, 0.3, 'square', 0.06, 40); } return on; }
+function isleHop(p, vy, y, next) { if (endPound()) vy = Math.min(vy, -13); p.vy = vy; p.bounce = true; p.onGround = false; p.jbuf = 0; const air = 2 * -vy / 0.55; G.hopV = next ? { v: clamp((next(air) - p.x - p.w / 2) / air, 0.6, 4.6), t: air + 6 } : null; }
+// Meeting a pirate, Mario-style and forgiving: coming down on any part of him is a bounce; a little moment of safety after each
+// bounce; on the way up past his head nothing happens; only running into his side hurts (and the edges of the box don't count).
+function pirateHit(e) {
+  const p = P, feet = p.y + p.h - e.y, air = tick - (G.airT || -99) < 14;   // (air: he came down just now, so landing right at his feet still counts)
+  if ((p.vy > 0 && !p.onGround) || air || (G.pound && p.vy > 0)) { pirateBop(e); return; }
+  if (tick - (G.bopT || -999) < 45 || (p.vy < 0 && feet < e.h * 0.6)) return;
+  if (Math.min(p.x + p.w, e.x + e.w) - Math.max(p.x, e.x) < 7) return;
+  if (!forgive(e)) hurt();
+}
+function headPull(p) {   // falling near a pirate's head: a small pull towards it, so a jump that is nearly right is right
+  if (!p.onGround && p.vy > 0) G.airT = tick;
+  if (p.onGround || p.vy < 1 || G.raft || G.glide > 0) return;
+  const cx = p.x + p.w / 2; const dir = keys.right && !keys.left ? 1 : keys.left && !keys.right ? -1 : 0; let b = null, bd = 999;
+  for (const e of L.enemies) if (!e.dead && !e.forgiven && (e.kind === 'pirate' || e.kind === 'roller')) { const s = e.x + e.w / 2 - cx, d = Math.abs(s), up = e.y - p.y - p.h; if (d < bd && d < (!dir ? 60 : s * dir > 0 ? 125 : 26) && up > -30 && up < 130) { bd = d; b = e; } }   // (further ahead of him than behind)
+  if (!b) return; p.x += clamp((b.x + b.w / 2 - cx) * 0.16, -3.2, 3.2);
+}
 function pirateBop(e) {
   const p = P, cx = p.x + p.w / 2, big = keys.jump, n = L.enemies.filter(o => !o.dead && o !== e && (o.kind === 'pirate' || o.kind === 'roller') && o.x + 12 - cx > 2 * T && o.x + 12 - cx < 7 * T).sort((a, b) => a.x - b.x)[0];
   e.dead = 'dizzy'; e.t = 0; e.y = Math.round((e.y + e.h) / T) * T - e.h; p.y = Math.min(p.y, e.y - p.h + 14); isleHop(p, big ? -13 : -9.6, e.y, n && (air => n.x + 12 + n.vx * air * 0.5));
@@ -15298,12 +15405,19 @@ function barrelTick(e) {   // a rolling barrel: jump over it, or land on top: it
 }
 ISLE.crew = {}; ISLE.roll = {};
 ISLE.cannon = {   // a slow ball in a high arc; a mark on the sand shows where it comes down from the moment it is fired
+  // Gentle: no ball lands while a question is up (one in the air goes pop), it aims ahead of Kai (a little to the side when he
+  // stands still), and after a hit the pirate waits a good while. Slower still in Easy mode and for the K skills.
   tick(o, p) {
-    const cx = p.x + p.w / 2, s = o.shot, on = cx > (o.c0 + 3) * T && cx < (o.c1 - 7) * T && !answerTarget() && mode === 'play';
-    if (s) { s.t++; const u = s.t / s.n; s.x = s.x0 + (s.x1 - s.x0) * u; s.y = s.y0 + (GR * T - 10 - s.y0) * u - Math.sin(u * Math.PI) * 210; if (!s.hit && u > 0.8 && circleHits(s.x, s.y, 11, p)) { s.hit = true; hurt(); } if (u >= 1) { burst(s.x, GR * T - 4, '#e8d2a0', 14, 4); shake(5, 2); sfx.bump(); o.shot = null; o.t = 0; } return; }
-    if (!on) { o.t = 0; return; }
-    if (++o.t > 96) { const x1 = clamp(cx + p.vx * 34, (o.c0 + 2) * T, (o.c1 - 3) * T); o.shot = { t: 0, n: 104, x0: o.x - 30, y0: GR * T - 92, x1, x: o.x, y: 0 }; o.kick = 14; tone(90, 0.3, 'square', 0.05, 45); }
-    if (o.kick > 0) o.kick--;
+    const cx = p.x + p.w / 2, s = o.shot, ask = !!answerTarget(), on = cx > (o.c0 + 3) * T && cx < (o.c1 - 7) * T && !ask && mode === 'play', soft = prog.easy || GRADES[0].picks.includes(prog.skill);
+    if (o.kick > 0) o.kick--; if (o.rest > 0) o.rest--;
+    if (s) {
+      s.t++; const u = s.t / s.n; s.x = s.x0 + (s.x1 - s.x0) * u; s.y = s.y0 + (GR * T - 10 - s.y0) * u - Math.sin(u * Math.PI) * 210;
+      if (ask) { for (let i = 0; i < 10; i++) G.parts.push({ k: 'bit', x: s.x, y: s.y, vx: (Math.random() - 0.5) * 3, vy: -1 - Math.random() * 2, up: true, life: 26, col: i % 2 ? '#ffffff' : '#d8d2c8', s: 5 }); tone(300, 0.2, 'sine', 0.03, 140); o.shot = null; o.t = 0; return; }
+      if (!s.hit && u > 0.8 && circleHits(s.x, s.y, 11, p)) { s.hit = true; if (P.inv <= 0) o.rest = soft ? 600 : 400; hurt(); }
+      if (u >= 1) { burst(s.x, GR * T - 4, '#e8d2a0', 14, 4); shake(5, 2); sfx.bump(); o.shot = null; o.t = 0; } return;
+    }
+    if (!on || o.rest > 0) { o.t = 0; return; }
+    if (++o.t > (soft ? 190 : 110)) { const x1 = clamp(cx + (Math.abs(p.vx) < 1 ? (p.face || 1) * 84 : p.vx * 34), (o.c0 + 2) * T, (o.c1 - 3) * T); o.shot = { t: 0, n: soft ? 124 : 104, x0: o.x - 30, y0: GR * T - 92, x1, x: o.x, y: 0 }; o.kick = 14; tone(90, 0.3, 'square', 0.05, 45); }
   },
   back(o) {
     const y = GR * T - 58 + Math.round(Math.sin(tick * 0.04) * 2), x = o.x + (o.kick > 0 ? o.kick * 0.5 : 0), lit = o.t > 46 && !o.shot;
@@ -15838,10 +15952,11 @@ function drawTipPic(pic, x, y, w, h, big = 18) {   // big: the largest ten-frame
       }
     }
   } else if (pic.k === 'array') {   // rows of dots; every fifth column is a different colour to help counting
-    const cell = Math.min(16, h / pic.rows, (w - 40) / pic.cols), x0 = x + (w - cell * pic.cols) / 2, y0 = y + (h - cell * pic.rows) / 2;
+    const tight = w < 230 && L.world.key === 'island';   // (a narrow box: the words get their own room on the left. The island only, so far)
+    const cell = Math.min(16, h / pic.rows, (w - (tight ? 78 : 40)) / pic.cols), x0 = tight ? x + 72 + (w - 74 - cell * pic.cols) / 2 : x + (w - cell * pic.cols) / 2, y0 = y + (h - cell * pic.rows) / 2;
     for (let r = 0; r < pic.rows; r++) for (let c = 0; c < pic.cols; c++) dot(x0 + c * cell + cell / 2, y0 + r * cell + cell / 2, cell * 0.36, Math.floor(c / 5) % 2 ? '#4aa8ff' : '#ff5a5a');
     ctx.font = '15px "Lilita One", "Trebuchet MS", sans-serif'; ctx.fillStyle = '#ffd23f';
-    ctx.fillText(`${pic.rows} rows of ${pic.cols}`, x0 - 40 < x ? x + w - 46 : x0 - 46, y + h / 2);
+    ctx.fillText(`${pic.rows} rows of ${pic.cols}`, tight ? x + 36 : x0 - 40 < x ? x + w - 46 : x0 - 46, y + h / 2, tight ? 64 : undefined);
   } else if (pic.k === 'groups') {   // circles with the same number of dots in each
     const g = pic.g, rad = Math.min(h / 2 - 4, (w - 10) / g / 2.2), per = pic.each;
     for (let i = 0; i < g; i++) {
@@ -16016,11 +16131,12 @@ function drawHUD() {
     for (let i = 0; i < n; i++) { const dx = VW / 2 + (i - (n - 1) / 2) * 14; ctx.fillStyle = i < done ? '#ffd23f' : 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(dx, dy, 4, 0, 7); ctx.fill(); }
   }
   if (G.missPic && G.missPic.t > 0) {   // after a miss: the right answer as a picture, with its equation
-    const mp = G.missPic, pw = narrow ? 300 : 360, ph = 70, px = VW / 2 - pw / 2, py = L.water ? GR * T + 8 : by + 92;
+    const mp = G.missPic, pw = narrow ? 300 : 360, ph = 70, px = VW / 2 - pw / 2, py = L.bay ? VH - ph - 4 : L.water ? GR * T + 8 : by + 92;
     ctx.globalAlpha = Math.min(1, mp.t / 20, (170 - mp.t + 1) / 10);
     ctx.fillStyle = 'rgba(20,20,50,.8)'; rrect(px, py, pw, ph, 12); ctx.fill(); ctx.strokeStyle = '#ff9aa5'; ctx.lineWidth = 2; ctx.stroke();
     drawTipPic(mp.pic, px + 4, py + 4, pw * 0.58, ph - 8, 22);
     ctx.font = '24px "Lilita One", "Trebuchet MS", sans-serif'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    { const tw = ctx.measureText(mp.txt).width, room = pw * 0.4; if (L.world.key === 'island' && tw > room) ctx.font = `${Math.floor(24 * room / tw)}px "Lilita One", "Trebuchet MS", sans-serif`; }   // (a long equation shrinks to fit the box)
     ctx.fillText(mp.txt, px + pw * 0.79, py + ph / 2 + 1); ctx.globalAlpha = 1;
   } else if (pic) {   // the picture in a small panel under the banner, same style as the banner
     const pw = narrow ? 210 : 250, px = VW / 2 - pw / 2, py = L.water ? GR * T + 8 : by + 92;   // the sea: down on the sand, clear of Kai at the surface
@@ -16314,7 +16430,7 @@ function buildMenu() {
   });
   $('badgeMenu').textContent = `${liveBadges().filter(x => prog.badges[x.id]).length}/${liveBadges().length}`;
   $('journalMenu').textContent = `${pagesFound()}/${JOURNAL.length}`;
-  $('packMenu').textContent = `${(prog.gearOwned || []).length}/${gearShown().length}${prog.newPack ? ' ★' : ''}`;
+  $('packMenu').textContent = `${(prog.gearOwned || []).filter(id => GEAR[id]).length}/${gearShown().length}${prog.newPack ? ' ★' : ''}`;
   countUp($('bankMenu'), prog.bank);
   // The world map: four coloured zones with a winding path; Kai stands on the newest level.
   $('special').innerHTML = feastOpen() ? `<div class="feastrow">${FEAST_NAMES.map((nm, p) => { const open = feastOpenPart(p), done = feastProg().done[p];   // The Road to the Feast: three parts, each opens when the one before is finished
@@ -17593,7 +17709,7 @@ let fbSum = true;   // the Fact Book opens on the summary page; tapping a skill 
 function openFacts() { fbAt = Math.max(0, PATH.indexOf(prog.skill)); fbSum = true; hide('menu'); renderFacts(); show('facts'); }
 function factSkill(id) { const i = PATH.indexOf(id); if (i < 0) return; fbAt = i; fbSum = false; audio(); renderFacts(); }
 // Facts the player misses most (missed, or right but slow twice), for the summary's "Needs practice" box.
-const weakFacts = (n = 8) => Object.values(prog.facts).filter(f => f.weak || f.practice).sort((a, b) => (b.weak - a.weak) || (b.miss - a.miss) || (b.last - a.last)).slice(0, n);
+const weakFacts = (n = 8) => Object.values(prog.facts).filter(f => (f.weak || f.practice) && inReach(f)).sort((a, b) => (b.weak - a.weak) || (b.miss - a.miss) || (b.last - a.last)).slice(0, n);
 // The summary (owner asked: an easy-to-read overview first, tap to dive in): what he's working on now, one row per kind
 // of math in his grade track (a gold / silver / practice / new bar over all its facts, skill chips), kinds still to come,
 // and the facts that need practice with a Practice button.
@@ -17699,10 +17815,10 @@ function dojoQuestions() {
   // facts first, then new ones from the skill the kid is on in that set.
   const fplan = focusOn() && prog.auto ? trackPlan() : null, fx = fplan ? focusState(fplan, focusOn()) : null;
   const fsk = fx ? SKILL[fx.t.ids[Math.min(fx.f, fx.t.ids.length - 1)]] : null, fop = fsk && { add: '+', sub: '−', mul: '×', div: '÷' }[fsk.cat];
-  const all = Object.values(prog.facts).filter(f => !fop || (f.q && f.q.op === fop));
+  const all = Object.values(prog.facts).filter(f => inReach(f) && (!fop || (f.q && f.q.op === fop)));
   shuffle(all.filter(f => f.weak || f.practice)).slice(0, 4).forEach(f => add(f.q));
   shuffle(all.filter(f => !f.weak && !f.practice && f.days.length === 1 && f.days[0] < d)).slice(0, 4).forEach(f => add(f.q));
-  shuffle(all.filter(f => !f.weak && f.days.length >= 2 && d - f.last >= 4)).slice(0, 2).forEach(f => add(f.q));
+  shuffle(all.filter(f => isGold(f) && d - f.last >= 4)).slice(0, 2).forEach(f => add(f.q));
   for (let i = 0; out.length < DOJO_N && i < 60; i++) add((fsk || curSkill()).gen());
   return shuffle(out);
 }
@@ -19000,11 +19116,11 @@ function famMath() {   // what the parent page shows: grade, belt, each kind of 
   const pl = curPlayer(), plan = trackPlan(), facts = Object.values(prog.facts || {});
   const said = f => qSolved(f.q);
   const tracks = plan ? plan.sts.map(x => ({ n: x.t.name, p: Math.round(x.frac * 100), now: x.done ? '' : SKILL[x.t.ids[x.f]].name, wait: !!x.waiting, lock: !!x.locked })) : [];
-  const weak = facts.filter(f => f.weak).sort((a, b) => b.miss - a.miss || b.last - a.last).slice(0, 8).map(said);
-  const slow = facts.filter(f => !f.weak && f.practice).sort((a, b) => b.last - a.last).slice(0, 8).map(said);
+  const weak = facts.filter(f => f.weak && inReach(f)).sort((a, b) => b.miss - a.miss || b.last - a.last).slice(0, 8).map(said);
+  const slow = facts.filter(f => !f.weak && f.practice && inReach(f)).sort((a, b) => b.last - a.last).slice(0, 8).map(said);
   const sk = SKILL[prog.skill], kp = sk ? skillProgress(sk) : null;
   return { grade: plan ? GRADES[plan.gi].name : GRADE[pl.grade] ? GRADE[pl.grade].name : '', skill: sk ? sk.name : '', skillP: kp ? Math.round(kp.learned / Math.max(1, kp.n) * 100) : 0,
-    belt: currentBelt().name, focus: typeof focusReport === 'function' ? focusReport() : null, tracks, weak, slow, gold: facts.filter(f => f.days && f.days.length >= 2 && !f.weak).length, levels: Object.keys(prog.best || {}).length, auto: !!prog.auto, gid: GRADE[pl.grade] ? pl.grade : '' };
+    belt: currentBelt().name, focus: typeof focusReport === 'function' ? focusReport() : null, tracks, weak, slow, gold: facts.filter(isGold).length, levels: Object.keys(prog.best || {}).length, auto: !!prog.auto, gid: GRADE[pl.grade] ? pl.grade : '' };
 }
 function famSuggest(m) {   // a few plain sentences for the parent
   const out = [];
@@ -19063,7 +19179,7 @@ function famPush(keep) {   // send this player's report
   const days = {}; for (let i = 0; i < 7; i++) { const d = new Date(); d.setDate(d.getDate() - i); const k = dayStr(d); days[k] = famSecs(k); }
   const pl = curPlayer(), m = famMath(), where = mode === 'play' && G && STAGES[G.idx] ? (STAGES[G.idx].boss ? `${WORLDS[STAGES[G.idx].w].boss.name}` : STAGES[G.idx].name) : mode === 'race' ? 'a race' : '';
   if (!playerIconURL[pl.icon]) playerIcon(pl.icon);
-  const body = { pic: playerIconURL[pl.icon] || '', grade: pl.grade || '', seen: { '.sv': 'timestamp' }, where, days, math: m, sugg: famSuggest(m), v: 1, more: prog.moreUsed || 0 };
+  const body = { pic: playerIconURL[pl.icon] || '', grade: pl.grade || '', seen: { '.sv': 'timestamp' }, where, days, math: m, sugg: famSuggest(m), v: 1, more: prog.moreUsed || 0, safe: !!prog.safe, mash: famMash() };
   fetch(famUrl(`/kids/${famKid()}`), { method: 'PATCH', body: JSON.stringify(body), keepalive: !!keep }).catch(() => {});
   fetch(famUrl(`/time/${famKid()}/${famDev}`), { method: 'PUT', body: JSON.stringify(prog.time || {}), keepalive: !!keep }).catch(() => {});   // this device's own play time
 }
@@ -19092,10 +19208,21 @@ function famMathSet(lm) {
   else if (prog.gtrack && prog.gtrack.down) prog.gtrack.down = {};
   prog.auto = true; prog.pickOnce = false; prog.downN = 0;
 }
+// Never get hurt from the parent page (owner, Dec 28 2026): `safe: { on, n }` in limits/<kid>, applied once per pick.
+function famSafeSet(lm) {
+  const s = lm && lm.safe; if (!s || !s.n || s.n === prog.safeN) return;
+  prog.safeN = s.n; setSafe(!!s.on);
+}
+// The guessing check for the parent page (Dec 2026): the last 7 days of `prog.mash`.
+function famMash() {
+  const m = prog.mash || {}, out = { n: 0, q: 0, x: 0 };
+  for (let i = 0; i < 7; i++) { const d = new Date(); d.setDate(d.getDate() - i); const e = m[dayStr(d)]; if (e) { out.n += e.n || 0; out.q += e.q || 0; out.x += e.x || 0; } }
+  return out;
+}
 async function famPull() {   // the time limit for this player (and the parent PIN's hash)
   if (!famCode) return;
   fetch(famUrl('/pin')).then(r => r.json()).then(h => { try { if (typeof h === 'string') localStorage.setItem(FAM_PIN_KEY, h); } catch (e) { /* no storage */ } }).catch(() => {});
-  try { const lm = await fetch(famUrl(`/limits/${famKid()}`)).then(r => r.json()); prog.limit = lm && typeof lm.mins === 'number' ? lm : null; famMathSet(prog.limit); save(); } catch (e) { /* offline: keep the last one */ }
+  try { const lm = await fetch(famUrl(`/limits/${famKid()}`)).then(r => r.json()); prog.limit = lm && typeof lm.mins === 'number' ? lm : null; famMathSet(prog.limit); famSafeSet(lm); save(); } catch (e) { /* offline: keep the last one */ }
   try {   // the other devices' play time today (and this fortnight), so the limit counts all of them
     const kid = famKid(), all = (await fetch(famUrl(`/time/${kid}`)).then(r => r.json())) || {}, days = {};
     for (const [dev, t] of Object.entries(all)) if (dev !== famDev && t && typeof t === 'object') for (const [d, v] of Object.entries(t)) if (typeof v === 'number') days[d] = (days[d] || 0) + v;
@@ -19219,7 +19346,7 @@ function famMerge(a, b) {   // two saves of the same kid: the one with more righ
 function famPutSave(d, pl, keep) {   // write one player's save (d = its prog), and note the time for the parent page
   if (!famCode || !d.kidId) return Promise.resolve(false);
   const at = Date.now(); d.syncAt = at; d.syncSig = famSig(d);
-  const body = JSON.stringify({ meta: { at, icon: pl.icon || 'kai', grade: pl.grade || '', pts: famPts(d) }, data: JSON.stringify(d) });
+  const body = JSON.stringify({ meta: { at, icon: pl.icon || 'kai', grade: pl.grade || '', pts: famPts(d) }, data: JSON.stringify(gearOut(d)) });
   const p = fetch(famUrl(`/saves/${d.kidId}`), { method: 'PUT', body, keepalive: !!keep && body.length < 60000 })
     .then(r => { if (!r.ok) throw 0; fetch(famUrl(`/kids/${d.kidId}`), { method: 'PATCH', body: JSON.stringify({ backup: { '.sv': 'timestamp' } }) }).catch(() => {}); return true; }).catch(() => false);
   return p;
@@ -19239,7 +19366,7 @@ async function famSync() {   // read the cloud copy (another device may have pla
     const meta = await fetch(famUrl(`/saves/${kid}/meta`)).then(r => r.json());
     if (meta && meta.at !== prog.syncAt && players.cur === pid && !(mode === 'play' || mode === 'race')) {
       const txt = await fetch(famUrl(`/saves/${kid}/data`)).then(r => r.json());
-      const cloud = typeof txt === 'string' ? JSON.parse(txt) : null;
+      const cloud = typeof txt === 'string' ? gearIn(JSON.parse(txt)) : null;
       if (cloud && players.cur === pid && !(mode === 'play' || mode === 'race')) {
         const both = !prog.syncAt || famSig(prog) !== prog.syncSig;   // played here too since the last sync (or never synced): keep both
         const merged = both ? famMerge(prog, cloud) : Object.assign(JSON.parse(JSON.stringify(cloud)), { kidId: prog.kidId, limit: prog.limit, time: famMerge(prog, cloud).time });
