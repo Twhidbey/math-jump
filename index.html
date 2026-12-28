@@ -1097,8 +1097,8 @@ const WORLDS = [
     skies: [['#a9cdf2', '#ffe6cf'], ['#3fb0f0', '#c4f0f4'], ['#ff9464', '#ffe3a6'], ['#5a4488', '#ff9f80']],   // early morning, bright midday, sunset; the boss: just after sunset
     brick: ['#d29a58', '#85562a'], pipe: ['#8d8a86', '#5c5956', '#b5b1ab'], stair: ['#e0b878', '#9a7038', '#f6dca6'],
     gate: ['#c9a24f', '#7a5a22', '#f0d48a', '#ffd23f'], dojo: ['#f0d9a8', '#8a5a2a', '#ff7f6a'],
-    intro: `A trip for two brothers! But a big crab took the beach feast. Grab a surfboard!`,
-    boss: { kind: 'crab', name: 'The Big Grumpy Crab', hp: 7, taunt: 'Nobody asked ME to the feast!' } },
+    intro: `A trip for two brothers! But Captain Crab and his pirates took the beach feast. Grab a surfboard!`,
+    boss: { kind: 'crab', name: 'Captain Crab', hp: 7, taunt: 'Nobody asked ME to the feast!' } },
 ];
 
 // ---------------------------------------------------------------- math skills
@@ -1768,7 +1768,7 @@ const FLAVORS = ['sakura', 'grove', 'frogs', 'vents', 'bubbles', 'shrooms', 'ste
 const TWISTS = ['kite', 'spring', 'koi', 'rocks', 'chase', 'dark', 'gears', 'conveyor', 'lasers', 'ice', 'icicles', 'avalanche', 'walljump', 'ladders', 'sneak', 'drift', 'kelp', 'barrels', 'crumble', 'devil', 'quicksand', null, 'turtles', null];   // (…, the desert's three, then the bonus world: surfing is what makes it different; Turtle Bay is under water: hold on to a turtle)
 // Turtle Bay (island level 2, all under water): its reef fish, and the swoop a sea turtle takes Kai on (x, y at 0..1).
 // Which of the island's own things comes before which gate (level: gate).
-const ISLE_PLAN = [{ 0: 'bowl', 1: 'conch', 3: 'bounce', 5: 'bowl' }, {}, { 0: 'conch', 4: 'dune', 6: 'tide' }];
+const ISLE_PLAN = [{ 0: 'bowl', 1: 'conch', 3: 'bounce', 4: 'crew', 5: 'bowl' }, {}, { 0: 'conch', 1: 'roll', 2: 'crew', 4: 'dune', 5: 'cannon', 6: 'tide' }];
 // The slide dune: how high its sand is at x px from its foot (up, over the top, down to a dip and a little ramp).
 const DUNE_UP = 10 * 36, DUNE_TOP = 6 * 36, DUNE_LEN = 26 * 36;
 function duneH(x) {
@@ -1784,7 +1784,7 @@ const honuPath = (t, u) => [t.x + u * 11 * T, t.y + Math.sin(u * Math.PI) * 3.6 
 function newMap() { const m = []; for (let r = 0; r < ROWS; r++) m.push([]); return m; }
 
 function walkerFor(kind, c, speed) {
-  const size = { ninja: [24, 44], shadow: [24, 44], rock: [34, 30], robot: [30, 36], penguin: [28, 32], bear: [38, 41], scorpion: [36, 26], snake: [38, 24], crab: [34, 24] }[kind];
+  const size = { ninja: [24, 44], shadow: [24, 44], rock: [34, 30], robot: [30, 36], penguin: [28, 32], bear: [38, 41], scorpion: [36, 26], snake: [38, 24], crab: [34, 24], pirate: [24, 42], roller: [24, 42] }[kind];
   return { kind, x: c * T + 4, y: GR * T - size[1], w: size[0], h: size[1], vx: -speed, vy: 0, onGround: false, dead: null, t: R(0, 60) };
 }
 
@@ -2406,7 +2406,7 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
   const coin = (c, r, v = 1) => L.coins.push({ x: c * T + T / 2, y: r * T + T / 2, v, taken: false });
   const speed = (def.spd || 0.9 + def.si * 0.05) * (easy ? 0.7 : 1);
   const walker = W.key === 'snow' && def.k === 2 ? 'bear' : W.key === 'desert' && def.k === 2 ? 'snake' : W.walker;   // Blizzard Peak: polar bear ninjas instead of penguins (owner)
-  const maybeEnemy = c => { if (rng() < def.enemy * (easy ? 0.4 : 1)) L.enemies.push(walkerFor(walker, c, speed)); };
+  const maybeEnemy = c => { if (rng() < def.enemy * (easy ? 0.4 : 1)) L.enemies.push(walkerFor(W.key === 'island' && rng() < 0.7 ? 'pirate' : walker, c, speed)); };   // (Aloha Island: mostly beach pirates, a crab now and then)
   if (W.key === 'sea' || (W.key === 'island' && def.k === 1)) return seaBuild();   // (Turtle Bay is all under water: L.bay)
 
   // The sea world (owner, Nov 2026): Kai floats at the surface and dives to get past things. Rafts float on the
@@ -2673,6 +2673,14 @@ function buildLevel(idx, easy = false, skill = curSkill()) {
   // Aloha Island's own things (ISLE), one or two between the gates; each on plain flat sand of its own.
   function isleChunk(k) {
     const add = o => { L.isle.push(o); return o; };
+    if (k === 'crew') {   // three beach pirates in a row, just right to bounce from one to the next
+      const s = flat(24); add({ k, c0: s, c1: s + 23 }); [7, 11, 15].forEach((c, i) => { const e = walkerFor('pirate', s + c, 0.5); e.look = i; e.x0 = (s + c - 0.8) * T; e.x1 = (s + c + 0.8) * T; L.enemies.push(e); });
+      for (let i = 0; i < 4; i++) L.coins.push({ x: (s + 9.4 + i * 4) * T, y: GR * T - 4.3 * T, v: i === 3 ? 5 : 1, taken: false, one: true });
+    }
+    if (k === 'roll') {   // a pirate who rolls barrels along the sand
+      const s = flat(26), e = walkerFor('roller', s + 20, 0); e.look = 1; e.stop = (s + 2) * T; add({ k, c0: s, c1: s + 25, e }); L.enemies.push(e);
+    }
+    if (k === 'cannon') { const s = flat(34); add({ k, c0: s, c1: s + 33, x: (s + 19) * T, t: 0, shot: null }); }   // a rowing boat with a little cannon, just offshore
     if (k === 'tide') {   // the secret tide cave: a hole in black rocks, and a spout further along where he comes out (ISLE.tide)
       const s = flat(7); addCols(3); flat(20); add({ k, c0: s, c1: s + 29, hole: s + 7, out: (s + 21) * T, cave: null });
       coin(s + 8, GR + 1, 1);
@@ -3507,6 +3515,17 @@ function drawDiver({ P, R, E }, f) {
 }
 const bakeDiver = pal => bake(makeFrames(16, 16, { ...DIVER_PAL, r: pal.r || KAI_PAL.r, R: pal.R || KAI_PAL.R }, drawDiver, 3), ['stand', 'walkA', 'jump']);
 let DIVER = null;
+// The beach pirates (Aloha Island): Captain Crab's cheeky crew. A knotted bandana, a striped shirt, short trousers. Faces right.
+function drawPirate({ P, R, E }, f) {
+  const sit = f >= 2, o = sit ? 3 : 0;
+  E(8.5, 5 + o, 4.4, 4.2, 's'); R(4, 2 + o, 10, 2, 'r'); R(5, 1 + o, 8, 1, 'r'); R(6, 0 + o, 6, 1, 'r'); R(4, 4 + o, 10, 1, 'R'); P(6, 2 + o, 'w'); P(9, 1 + o, 'w'); P(12, 2 + o, 'w');   // bandana with dots
+  P(2, 3 + o, 'r'); P(3, 4 + o, 'r'); P(2, 5 + o, 'R'); P(1, 4 + o, 'r');   // its knot
+  if (f === 2) { P(9, 6 + o, 'e'); P(11, 6 + o, 'e'); P(10, 7 + o, 's'); R(9, 8 + o, 4, 1, 'e'); } else { P(9, 6 + o, 'e'); P(12, 6 + o, 'e'); R(9, 8 + o, 3, 1, 'm'); P(12, 7 + o, 'm'); }   // dizzy eyes, or a cheeky grin
+  R(5, 10 + (sit ? 2 : 0), 7, 3, 'w'); R(5, 10 + (sit ? 2 : 0), 7, 1, 't'); R(5, 12 + (sit ? 2 : 0), 7, 1, 't');   // striped shirt
+  if (sit) { R(5, 14, 9, 1, 'p'); R(13, 14, 2, 1, 'f'); P(4, 13, 's'); P(12, 13, 's'); }
+  else { P(12, 10, 's'); P(4, 11, 's'); if (f === 0) { R(5, 13, 3, 1, 'p'); R(9, 13, 3, 1, 'p'); R(5, 14, 3, 1, 'f'); R(9, 14, 3, 1, 'f'); } else { R(4, 13, 3, 1, 'p'); R(10, 13, 3, 1, 'p'); R(3, 14, 3, 1, 'f'); R(11, 14, 3, 1, 'f'); } }
+}
+const PIRATE_SPR = [['#e63946', '#a91d2b', '#2f6fb0'], ['#3aa36a', '#237048', '#d9582b'], ['#ffb627', '#c98512', '#7a4a9a']].map(([r, R, t]) => bake(makeFrames(16, 16, { r, R, t, s: '#f2c08e', w: '#ffffff', e: '#16121f', m: '#8a3a2a', p: '#5a4a3a', f: '#2b2433' }, drawPirate, 4), ['stand', 'walkA', 'dizzy', 'sit']));
 const ENEMY_SPR = {
   ninja: bakeNinja({ n: '#a3242f', N: '#d0485a', r: '#1a1a1a', R: '#000000', b: '#1a1a1a' }),
   shadow: bakeNinja({ n: '#3d2466', N: '#6b44a8', r: '#b388ff', R: '#7d55c7', b: '#b388ff', s: '#1d1033', w: '#ff3355', e: '#ff3355' }),
@@ -3752,7 +3771,7 @@ const BOSS_SPR = {
     R(4, 18, 2, 2, 'w'); P(4, 19, 'e'); R(8, 18, 2, 2, 'w'); P(8, 19, 'e');   // eyes
     L(3, 17, 5, 18, 'd'); L(10, 17, 8, 18, 'd');   // an angry brow
   }, 2), ['a', 'b'], 4),
-  crab: bake(makeFrames(26, 26, { r: '#e8502e', R: '#ff8a64', d: '#a8321c', b: '#ffd9a8', w: '#ffffff', e: '#16121f' }, ({ P, R, E, L }, f) => {
+  crab: bake(makeFrames(26, 26, { H: '#2b2f52', g: '#ffd23f', r: '#e8502e', R: '#ff8a64', d: '#a8321c', b: '#ffd9a8', w: '#ffffff', e: '#16121f' }, ({ P, R, E, L }, f) => {
     const s = f ? 1 : 0;
     for (let i = 0; i < 3; i++) for (const o of [0, 1]) { const t = (i + s) % 2; L(6 + i * 2 + o, 20, 3 + i * 2.6 + o - t, 24, 'd'); L(18 - i * 2 + o, 20, 21 - i * 2.6 + o + t, 24, 'd'); }   // legs, stepping in turns
     for (const o of [0, 1]) { L(6 + o, 16, 3 + o, 12 - s, 'd'); L(19 + o, 16, 22 + o, 13 + s, 'd'); }   // arms
@@ -3762,6 +3781,7 @@ const BOSS_SPR = {
     R(10, 9, 1, 4, 'd'); R(16, 9, 1, 4, 'd'); E(10, 8, 2.1, 2.1, 'w'); E(16, 8, 2.1, 2.1, 'w'); R(9, 8, 1, 2, 'e'); R(15, 8, 1, 2, 'e');   // eyes on stalks
     L(8, 5, 11, 6.4, 'd'); L(18, 5, 15, 6.4, 'd');   // a grumpy brow
     R(11, 18, 4, 1, 'e'); P(10, 19, 'e'); P(15, 19, 'e');   // and a grumpy mouth
+    R(7, 5, 13, 1, 'g'); R(8, 4, 11, 1, 'H'); R(9, 2, 9, 2, 'H'); R(10, 1, 7, 1, 'H'); R(12, 0, 3, 1, 'H'); P(7, 4, 'H'); P(19, 4, 'H'); P(13, 2, 'g'); R(12, 3, 3, 1, 'g');   // the captain's hat, a gold shell on it
   }, 2), ['a', 'b'], 4),
   octo: bake(makeFrames(26, 26, { p: '#c2507a', P: '#e88ab0', d: '#8a2a52', w: '#ffffff', e: '#16121f', s: '#ffd0e0' }, ({ P, R, E, L }, f) => {
     for (let i = 0; i < 8; i++) {   // eight arms, wiggling in turns
@@ -8363,6 +8383,9 @@ function updateEnemies() {
       }
       continue;
     }
+    if (e.kind === 'barrel') { barrelTick(e); continue; }
+    if (e.kind === 'roller') rollerTick(e);
+    if (e.x0 && e.kind === 'pirate' && ((e.x < e.x0 && e.vx < 0) || (e.x > e.x1 && e.vx > 0))) e.vx = -e.vx;   // (paces on its own spot)
     e.vy = Math.min(e.vy + 0.5, 10);
     if (e.kind === 'shadow' && e.onGround && e.t % 100 === 50) e.vy = -9;   // shadow ninjas hop
     const vx0 = e.vx, frozen = wears('band-ice') && Math.abs(e.x - P.x) < 4 * T && Math.abs(e.y - P.y) < 3 * T;   // Ice headband: Freeze
@@ -8378,7 +8401,8 @@ function updateEnemies() {
       if (fiery()) {
         e.dead = 'flip'; e.vy = -7; G.score += 200; sfx.stomp();
         burst(e.x + e.w / 2, e.y + e.h / 2, '#ff6a00', 10); floatText(e.x + e.w / 2, e.y, '+200');
-      } else if (P.vy > 0 && P.y + P.h - e.y < 18) {
+      } else if ((e.kind === 'pirate' || e.kind === 'roller') && P.vy > 0 && P.y + P.h - e.y < 24) pirateBop(e);
+      else if (P.vy > 0 && P.y + P.h - e.y < 18) {
         e.dead = 'squash'; e.t = 0; P.vy = keys.jump ? -11 : -7; shake(6, 3);
         burst(e.x + e.w / 2, e.y + e.h, '#ffffff', 6, 2);
         G.score += 200; sfx.stomp(); floatText(e.x + e.w / 2, e.y, '+200');
@@ -13408,6 +13432,7 @@ function drawCarriedScroll() {
 // ---------------------------------------------------------------- drawing: characters
 function drawEnemy(e) {
   if (e.twinRaid || e.dead === 'gone' || (e.dead === 'squash' && e.t > 40)) return;
+  if (e.kind === 'pirate' || e.kind === 'roller' || e.kind === 'barrel') { drawPirates(e); return; }
   const x = e.x, y = e.y;
   if (x > cam + VW + 40 || x < cam - 60) return;
   const step = Math.floor(e.t / 9) % 2;
@@ -14732,12 +14757,15 @@ function broTick() {
   const o = L.bro || (L.bro = { x: 6, hop: 0, walk: false, say: null }), b = L.boss, go = G.hand || b.dying > 0 || b.outro;
   if (o.say && --o.say.t <= 0) o.say = null;
   if (o.hop > 0) o.hop--; if (b.flash === 35) o.hop = 28;
+  if (b.calm || b.friendly || b.dead) L.crewT = Math.min(120, (L.crewT || 0) + 1);   // the pirates walk in for the feast
   const to = go ? Math.max(6, P.x - 40) : 6, d = to - o.x; o.walk = Math.abs(d) > 2.5; if (o.walk) o.x += Math.sign(d) * Math.min(3.2, Math.abs(d));
 }
 function drawCrabArena() {
   const mx = L.w * T - 3.9 * T, b = GR * T;
   ctx.fillStyle = '#7a5a22'; ctx.fillRect(mx - 6, b - 6, 128, 6); ctx.fillStyle = '#c9a24f'; ctx.fillRect(mx - 4, b - 6, 124, 4); ctx.fillStyle = '#8a6a2a'; for (let i = 0; i < 12; i++) ctx.fillRect(mx + i * 10, b - 5, 5, 2);   // the woven mat
   ['pineapple', 'coconut', 'mango', 'coconut'].forEach((f, i) => drawPix(f, mx - 2 + i * 30, b - 34, 2.1));
+  // the crew comes to the feast too: they walk in and sit down at the mat
+  if (L.crewT) [0, 1].forEach(i => { const to = mx + 22 + i * 58, x = to + Math.max(0, 200 - L.crewT * 2.2 + i * 30); drawBaked(PIRATE_SPR[i], x > to + 1 ? (Math.floor(tick / 6) % 2 ? 'walkA' : 'stand') : 'sit', true, { x: x - 12, y: b - 46, w: 24, h: 42 }); });
   const o = L.bro; if (!o) return;
   const up = o.hop > 0 ? Math.sin(o.hop / 28 * Math.PI) * 16 : 0;
   drawBaked(brotherSpr(), up > 2 ? 'jump' : o.walk && Math.floor(tick / 6) % 2 ? 'walkA' : 'stand', false, { x: o.x, y: b - 44 - up, w: 24, h: 44 });
@@ -14896,6 +14924,7 @@ function drawKuroSwim() {
 // tick(o, p) every frame, move(o, p, feet, fall) after Kai's normal move, ride(p) while he is carried (G.isle = the state; true = all
 // handled), target(o) / pick(o, i) for a question (buttons, keys, taps on G.isleTiles), back(o) / front(o) to draw.
 const ISLE = {};
+// G.hopV: a bounce that carries Kai to the next umbrella or pirate while the run key is held (−0.38: what the run key adds back).
 const isleNear = o => (o.c1 + 2) * T > cam - 80 && (o.c0 - 2) * T < cam + VW + 80;
 function isleTarget() {
   for (const o of L.isle || []) { const h = ISLE[o.k]; const m = h.target && h.target(o); if (m) return { kind: 'isle', off: m.vals.map(() => false), ...m, ref: o }; }
@@ -14908,7 +14937,7 @@ function isleMark(q, right, shownAt, x, y) {   // what every answer does: the Fa
   else { G.mistakes++; G.streak = 0; remember(q); missed(q); sfx.wrong(); floatText(x, y - 40, `Oops! ${qSolved(q)}`, '#ff6b6b', 24); }
 }
 function isleGems(p, r = 28) { for (const c of L.coins) if (!c.taken && !c.gold && Math.abs(c.x - p.x - p.w / 2) < r && c.y > p.y - 16 && c.y < p.y + p.h + 14) { c.taken = true; G.coins += c.v; G.score += 100 * c.v; gemSound(); flyGem(c.x, c.y, c.v); } }
-function isleTick(p) { for (const o of L.isle) { const h = ISLE[o.k]; if (h.tick) h.tick(o, p); } return !!G.isle && ISLE[G.isle.o.k].ride(p); }
+function isleTick(p) { const hp = G.hopV; if (hp) { if (p.onGround || --hp.t < 0 || keys.left) G.hopV = null; else if (keys.right) p.vx = hp.v - 0.38; } for (const o of L.isle) { const h = ISLE[o.k]; if (h.tick) h.tick(o, p); } return !!G.isle && ISLE[G.isle.o.k].ride(p); }
 function isleMove(p, feet, fall) { for (const o of L.isle) { const h = ISLE[o.k]; if (h.move) h.move(o, p, feet, fall); } }
 function drawIsle(part) { for (const o of L.isle) if (isleNear(o)) { const h = ISLE[o.k]; if (h[part]) h[part](o); } }
 // The dolphin race (Turtle Bay, in place of the current tunnel): a dolphin joins Kai and they swim on together. A right answer: he
@@ -15100,7 +15129,6 @@ ISLE.bounce = {
   },
   tick(o, p) {
     for (const q of o.pads) if (q.sq > 0) q.sq--;
-    const h = G.hopV; if (h && isleNear(o)) { if (p.onGround || --h.t < 0 || keys.left) G.hopV = null; else if (keys.right) p.vx = h.v - 0.38; }   // (−0.38: what the run key adds back in this frame)
   },
   back(o) {
     for (const q of o.pads) {
@@ -15194,6 +15222,64 @@ function bgTide() {   // inside: dim blue-green rock, a still pool far back, lig
 function tideRock(x, y, r, c) {   // dark sea rock, wet on top
   const at = (i, j) => (L.map[r + j] || '')[c + i] === 'S', h = (c * 29 + r * 13) % 11; ctx.fillStyle = '#33424e'; ctx.fillRect(x, y, T, T); ctx.fillStyle = '#3f515e'; ctx.fillRect(x + 3 + h, y + 7, 13, 8); ctx.fillRect(x + 19 - h, y + 22, 11, 7); ctx.fillStyle = '#283640'; ctx.fillRect(x + 18 - h, y + 14, 8, 4);
   if (!at(0, -1) && r > 6) { ctx.fillStyle = '#6fa88a'; ctx.fillRect(x, y, T, 5); ctx.fillStyle = '#8fd0b0'; ctx.fillRect(x + 4 + h, y, 9, 2); } if (!at(0, 1) && r < 6) { ctx.fillStyle = '#283640'; ctx.fillRect(x, y + T - 4, T, 4); if (c % 2) ctx.fillRect(x + 8 + h, y + T, 7, 10 + h); }
+}
+// Beach pirates (owner, Dec 28 2026: bounce on them, Mario-style; the island only). Captain Crab's crew: walkers with a wooden cutlass,
+// one who rolls barrels, one with a little cannon in a rowing boat. Landing on a pirate bounces Kai up (much higher with jump held, and
+// on to the next one while he keeps running); the pirate plops down dizzy and stays out of it, a gem pops out. From the side they cost
+// a heart like any walker (hurt(): "Never get hurt", shields and so on all count).
+function isleHop(p, vy, y, next) { p.vy = vy; p.bounce = true; p.onGround = false; p.jbuf = 0; const air = 2 * -vy / 0.55; G.hopV = next ? { v: clamp((next(air) - p.x - p.w / 2) / air, 0.6, 4.6), t: air + 6 } : null; }
+function pirateBop(e) {
+  const p = P, cx = p.x + p.w / 2, big = keys.jump, n = L.enemies.filter(o => !o.dead && o !== e && (o.kind === 'pirate' || o.kind === 'roller') && o.x + 12 - cx > 2 * T && o.x + 12 - cx < 7 * T).sort((a, b) => a.x - b.x)[0];
+  e.dead = 'dizzy'; e.t = 0; e.y = Math.round((e.y + e.h) / T) * T - e.h; p.y = Math.min(p.y, e.y - p.h + 14); isleHop(p, big ? -13 : -9.6, e.y, n && (air => n.x + 12 + n.vx * air * 0.5));
+  G.bopN = tick - (G.bopT || -999) < 110 ? (G.bopN || 0) + 1 : 1; G.bopT = tick; payGems(e.x + 12, e.y, Math.min(G.bopN, 3)); G.score += 200; sfx.stomp(); tone(440 * 1.19 ** G.bopN, 0.12, 'triangle', 0.05, 660 * 1.19 ** G.bopN); shake(4, 2); burst(e.x + 12, e.y + 8, '#ffffff', 6, 2);
+}
+function rollerTick(e) {   // every few seconds, with Kai in front of him and no question up: lifts a barrel, then rolls it
+  const d = e.x - P.x; e.vx = 0; e.face = d > 0 ? -1 : 1; if (d < 3.5 * T || d > Math.min(15 * T, VW * 0.56)) { e.lift = 0; e.rt = 40; return; }
+  if (e.lift > 0) { if (++e.lift > 46) { e.lift = 0; e.rt = 150; L.enemies.push({ kind: 'barrel', x: e.x - 26, y: GR * T - 62, w: 30, h: 30, vx: -3, vy: -1, t: 0, dead: null, stop: e.stop, a: 0 }); sfx.bump(); } }
+  else if ((e.rt = (e.rt ?? 30) - 1) <= 0 && !answerTarget()) e.lift = 1;
+}
+function barrelTick(e) {   // a rolling barrel: jump over it, or land on top: it breaks and bounces him
+  e.vy = Math.min(e.vy + 0.5, 10); e.a += e.vx * 0.065; const wall = moveX(e); moveY(e);
+  const gone = pop => { e.dead = 'gone'; burst(e.x + 15, e.y + 15, '#8b5a2b', 12, 4); if (pop) sfx.brick(); };
+  if (wall || e.x < e.stop || e.y > GR * T) { gone(Math.abs(e.x - P.x) < VW); return; }
+  if (mode === 'play' && overlap(P, e)) { if (P.vy > 0 && P.y + P.h - e.y < 20) { gone(true); isleHop(P, keys.jump ? -12.5 : -9.6, e.y); payGems(e.x + 15, e.y, 1); } else if (!forgive(e)) { const h = P.inv <= 0; hurt(); if (h) gone(true); } }
+}
+ISLE.crew = {}; ISLE.roll = {};
+ISLE.cannon = {   // a slow ball in a high arc; a mark on the sand shows where it comes down from the moment it is fired
+  tick(o, p) {
+    const cx = p.x + p.w / 2, s = o.shot, on = cx > (o.c0 + 3) * T && cx < (o.c1 - 7) * T && !answerTarget() && mode === 'play';
+    if (s) { s.t++; const u = s.t / s.n; s.x = s.x0 + (s.x1 - s.x0) * u; s.y = s.y0 + (GR * T - 10 - s.y0) * u - Math.sin(u * Math.PI) * 210; if (!s.hit && u > 0.8 && circleHits(s.x, s.y, 11, p)) { s.hit = true; hurt(); } if (u >= 1) { burst(s.x, GR * T - 4, '#e8d2a0', 14, 4); shake(5, 2); sfx.bump(); o.shot = null; o.t = 0; } return; }
+    if (!on) { o.t = 0; return; }
+    if (++o.t > 96) { const x1 = clamp(cx + p.vx * 34, (o.c0 + 2) * T, (o.c1 - 3) * T); o.shot = { t: 0, n: 104, x0: o.x - 30, y0: GR * T - 92, x1, x: o.x, y: 0 }; o.kick = 14; tone(90, 0.3, 'square', 0.05, 45); }
+    if (o.kick > 0) o.kick--;
+  },
+  back(o) {
+    const y = GR * T - 58 + Math.round(Math.sin(tick * 0.04) * 2), x = o.x + (o.kick > 0 ? o.kick * 0.5 : 0), lit = o.t > 46 && !o.shot;
+    drawBaked(PIRATE_SPR[2], 'stand', true, { x: x + 8, y: y - 38, w: 24, h: 42 });
+    ctx.fillStyle = '#3a2412'; ctx.fillRect(x - 58, y, 116, 6); ctx.fillStyle = '#7a4a2a'; ctx.fillRect(x - 54, y + 4, 108, 9); ctx.fillStyle = '#5a3418'; ctx.fillRect(x - 44, y + 13, 88, 7); ctx.fillStyle = '#a0703f'; ctx.fillRect(x - 54, y + 4, 108, 3);   // the boat
+    ctx.fillStyle = '#23232c'; ctx.save(); ctx.translate(x - 22, y - 8); ctx.rotate(0.55); ctx.fillRect(-26, -9, 40, 18); ctx.fillStyle = '#4a4a58'; ctx.fillRect(-26, -9, 40, 5); ctx.fillRect(-29, -11, 6, 22); ctx.restore(); ctx.fillStyle = '#5a3418'; ctx.fillRect(x - 28, y - 4, 22, 8);   // the cannon
+    if (lit) { const k = tick % 6 < 3; glowAt(x - 8, y - 20, 16, 'rgba(255,200,80,.8)'); ctx.fillStyle = k ? '#ffd23f' : '#ffffff'; ctx.fillRect(x - 11, y - 24 + (k ? 1 : 0), 6, 6); }   // the fuse
+    ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(x - 62, y + 19, 124, 3);
+    const s = o.shot; if (s) {   // where it lands
+      const u = s.t / s.n, r = 30 - u * 8; ctx.strokeStyle = `rgba(230,57,70,${0.55 + 0.4 * Math.sin(s.t * 0.3)})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(s.x1, GR * T + 4, r, r * 0.3, 0, 0, 7); ctx.stroke(); ctx.fillStyle = `rgba(60,30,30,${0.15 + u * 0.35})`; ctx.beginPath(); ctx.ellipse(s.x1, GR * T + 4, 8 + u * 12, 3 + u * 3, 0, 0, 7); ctx.fill();
+    }
+  },
+  front(o) { const s = o.shot; if (s) bigNut(s.x, s.y, s.t * 0.1); },
+};
+function drawPirates(e) {
+  const x = e.x, y = e.y;
+  if (e.kind === 'barrel') { ctx.save(); ctx.translate(Math.round(x + 15), Math.round(y + 15)); ctx.rotate(e.a); ctx.fillStyle = '#4a2c14'; ctx.beginPath(); ctx.arc(0, 0, 16, 0, 7); ctx.fill(); ctx.fillStyle = '#a8743f'; ctx.beginPath(); ctx.arc(0, 0, 13, 0, 7); ctx.fill(); ctx.fillStyle = '#7a4f28'; for (const d of [-7, -1, 5]) ctx.fillRect(d, -12, 2, 24); ctx.fillStyle = '#c9c2b2'; ctx.fillRect(-3, -3, 6, 6); ctx.restore(); return; }
+  const set = PIRATE_SPR[e.look ?? (e.look = Math.floor(Math.abs(x) / 97) % 3)], L0 = e.vx ? e.vx < 0 : e.face < 0, box = { x, y, w: e.w, h: e.h }, f = L0 ? -1 : 1;
+  if (e.dead === 'flip') { ctx.save(); ctx.translate(0, y + e.h / 2); ctx.scale(1, -1); ctx.translate(0, -y - e.h / 2); drawBaked(set, 'dizzy', L0, box); ctx.restore(); return; }
+  if (e.dead) {   // sitting it out, stars going round his head
+    e.dz = (e.dz || 0) + 1; drawBaked(set, 'dizzy', L0, box); for (let i = 0; i < 3; i++) { const a = e.dz * 0.09 + i * 2.1; ctx.fillStyle = i ? '#ffd23f' : '#ffffff'; const sx = x + 13 + Math.cos(a) * 19, sy = y + 6 + Math.sin(a) * 5; ctx.fillRect(sx - 3, sy, 7, 2); ctx.fillRect(sx - 1, sy - 2, 3, 6); } return;
+  }
+  const fr = e.kind === 'pirate' && Math.floor(e.t / 9) % 2 ? 'walkA' : 'stand'; drawBaked(set, fr, L0, box);
+  if (e.kind === 'pirate') {   // his wooden cutlass, waved up and down
+    ctx.save(); ctx.translate(x + 12 + f * 14, y + 26); ctx.scale(f, 1); ctx.rotate(-0.5 + Math.sin(e.t * 0.12) * 0.5); ctx.fillStyle = '#5a3a1c'; ctx.fillRect(-2, -3, 6, 8); ctx.fillStyle = '#16121f'; ctx.fillRect(3, -5, 24, 9); ctx.fillStyle = '#e2c590'; ctx.fillRect(4, -4, 21, 6); ctx.fillStyle = '#b8935a'; ctx.fillRect(4, 0, 21, 2); ctx.restore();
+  } else {   // the barrel man: his stack, and the barrel over his head before he throws it
+    for (const [dx, dy] of [[34, 0], [64, 0], [49, -26]]) drawPirates({ kind: 'barrel', x: x + dx, y: GR * T - 30 + dy, a: dx }); if (e.lift) drawPirates({ kind: 'barrel', x: x - 4, y: y - 26 - Math.min(8, e.lift), a: 0 });
+  }
 }
 // ---- end of the island's things
 // No Jetpack flying over the crossings that are crossed with math: stepping stones, number bridges, swings and the ski lift.
@@ -17319,8 +17405,8 @@ Object.assign(SCENES, {
     { cap: 'Two brothers, one trip!', draw(c, t, p) {
       islandScene(c, t); const x = 40 + p * 70; sPut(c, scBrother()[walkF(t) ? 'walkA' : 'stand'][0], x - 18, 98); sPut(c, scSpr.kai()[walkF(t) ? 'walkA' : 'stand'][0], x, 98);
     } },
-    { cap: 'The Crab took the feast.', draw(c, t) {
-      islandScene(c, t); sPut(c, bossS('crab', t % 1 < 0.5 ? 'a' : 'b'), 60, 98); feastMat(c, 118, 98);
+    { cap: 'The pirates took the feast.', draw(c, t) {
+      islandScene(c, t); sPut(c, bossS('crab', t % 1 < 0.5 ? 'a' : 'b'), 60, 98); feastMat(c, 118, 98); sPut(c, downS(PIRATE_SPR[0][walkF(t) ? 'walkA' : 'stand'][1], 3), 100, 98); sPut(c, downS(PIRATE_SPR[1][walkF(t) ? 'stand' : 'walkA'][1], 3), 160, 98);
     } },
   ],
   crab: [
@@ -17331,7 +17417,7 @@ Object.assign(SCENES, {
       islandScene(c, t); sPut(c, scBrother().stand[0], 40, 98); sPut(c, scSpr.kai().stand[0], 58, 98); sPut(c, bossS('crab', t % 1 < 0.5 ? 'a' : 'b'), 130, 98);
     } },
     { cap: 'There is a place for him.', draw(c, t) {
-      islandScene(c, t); feastMat(c, 96, 98); sPut(c, scBrother().stand[0], 46, 98); sPut(c, scSpr.kai().stand[0], 64, 98 - (Math.floor(t * 3) % 2)); sPut(c, bossS('crab', t % 1 < 0.5 ? 'a' : 'b'), 140, 98); scHeart(c, 98, 58);
+      islandScene(c, t); feastMat(c, 96, 98); sPut(c, scBrother().stand[0], 46, 98); sPut(c, scSpr.kai().stand[0], 64, 98 - (Math.floor(t * 3) % 2)); sPut(c, bossS('crab', t % 1 < 0.5 ? 'a' : 'b'), 140, 98); sPut(c, downS(PIRATE_SPR[0].sit[0], 3), 22, 98); sPut(c, downS(PIRATE_SPR[1].sit[1], 3), 172, 98); scHeart(c, 98, 58);
     } },
   ],
   castle: [
