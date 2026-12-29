@@ -429,6 +429,8 @@
   .grownups summary::before { content: '▸ '; }
   .grownups[open] summary::before { content: '▾ '; }
   .setlist .btn.danger { color: #ffb3b3; }
+  .setlist .btn.wide { grid-column: 1 / -1; }
+  .setlist .btn.on { background: #1f8a4a; }
   .tabs { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 10px 0 6px; }
   .tabs button { font: inherit; font-weight: 800; font-size: 15px; border: none; border-radius: 999px; padding: 6px 14px; cursor: pointer;
     background: rgba(255,255,255,.1); color: #fff; }
@@ -700,7 +702,7 @@
   </div>
   <div id="special"></div>
   <div class="worlds" id="worlds"></div>
-  <div class="build">Updated Dec 28, 2026 · Works offline (airplane mode)</div>
+  <div class="build">Updated Dec 29, 2026 · An offline button in Settings</div>
 </div>
 
 <div id="settings" class="overlay hidden">
@@ -713,6 +715,7 @@
       <button class="btn alt" id="safeBtn" type="button">🛡️ Never get hurt: off</button>
       <button class="btn alt" id="playersBtn" type="button">👥 Players</button>
       <button class="btn alt" id="storyBtn" type="button">📖 Read the story</button>
+      <button class="btn alt wide" id="offlineBtn" type="button">✈️ Offline</button>
     </div>
     <details class="grownups"><summary>Grown-ups</summary>
       <div class="setlist">
@@ -17614,6 +17617,29 @@ $('raceMathBtn').onclick = () => { hide('raceSetup'); openSkills(showRaceSetup);
 $('settingsBtn').onclick = () => { audio(); hide('menu'); show('settings'); };
 $('settingsClose').onclick = () => { hide('settings'); buildMenu(); show('menu'); };
 $('helpBtn').onclick = () => { audio(); hide('settings'); showHowTo(); };   // (How to play lives in Settings now)
+// The offline button (owner, Dec 2026): shows whether the game is saved for offline play, and saves it on a tap.
+// It asks sw.js (its CORE list is the one list of files); without a service worker (file://, old browsers) it says so.
+function swAsk(type) {
+  return new Promise((res, rej) => {
+    if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) { rej(new Error('none')); return; }
+    navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(reg => {
+      const ch = new MessageChannel(), t = setTimeout(() => rej(new Error('slow')), 20000);
+      ch.port1.onmessage = e => { clearTimeout(t); res(e.data || {}); };
+      reg.active.postMessage({ type }, [ch.port2]);
+    }).catch(rej);
+  });
+}
+function offlineShow(st) {
+  const b = $('offlineBtn'); if (!b) return;
+  b.textContent = st === 'ready' ? '✈️ Ready for offline ✓' : st === 'saving' ? '✈️ Saving…' : st === 'none' ? '✈️ Offline: not here' : st === 'net' ? '✈️ Needs internet once' : '✈️ Save for offline';
+  b.classList.toggle('on', st === 'ready');
+}
+function offlineCheck() { swAsk('mn-status').then(r => offlineShow(r.ready ? 'ready' : 'save')).catch(e => offlineShow(e.message === 'none' ? 'none' : 'save')); }
+$('offlineBtn').onclick = () => {
+  audio(); offlineShow('saving');
+  swAsk('mn-save').then(r => offlineShow(r.ready ? 'ready' : 'net')).catch(e => offlineShow(e.message === 'none' ? 'none' : 'net'));
+};
+$('settingsBtn').addEventListener('click', offlineCheck);
 $('demoBtn').onclick = () => { audio(); prog.demos = {}; save(); $('demoBtn').textContent = '👻 Will show again'; };   // the ghost Kai demos play again
 $('resetBtn').onclick = async () => {
   if (!(await famAsk('reset progress'))) return;

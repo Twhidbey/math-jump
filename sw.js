@@ -11,6 +11,14 @@ const CORE = ['./', 'index.html', 'manifest.json', 'icon-180.png', 'icon-192.png
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(CORE.map(u => fetch(u, { cache: 'reload' }).then(r => (r.ok ? c.put(u, r) : null)).catch(() => null)))).then(() => self.skipWaiting()));
 });
+// The Settings button (owner, Dec 2026: "make a button for it") asks: 'mn-status' (is everything saved?) and 'mn-save'
+// (save everything now). The answer goes back on the message's port: { ready, have, need }.
+async function offlineStatus() { const c = await caches.open(CACHE); let have = 0; for (const u of CORE) if (await c.match(u)) have++; return { ready: have === CORE.length, have, need: CORE.length }; }
+self.addEventListener('message', e => {
+  const port = e.ports && e.ports[0]; if (!port || !e.data) return;
+  if (e.data.type === 'mn-status') offlineStatus().then(r => port.postMessage(r)).catch(() => port.postMessage({ ready: false }));
+  if (e.data.type === 'mn-save') caches.open(CACHE).then(c => Promise.all(CORE.map(u => fetch(u, { cache: 'reload' }).then(r => (r.ok ? c.put(u, r) : null)).catch(() => null)))).then(offlineStatus).then(r => port.postMessage(r)).catch(() => port.postMessage({ ready: false }));
+});
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('mathninja-offline') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
