@@ -2,7 +2,11 @@
 
 Everything is in `index.html`. `CLAUDE.md` is the short index of the code notes and records the owner's decisions; the detail per area is in `docs/` (open only the file for the area you are changing); older history is in `docs/HISTORY.md`; `STORY.md` is the story text; `README.md` is for people; `MATH_GOALS.md` holds the math-learning ideas. Work on **`main`** of this repo (`Twhidbey/math-jump`) and push there: pushing IS publishing (GitHub Pages). After every change: update the build stamp (search `class="build"`), commit, push, and tell the owner it's live (bump `?v=` on the link if the phone shows the old one). This repo is public: keep personal details out of the notes.
 
-## Newest (Dec 28 2026): Aloha Island (bonus world 8) is built but NOT live
+## Newest (Dec 29 2026): Aloha Island (bonus world 8) is LIVE
+
+Owner asked to publish it early (Dec 29) so it's downloaded for offline before a trip: `origin/hawaii` merged into `main`, `try-island.html` removed. The text below is from before.
+
+## Dec 28 2026: Aloha Island (bonus world 8) was built but not live
 
 Owner asked for a Hawaii world; chose bonus world after the end, surfing, 3 levels + boss, the kid's own math. Built on branch `hawaii` (last commit `c4a2931`; notes in `docs/island.md` on that branch). **Not merged into `main`**: the owner wants to try it before the kids see it. `try-island.html` on `main` is a try-out copy of the branch's `index.html` (its own save keys `mnisland-*`, everything open, no family link); delete it when the island is published. To publish: merge `origin/hawaii` into `main`, set the build stamp, remove `try-island.html`.
 
